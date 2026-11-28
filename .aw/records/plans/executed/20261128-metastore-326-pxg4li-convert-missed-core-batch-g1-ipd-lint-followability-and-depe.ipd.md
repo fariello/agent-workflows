@@ -6,7 +6,7 @@
 - Scope: Work strictly inside an isolated scratch worktree `.aw/state/pxg4li/scratch` with both cutover patches applied, sequenced after defect-fix plan `0lt393` (Order 325) and ahead of missed-core batch G2 plan `rvwuqc` (Order 327). Convert all four batch G1 test modules (`tests/test_ipd_lint.py`, `tests/test_ipd_followability.py`, `tests/test_readers_ipd_lint.py`, and `tests/test_ipd_dependency_check.py`) under the shared conversion rules from backlog item `ldfefd` so every fixture-built test (both `core` and unmarked tests in those four files) passes on the switched tree. Record any rule-4 test retirements in F-02 and the expected `livecorpus` `REPO_ROOT` refusals in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-326-pxg4li-convert-missed-core-batch-g1-ipd-lint-followability-and-depe.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:0lt393
-- Status: approved
+- Status: executed
 - Review-Depth: complex
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,12 +19,12 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: pxg4li
-- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-28 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: pxg4li verified (set metastore, attempt 1).
 - 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
