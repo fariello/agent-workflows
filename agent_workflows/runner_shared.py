@@ -37948,9 +37948,16 @@ def make_integration_validation_runner(
         suite_cached = False
         suite_digest: str | None = None
         try:
+            from agent_workflows import lifecycle_style as _lifecycle_style
+            from agent_workflows import render_stream as _render_stream
             from agent_workflows import tab_status as _tab_status
 
-            with _tab_status.temporary_active_state(_tab_status.STATE_VALIDATING):
+            with (
+                _tab_status.temporary_active_state(_tab_status.STATE_VALIDATING),
+                _render_stream.temporary_active_activity(
+                    _lifecycle_style.VERIFYING, progress_source="test"
+                ),
+            ):
                 result = suite_check(path, str((state or {}).get("run_id") or ""))
             passed = bool(getattr(result, "passing", False))
             suite_cached = bool(getattr(result, "cached", False))
@@ -50790,8 +50797,18 @@ def execute_item_core(
                     v_outcome_file.unlink(missing_ok=True)
                     try:
                         try:
-                            with _tab_status.temporary_active_state(
-                                _tab_status.STATE_VALIDATING
+                            from agent_workflows import (
+                                lifecycle_style as _lifecycle_style,
+                            )
+                            from agent_workflows import render_stream as _render_stream
+
+                            with (
+                                _tab_status.temporary_active_state(
+                                    _tab_status.STATE_VALIDATING
+                                ),
+                                _render_stream.temporary_active_activity(
+                                    _lifecycle_style.VERIFYING
+                                ),
                             ):
                                 v_rc, v_session, _v_log, _v_argv = spawn_verifier(
                                     v_prompt_file,
@@ -51669,7 +51686,15 @@ def execute_item_core(
             )
         )
         if integration_gate_relevant and not validate:
-            with _tab_status.temporary_active_state(_tab_status.STATE_VALIDATING):
+            from agent_workflows import lifecycle_style as _lifecycle_style
+            from agent_workflows import render_stream as _render_stream
+
+            with (
+                _tab_status.temporary_active_state(_tab_status.STATE_VALIDATING),
+                _render_stream.temporary_active_activity(
+                    _lifecycle_style.VERIFYING, progress_source="test"
+                ),
+            ):
                 suite_result = run_suite_check(repo, str(state.get("run_id") or ""))
             attempt["suite_check"] = {
                 "passing": suite_result.passing,
@@ -51784,7 +51809,15 @@ def execute_item_core(
                     pass
 
             def _rerun_suite_with_status() -> Any:
-                with _tab_status.temporary_active_state(_tab_status.STATE_VALIDATING):
+                from agent_workflows import lifecycle_style as _lifecycle_style
+                from agent_workflows import render_stream as _render_stream
+
+                with (
+                    _tab_status.temporary_active_state(_tab_status.STATE_VALIDATING),
+                    _render_stream.temporary_active_activity(
+                        _lifecycle_style.VERIFYING, progress_source="test"
+                    ),
+                ):
                     return run_suite_check(repo, str(state.get("run_id") or ""))
 
             try:

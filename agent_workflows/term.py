@@ -81,6 +81,9 @@ def strip_ansi(text: str) -> str:
 _ZERO_WIDTH_CATEGORIES = frozenset(("Mn", "Me", "Cf"))
 
 
+_WIDE_EAW = frozenset(("W", "F"))
+
+
 def is_zero_width(ch: str) -> bool:
     """Does ``ch`` occupy no terminal column?
 
@@ -92,26 +95,48 @@ def is_zero_width(ch: str) -> bool:
     return unicodedata.category(ch) in _ZERO_WIDTH_CATEGORIES
 
 
+def _char_width(ch: str) -> int:
+    """Return the deterministic terminal column width (0, 1, or 2) of a single character.
+
+    Zero-width marks (Mn/Me/Cf) occupy 0 columns, unambiguously East Asian Wide/Fullwidth
+    characters (W/F, including double-width pictographs such as U+1F52C) occupy 2 columns,
+    and all other characters (including Ambiguous-width characters) occupy 1 column.
+    """
+    if unicodedata.category(ch) in _ZERO_WIDTH_CATEGORIES:
+        return 0
+    if unicodedata.east_asian_width(ch) in _WIDE_EAW:
+        return 2
+    return 1
+
+
 @functools.lru_cache(maxsize=4096)
 def visible_width(text: str) -> int:
     """Return the number of terminal columns ``text`` occupies, ignoring ANSI and zero-width marks.
 
     THE SINGLE VISIBLE-COLUMN MEASUREMENT for lifecycle rendering, and the one Section 9.4's fourth
-    contract bullet demands in place of ``len(styled_text)``. Two properties callers rely on:
+    contract bullet demands in place of ``len(styled_text)``. Three properties callers rely on:
 
     1. It is ANSI-AWARE, built on :func:`strip_ansi` rather than on a second stripping path, so the
        styled and unstyled forms of the same text measure the SAME.
     2. It counts a zero-width code point as ZERO, so `⚠︎` (U+26A0 U+FE0E) measures 1 and not 2.
-
-    It does NOT attempt double-width or ambiguous-width resolution; see the section note above.
+    3. It counts unambiguously Wide/Fullwidth code points (East Asian Width W/F, e.g. `🔬` U+1F52C)
+       as TWO columns so box borders stay aligned; it still leaves East Asian Ambiguous (A) at 1.
     """
 
     clean = text if "\033" not in text else _ANSI_RE.sub("", text)
     if clean.isascii():
         return len(clean)
     cat = unicodedata.category
+    eaw = unicodedata.east_asian_width
     zw = _ZERO_WIDTH_CATEGORIES
-    return len(clean) - sum(1 for ch in _NON_ASCII_RE.findall(clean) if cat(ch) in zw)
+    wide = _WIDE_EAW
+    delta = 0
+    for ch in _NON_ASCII_RE.findall(clean):
+        if cat(ch) in zw:
+            delta -= 1
+        elif eaw(ch) in wide:
+            delta += 1
+    return len(clean) + delta
 
 
 def pad_visible(text: str, width: int, *, align: str = "left") -> str:
@@ -209,12 +234,13 @@ def truncate_visible(text: str, limit: int, *, ellipsis: str = "") -> str:
             _flush()
             kept.append(token)
             continue
-        if used + 1 > budget:
+        ch_w = _char_width(token)
+        if used + ch_w > budget:
             truncated = True
             break
         _flush()
         kept.append(token)
-        used += 1
+        used += ch_w
 
     if not truncated:
         return text

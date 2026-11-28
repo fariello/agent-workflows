@@ -1239,3 +1239,70 @@ def test_companion_backlog_description_and_artifact_kind_render_in_statusline(
         )
         assert "Backlog" in rendered
         assert "None" not in rendered
+
+
+def test_statusline_validating_activity_uses_microscope_and_aligns() -> None:
+    """Validation turns and suite checks render 🔬Validating with exact 2-column width accounting."""
+    from agent_workflows import lifecycle_style as _LS
+    from agent_workflows import term as _T
+
+    pal_unicode_plain = rs.Palette(False, use_unicode=True)
+    pal_unicode_color = rs.Palette(True, use_unicode=True)
+    pal_ascii = rs.Palette(False, use_unicode=False)
+
+    cell_plain, w_plain = rs.format_activity_cell(_LS.VERIFYING, pal_unicode_plain)
+    cell_color, w_color = rs.format_activity_cell(_LS.VERIFYING, pal_unicode_color)
+    cell_ascii, w_ascii = rs.format_activity_cell(_LS.VERIFYING, pal_ascii)
+
+    assert cell_plain == "\U0001f52cValidating"
+    assert w_plain == 12  # 🔬 (2 cols) + Validating (10 cols)
+    assert w_color == w_plain
+    assert rs._strip_ansi(cell_color) == cell_plain
+    assert cell_ascii == "VValidating"
+    assert w_ascii == 11
+
+    # Wide-glyph width and truncation invariants in term.py
+    assert _T.visible_width("\U0001f52c") == 2
+    assert _T.visible_width("\U0001f52cValidating") == 12
+    assert _T.truncate_visible("\U0001f52cValidating", 1) == ""
+    assert _T.truncate_visible("\U0001f52cValidating", 2) == "\U0001f52c"
+
+    # activity_for_item prioritizes active verifier/validate turn over execute/recovery
+    exec_item = {
+        "action": "execute",
+        "attempts": [{"recovery": True}],
+        "verification_status": None,
+    }
+    assert rs.activity_for_item(exec_item) == _LS.RECOVERING
+    assert rs.activity_for_item(exec_item, telemetry_phase="validate") == _LS.VERIFYING
+    assert rs.activity_for_item(exec_item, is_verifier=True) == _LS.VERIFYING
+
+    # Live Statusline switches cleanly from Executing to 🔬Validating and preserves rectangular width
+    sl = rs.Statusline(
+        pal=pal_unicode_plain,
+        stream=io.StringIO(),
+        interval=0.0,
+        current_idx=1,
+        total_items=9,
+        setid="wave2-diag",
+        id6="9e14zx",
+        action="execute",
+        artifact_kind="ipd",
+        activity=_LS.EXECUTING,
+        runner="agy",
+        model="Gemini 4 Neon (High)",
+        width=155,
+    )
+    with sl:
+        exec_lines = sl.render_line().splitlines()
+        assert any("▶Executing" in ln for ln in exec_lines)
+        assert len({_T.visible_width(ln) for ln in exec_lines}) == 1
+
+        with rs.temporary_active_activity(_LS.VERIFYING, progress_source="test"):
+            val_lines = sl.render_line().splitlines()
+            assert any("\U0001f52cValidating" in ln for ln in val_lines)
+            assert not any("Executing" in ln for ln in val_lines)
+            assert len({_T.visible_width(ln) for ln in val_lines}) == 1
+
+        restored = sl.render_line()
+        assert "▶Executing" in restored

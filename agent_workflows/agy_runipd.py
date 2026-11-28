@@ -2869,7 +2869,9 @@ def run_agy_turn(
                         watchdog=watchdog,
                         action=statusline_action_for_item(item),
                         artifact_kind=statusline_artifact_kind_for_item(item),
-                        activity=activity_for_item(item),
+                        activity=activity_for_item(
+                            item, telemetry_phase=telemetry_phase
+                        ),
                         runner="agy",
                         model=options.get("model"),
                         variant=options.get("variant"),

@@ -161,7 +161,12 @@ def resolve_reached_success_lifecycle(native_status: str | None) -> _LS.Resolved
     )
 
 
-def activity_for_item(item: dict[str, Any]) -> str | None:
+def activity_for_item(
+    item: dict[str, Any],
+    *,
+    telemetry_phase: str | None = None,
+    is_verifier: bool = False,
+) -> str | None:
     """The Section 7.1 activity a QUEUE ENTRY can actually signal, or ``None``.
 
     ACTION CARRIES ONLY TWO OF THE FIVE ACTIVITIES, measured rather than assumed:
@@ -170,14 +175,16 @@ def activity_for_item(item: dict[str, Any]) -> str | None:
 
         reviewing    `action == "review"`
         executing    `action == "execute"`
-        verifying    `item["verification_status"]` is present and still running
+        verifying    active verifier/validate turn (`is_verifier` or `telemetry_phase == "validate"`),
+                     or `item["verification_status"]` is present and still running
         integrating  `item["integration_signal"]` is present
         recovering   the retry / correction state (`correction_required`, a recovery attempt)
 
-    PRECEDENCE IS MOST-SPECIFIC-FIRST and follows the run's own causal order: a lane being merged
-    is `integrating` even though its action is `execute`, and an item being re-attempted is
-    `recovering` even though it is also executing, because the narrower word is the one that tells
-    an operator what the run is doing right now.
+    PRECEDENCE IS MOST-SPECIFIC-FIRST and follows the run's own causal order: an active verifier
+    turn is `verifying` even when `item["action"] == "execute"` or a prior attempt was a recovery,
+    a lane being merged is `integrating` even though its action is `execute`, and an item being
+    re-attempted is `recovering` even though it is also executing, because the narrower word is the
+    one that tells an operator what the run is doing right now.
 
     Returns ``None`` when no signal is present, which lets the caller fall back to the item's native
     status (generic `active` for a `running` item). Deliberately NOT a guess: inventing an activity
@@ -187,6 +194,8 @@ def activity_for_item(item: dict[str, Any]) -> str | None:
     """
     if not isinstance(item, Mapping):
         return None
+    if is_verifier or str(telemetry_phase or "").strip().lower() == "validate":
+        return _LS.VERIFYING
 
     def _present(value: Any) -> bool:
         return bool(value) and str(value).strip().lower() not in ("none", "unknown")
@@ -1271,11 +1280,18 @@ ARTIFACT_DISPLAY_MAP: dict[str, str] = {
 ACTIVITY_DISPLAY_MAP: dict[str, str] = {
     _LS.REVIEWING: "Reviewing",
     _LS.EXECUTING: "Executing",
-    _LS.VERIFYING: "Verifying",
+    _LS.VERIFYING: "Validating",
     _LS.INTEGRATING: "Integrating",
     _LS.RECOVERING: "Recovering",
     _LS.ACTIVE: "Active",
     _LS.WAITING_INPUT: "Waiting",
+}
+
+#: Statusline-only Unicode glyph overrides (ASCII fallback still uses `_LS.glyph_for`).
+#: Keeps `lifecycle_style._STAGE_ROWS` spec-normative while showing the microscope glyph on the
+#: live statusbar during validation phases (matching `tab_status.STATE_VALIDATING`).
+_STATUSLINE_ACTIVITY_UNICODE_GLYPHS: dict[str, str] = {
+    _LS.VERIFYING: "\U0001f52c",  # 🔬
 }
 
 #: Normalized statusline label for progress sources.
@@ -1358,7 +1374,13 @@ def format_activity_cell(
         stage=token, style=_LS.style_for(token), family=_LS.FAMILY_RUNNER_ITEM
     )
     use_unicode = pal.use_unicode if pal is not None else True
-    glyph = _LS.glyph_for(token, unicode=use_unicode)
+    glyph = (
+        _STATUSLINE_ACTIVITY_UNICODE_GLYPHS.get(
+            token, _LS.glyph_for(token, unicode=True)
+        )
+        if use_unicode
+        else _LS.glyph_for(token, unicode=False)
+    )
     label = ACTIVITY_DISPLAY_MAP.get(token, token[:8].capitalize())
     plain = f"{glyph}{label}"
     if pal is None or not pal.enabled:

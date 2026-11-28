@@ -3332,7 +3332,11 @@ def run_opencode(
                         watchdog=watchdog,
                         action=statusline_action_for_item(item),
                         artifact_kind=statusline_artifact_kind_for_item(item),
-                        activity=activity_for_item(item),
+                        activity=activity_for_item(
+                            item,
+                            telemetry_phase=telemetry_phase,
+                            is_verifier=use_verifier_launch,
+                        ),
                         runner="opencode",
                         model=options.get(model_key),
                         variant=options.get(variant_key),
