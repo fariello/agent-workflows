@@ -118,6 +118,7 @@ flowchart TD
 
 - Runtime and check-engine log-format defects (`mquirg`, `vmkwi7`, `jxfxhu`, `0dfbki`, `1aoth6`): prerequisite Order 329 (`3ekfua`).
   - Carrier: 3ekfua
+  - Carrier-Evidence: .aw/records/plans/executed/20261128-metastore-329-3ekfua-fix-cutover-log-format-defects-in-status-set-artifact-meta-r.ipd.md
 - Mechanical conversion of the 225 unmarked test modules (1,342 class-(b) nodes in research report `6wh98r`): follow-on Orders 331 through 340 (`ucz8ng` through `8ath4d`, tracked under orchestrator `63ib9r`).
   - Carrier: 63ib9r
 - Final exact-spelling audit, `review-pilot` settlement, and final both-tier refusal table F-03: capstone plan `x1mmdp`.
