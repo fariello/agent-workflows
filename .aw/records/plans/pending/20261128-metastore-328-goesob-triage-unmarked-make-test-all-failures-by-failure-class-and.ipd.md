@@ -112,6 +112,7 @@ flowchart TD
   - Carrier: 0lt393
   - Carrier: pxg4li
   - Carrier: rvwuqc
+  - Carrier-Evidence: .aw/records/plans/executed/20261128-metastore-327-rvwuqc-convert-missed-core-batch-g2-and-slow-fixtures-to-reach-zero.ipd.md
 - Executing the unmarked mechanical test conversions and any newly discovered production fixes authored in E-05: executed by the new follow-on child plans (Orders 329+) after human review and approval.
   - Carrier: dx2zh7
 - Final exact-spelling audit (`rdg0qv` F-29), `review-pilot` settlement, final both-tier verification, and final `.aw/system/cutover/metastore-code.cutover.patch` packaging: owned by capstone plan `x1mmdp`.

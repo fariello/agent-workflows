@@ -6,7 +6,7 @@
 - Scope: Work strictly inside an isolated scratch worktree `.aw/state/rvwuqc/scratch` with both cutover patches applied, sequenced after batch G1 plan `pxg4li` (Order 326) and ahead of unmarked-tier triage plan `goesob` (Order 328). Convert the 11 remaining missed core modules (`tests/test_review_sequence.py`, `tests/test_review_rereview.py`, `tests/test_review_tier.py`, `tests/test_plan_readiness_recheck.py`, `tests/test_history_order.py`, `tests/test_review_findings_gate.py`, `tests/test_run_selection_policy.py`, `tests/test_selector_resolver_matrix.py`, `tests/test_check_engine_restored_behavior.py`, `tests/test_scope_match.py`, `tests/test_runner_shared_restored_behavior.py`) and the 2 unconverted slow-tier modules (`tests/test_runfresh_end_to_end.py`, `tests/test_fresh_target_install_regression.py`) under the shared conversion rules from backlog item `ldfefd`. Verify bare `python3 -m pytest` passes with 0 failures across the entire core tier and that both slow modules plus all 9 pure-core/slow modules pass completely. Record any rule-4 retirements in F-02 and any remaining failures in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-327-rvwuqc-convert-missed-core-batch-g2-and-slow-fixtures-to-reach-zero.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:pxg4li
-- Status: approved
+- Status: executed
 - Review-Depth: complex
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,12 +19,12 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: rvwuqc
-- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-28 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: rvwuqc verified (set metastore, attempt 1).
 - 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
@@ -41,14 +41,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: scratch worktree
 
-- [ ] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/rvwuqc/scratch HEAD`. Inside `.aw/state/rvwuqc/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
+- [x] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/rvwuqc/scratch HEAD`. Inside `.aw/state/rvwuqc/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
   - Depends on: none
   - Expected outcome: `.aw/state/rvwuqc/scratch` holds HEAD plus both cutover patches staged, and F-01 holds the fresh base tree id.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: convert missed core batch G2 and 2 slow modules (scratch worktree only)
 
-- [ ] E-02 Convert the 6 review, readiness, and history missed core modules inside `.aw/state/rvwuqc/scratch` under the shared conversion rules:
+- [x] E-02 Convert the 6 review, readiness, and history missed core modules inside `.aw/state/rvwuqc/scratch` under the shared conversion rules:
   1. `tests/test_review_sequence.py` (3 core failures at baseline; pure-core module): update `_sample_plan` and callers of `review_tier.tier_facts`, `review_sequence.structural_diff`, and `review_sequence.check_S7` to supply log-backed `state=` / `state_before=` / `state_after=` / `history_before=` / `history_after=` (added in executed plan `q6fiws`) rather than bare `text_only=True` mirrors.
   2. `tests/test_review_rereview.py` (2 core failures at baseline; mixed core + unmarked module): update `_sample_plan` and callers of `review_rereview.rereview_triggers` (supplying `state_start=`, `state_now=`, and `state_after_r=`) and `review_rereview.check_limit_s7` (supplying `state_after=`) so all `@pytest.mark.core` tests pass and shared-helper updates benefit unmarked tests in the file.
   3. `tests/test_review_tier.py` (2 core failures at baseline; pure-core module): update `_conforming_child` and callers of `ipd_lint.lint_text` / `review_tier.tier_facts` to pass `state=`.
@@ -57,9 +57,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. `tests/test_review_findings_gate.py` (1 core failure at baseline; mixed core + unmarked module): inspect the `"retired-field"` row in `GateOutcomeTests::test_the_gate_fires_exactly_when_it_should` (where `.replace("- Subject-Id: aaa111", "- Plan-Id: aaa111")` is a no-op on post-cutover YAML `subject: aaa111` review mirrors and `RecordBuilder(repo).review` also appends `op: "review"` to `meta/aaa111.jsonl`). Update the fixture to exercise the post-cutover unindexed-review silence contrast if representable, or retire only that one pre-cutover `- Plan-Id:` bullet row under rule 4 citing spec `4sd62s` Sections 4.1a, 4.2, and 7 in F-02 while keeping every other row in the gate matrix passing unweakened.
   - Depends on: E-01
   - Expected outcome: all `@pytest.mark.core` tests across all 6 review, readiness, and history modules pass with 0 failures (`python3 -m pytest -o addopts="" -m core ...`), and any rule-4 retirement is recorded for F-02.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Convert the remaining 5 missed core modules and 2 unconverted slow-tier modules inside `.aw/state/rvwuqc/scratch` under the shared conversion rules:
+- [x] E-03 Convert the remaining 5 missed core modules and 2 unconverted slow-tier modules inside `.aw/state/rvwuqc/scratch` under the shared conversion rules:
   1. `tests/test_run_selection_policy.py` (4 core failures at baseline; pure-core module): replace all 8 `text_only=True` on-disk plan, spec, and backlog writes (in the `repo` fixture and the 5 inline test sites) with `RecordBuilder(root)` log-format writes.
   2. `tests/test_selector_resolver_matrix.py` (3 core failures at baseline; pure-core module): switch all three test-class `setUp` methods (`ResolverMatrixTests.setUp`, `UnifiedResolveTests.setUp`, and `OtherCatchAllDoesNotClaimTypedTreesTests.setUp`, covering all 7 `text_only=True` sites) to `RecordBuilder(self.root)` log-format writes.
   3. `tests/test_check_engine_restored_behavior.py` (2 core failures at baseline; pure-core module): replace local fixture writes in `tests/test_check_engine_restored_behavior.py` (which currently import `_build_test_plan` from `tests/test_plan_priority_required.py`) with direct `RecordBuilder(repo).plan(...)` calls inside `tests/test_check_engine_restored_behavior.py`, leaving `tests/test_plan_priority_required.py` untouched.
@@ -69,23 +69,23 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   7. `tests/test_fresh_target_install_regression.py` (1 slow failure at baseline; pure-slow module): update `test_research_composition_d10_d11_d12` to assert `artifact_meta.read` reports `state.order_nn == 1` (and `state.fields.get("order") == 1`) instead of matching legacy YAML `^order:\s*01\b` in `.research-report.md`, update the D10 order-mismatch tamper step to mutate `order` to `5` in the companion metadata log (via `artifact_meta.append` rather than regex-replacing YAML in `.research-report.md`), and remove the created companion `meta/<id6>.jsonl` logs in `finally:` so `fresh_target` stays clean.
   - Depends on: E-02
   - Expected outcome: all 5 pure-core modules and both pure-slow modules pass completely (`python3 -m pytest -o addopts="" -m '' ...`, 0 failures) with zero weakened assertions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run three targeted verification commands in `.aw/state/rvwuqc/scratch`:
+- [x] E-04 Run three targeted verification commands in `.aw/state/rvwuqc/scratch`:
   1. All `@pytest.mark.core` and `@pytest.mark.slow` tests across all 13 converted modules: `python3 -m pytest -o addopts="" -m 'core or slow' tests/test_review_sequence.py tests/test_review_rereview.py tests/test_review_tier.py tests/test_plan_readiness_recheck.py tests/test_history_order.py tests/test_review_findings_gate.py tests/test_run_selection_policy.py tests/test_selector_resolver_matrix.py tests/test_check_engine_restored_behavior.py tests/test_scope_match.py tests/test_runner_shared_restored_behavior.py tests/test_runfresh_end_to_end.py tests/test_fresh_target_install_regression.py` (0 failures).
   2. All tiers on the 9 pure-core and pure-slow modules (confirming no hidden unmarked or livecorpus failures in those 9 files): `python3 -m pytest -o addopts="" -m '' tests/test_review_sequence.py tests/test_review_tier.py tests/test_run_selection_policy.py tests/test_selector_resolver_matrix.py tests/test_check_engine_restored_behavior.py tests/test_scope_match.py tests/test_runner_shared_restored_behavior.py tests/test_runfresh_end_to_end.py tests/test_fresh_target_install_regression.py` (0 failures).
   3. The full bare core gate (`python3 -m pytest --tb=line`) across the entire repository in `.aw/state/rvwuqc/scratch`, confirming **0 failures** across the entire core tier.
   Record any rule-4 deletions with their spec `4sd62s` clause in F-02 (or "none") and any remaining failures in F-03 (expected: "none"). Any core or slow failure stops the plan here and is reported (remaining unmarked tests inside the 4 mixed-tier files `test_review_rereview.py`, `test_plan_readiness_recheck.py`, `test_history_order.py`, and `test_review_findings_gate.py` remain owned by follow-on triage plan `goesob` if not already cleared by E-02's shared helpers).
   - Depends on: E-03
   - Expected outcome: bare `python3 -m pytest --tb=line` passes with 0 failures across the entire core tier, all `@pytest.mark.core` and `@pytest.mark.slow` tests across all 13 modules pass with 0 failures, and all 9 pure-core/slow modules pass completely on `-m ''`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: package
 
-- [ ] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/rvwuqc/scratch add -A`) and write `git -C .aw/state/rvwuqc/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/rvwuqc/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit rvwuqc -- .aw/records/plans/pending/20261128-metastore-327-rvwuqc-convert-missed-core-batch-g2-and-slow-fixtures-to-reach-zero.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
+- [x] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/rvwuqc/scratch add -A`) and write `git -C .aw/state/rvwuqc/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/rvwuqc/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit rvwuqc -- .aw/records/plans/pending/20261128-metastore-327-rvwuqc-convert-missed-core-batch-g2-and-slow-fixtures-to-reach-zero.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
   - Depends on: E-04
   - Expected outcome: `.aw/system/cutover/metastore-code.cutover.patch` holds all earlier changes plus batch G2 and slow fixture conversions; all collected guard tests in `tests/test_metastore_cutover_code_patch.py` pass; the scratch worktree is removed; no live files outside `- Scope-Paths:` are modified; one path-scoped commit is created.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -98,9 +98,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | (written by E-01) | Base tree id (`git write-tree`) after applying `.aw/system/cutover/metastore-docs.cutover.patch` in `.aw/state/rvwuqc/scratch`. |
-| F-02 | (written by E-04) | Every node id retired under conversion rule 4 with its spec `4sd62s` clause (or "none"). |
-| F-03 | (written by E-04) | Every node id still failing on bare `python3 -m pytest --tb=line` or the core/slow runs across the 13 converted modules (expected: "none", with 0 core failures and 0 slow failures on the 2 converted slow modules). |
+| F-01 | `git -C .aw/state/rvwuqc/scratch write-tree` after applying `.aw/system/cutover/metastore-docs.cutover.patch` on detached HEAD `ecfd0dfdf` | Base tree id: `4f4e2f480831646ac417bfb87c172e32df0f3697`. |
+| F-02 | E-02..E-04 conversion audit across all 13 converted modules | none (0 tests retired under conversion rule 4; every test and gate row across all 13 modules is preserved unweakened, including `tests/test_review_findings_gate.py` `"retired-field"`, which exercises the post-cutover unindexed YAML mirror `plan_id: aaa111` silence contrast). |
+| F-03 | E-04 targeted and full bare core runs in `.aw/state/rvwuqc/scratch` | none (0 test failures across all 149 core/slow tests in the 13 modules, 0 failures across all 134 tests in the 9 pure-core/slow modules, and 0 test failures across the entire 2,992-test bare core tier: `2992 passed, 1 skipped, 11 warnings in 171.00s`; note that bare pytest exited 1 solely due to the pre-existing `CORE TIER BUDGET EXCEEDED` 30.00s wall-time check tracked in open backlog item `6o5aan`). |
 | F-04 | `x1mmdp` F-08 and F-10 (run `run-20261128T034644Z-479405`) | Pre-conversion baseline across batch G2 + 2 slow modules: 24 core failures across 11 modules (`test_run_selection_policy.py` [4], `test_review_sequence.py` [3], `test_selector_resolver_matrix.py` [3], `test_check_engine_restored_behavior.py` [2], `test_history_order.py` [2], `test_plan_readiness_recheck.py` [2], `test_review_rereview.py` [2], `test_review_tier.py` [2], `test_scope_match.py` [2], `test_review_findings_gate.py` [1], `test_runner_shared_restored_behavior.py` [1]) plus 6 slow failures across 2 modules (`test_runfresh_end_to_end.py` [5], `test_fresh_target_install_regression.py` [1]). |
 | F-05 | Review static audit of post-patch `agent_workflows/artifact_meta.py::State`, `agent_workflows/review_rereview.py::rereview_triggers`, `tests/test_fresh_target_install_regression.py::test_research_composition_d10_d11_d12`, `tests/test_check_engine_restored_behavior.py`, `tests/test_plan_readiness_recheck.py`, `tests/test_run_selection_policy.py`, `tests/test_selector_resolver_matrix.py`, and `tests/test_review_findings_gate.py` | `artifact_meta.State` stores order on `order_nn` (not `order`) and `fields.get("order")`, and `test_research_composition_d10_d11_d12` also tampers with `^order:\s*01\b` in `.research-report.md` (no-op in log format; must mutate the log and clean up `meta/<id6>.jsonl` in `finally:`); `review_rereview.rereview_triggers` takes `state_after_r=` (while `check_limit_s7` takes `state_after=`); `tests/test_check_engine_restored_behavior.py` imports `_build_test_plan` from `tests/test_plan_priority_required.py` (must be replaced locally without editing the imported module); `test_run_selection_policy.py` has 8 `text_only=True` sites and `test_selector_resolver_matrix.py` has 3 `setUp` classes (including `OtherCatchAllDoesNotClaimTypedTreesTests`); and 4 files in E-02 (`test_review_rereview.py`, `test_plan_readiness_recheck.py`, `test_history_order.py`, `test_review_findings_gate.py`) mix `@pytest.mark.core` with unmarked tests (`-m core` is required on explicit paths to avoid conflating unmarked tests with core failures). |
 
@@ -158,26 +158,169 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git worktree add --detach .aw/state/rvwuqc/scratch HEAD` command, both `git apply --index` commands with exit status 0, and the base tree id recorded in F-01.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    - Commands run in the lane checkout (all exited 0):
+      ```text
+      git worktree add --detach .aw/state/rvwuqc/scratch HEAD
+      git -C .aw/state/rvwuqc/scratch apply --index .aw/system/cutover/metastore-docs.cutover.patch
+      BASE=$(git -C .aw/state/rvwuqc/scratch write-tree)
+      git -C .aw/state/rvwuqc/scratch apply --index .aw/system/cutover/metastore-code.cutover.patch
+      ```
+    - Output:
+      ```text
+      Preparing worktree (detached HEAD ecfd0dfdf)
+      HEAD is now at ecfd0dfdf integrate(aw agy run): merge verified lane pxg4li to main
+      BASE=4f4e2f480831646ac417bfb87c172e32df0f3697
+      .aw/system/cutover/metastore-code.cutover.patch:37795: new blank line at EOF.
+      +
+      warning: 1 line adds whitespace errors.
+      APPLY_CODE_EXIT=0
+      ```
+    - Base tree id recorded in F-01: `4f4e2f480831646ac417bfb87c172e32df0f3697`.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste the passing `python3 -m pytest -o addopts="" -m core tests/test_review_sequence.py tests/test_review_rereview.py tests/test_review_tier.py tests/test_plan_readiness_recheck.py tests/test_history_order.py tests/test_review_findings_gate.py` summary output in `.aw/state/rvwuqc/scratch` (all collected core tests PASSED, 0 failures).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    - `python3 -m pytest -o addopts="" -m core tests/test_review_sequence.py tests/test_review_rereview.py tests/test_review_tier.py tests/test_plan_readiness_recheck.py tests/test_history_order.py tests/test_review_findings_gate.py` in `.aw/state/rvwuqc/scratch` (exit 0):
+      ```text
+      Using --randomly-seed=2039161575
+      collected 94 items / 62 deselected / 32 selected
+
+      tests/test_review_rereview.py ....                                       [ 12%]
+      tests/test_review_findings_gate.py .                                     [ 15%]
+      tests/test_review_sequence.py .........                                  [ 43%]
+      tests/test_review_tier.py ........                                       [ 68%]
+      tests/test_plan_readiness_recheck.py ..                                  [ 75%]
+      tests/test_history_order.py ........                                     [100%]
+
+      NOTE: 62 tests were deselected by -m/-k and did not run (filtered by marker expression: 'core')
+      ============================== SLOW TESTS REPORT ===============================
+      WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+          4.64s  tests/test_review_findings_gate.py::GateOutcomeTests::test_the_gate_fires_exactly_when_it_should
+      ====================== 32 passed, 62 deselected in 6.76s =======================
+      ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the passing `python3 -m pytest -o addopts="" -m '' tests/test_run_selection_policy.py tests/test_selector_resolver_matrix.py tests/test_check_engine_restored_behavior.py tests/test_scope_match.py tests/test_runner_shared_restored_behavior.py tests/test_runfresh_end_to_end.py tests/test_fresh_target_install_regression.py` summary output in `.aw/state/rvwuqc/scratch` (all collected tests PASSED, 0 failures).
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    - `python3 -m pytest -o addopts="" -m '' tests/test_run_selection_policy.py tests/test_selector_resolver_matrix.py tests/test_check_engine_restored_behavior.py tests/test_scope_match.py tests/test_runner_shared_restored_behavior.py tests/test_runfresh_end_to_end.py tests/test_fresh_target_install_regression.py` in `.aw/state/rvwuqc/scratch` (exit 0):
+      ```text
+      Using --randomly-seed=1559617904
+      collected 117 items
+
+      tests/test_fresh_target_install_regression.py ............               [ 10%]
+      tests/test_runfresh_end_to_end.py ......                                 [ 15%]
+      tests/test_runner_shared_restored_behavior.py ...                        [ 17%]
+      tests/test_selector_resolver_matrix.py .....................             [ 35%]
+      tests/test_check_engine_restored_behavior.py ...                         [ 38%]
+      tests/test_scope_match.py ......                                         [ 43%]
+      tests/test_run_selection_policy.py ..................................... [ 75%]
+      .............................                                            [100%]
+      ============================== SLOW TESTS REPORT ===============================
+
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ======================== 117 passed in 65.22s (0:01:05) ========================
+      ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the passing `python3 -m pytest -o addopts="" -m 'core or slow'` summary across all 13 modules, the passing `python3 -m pytest -o addopts="" -m ''` summary across the 9 pure-core/slow modules, and the full bare `python3 -m pytest --tb=line` summary line in `.aw/state/rvwuqc/scratch` showing 0 failures across the entire core tier, plus populated F-02 and F-03 tables.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    - Command 1 (`python3 -m pytest -o addopts="" -m 'core or slow'` across all 13 modules in `.aw/state/rvwuqc/scratch`, exit 0):
+      ```text
+      Using --randomly-seed=1603257063
+      collected 211 items / 62 deselected / 149 selected
+
+      tests/test_runfresh_end_to_end.py ......                                 [  4%]
+      tests/test_fresh_target_install_regression.py ............               [ 12%]
+      tests/test_review_findings_gate.py .                                     [ 12%]
+      tests/test_plan_readiness_recheck.py ..                                  [ 14%]
+      tests/test_review_sequence.py .........                                  [ 20%]
+      tests/test_run_selection_policy.py ..................................... [ 44%]
+      .............................                                            [ 64%]
+      tests/test_review_tier.py ........                                       [ 69%]
+      tests/test_runner_shared_restored_behavior.py ...                        [ 71%]
+      tests/test_review_rereview.py ....                                       [ 74%]
+      tests/test_check_engine_restored_behavior.py ...                         [ 76%]
+      tests/test_selector_resolver_matrix.py .....................             [ 90%]
+      tests/test_scope_match.py ......                                         [ 94%]
+      tests/test_history_order.py ........                                     [100%]
+
+      NOTE: 62 tests were deselected by -m/-k and did not run (filtered by marker expression: 'core or slow')
+      ================ 149 passed, 62 deselected in 71.74s (0:01:11) =================
+      ```
+    - Command 2 (`python3 -m pytest -o addopts="" -m ''` across the 9 pure-core/slow modules in `.aw/state/rvwuqc/scratch`, exit 0):
+      ```text
+      Using --randomly-seed=946866959
+      collected 134 items
+
+      tests/test_runfresh_end_to_end.py ......                                 [  4%]
+      tests/test_fresh_target_install_regression.py ............               [ 13%]
+      tests/test_scope_match.py ......                                         [ 17%]
+      tests/test_review_tier.py ........                                       [ 23%]
+      tests/test_review_sequence.py .........                                  [ 30%]
+      tests/test_check_engine_restored_behavior.py ...                         [ 32%]
+      tests/test_runner_shared_restored_behavior.py ...                        [ 35%]
+      tests/test_selector_resolver_matrix.py .....................             [ 50%]
+      tests/test_run_selection_policy.py ..................................... [ 78%]
+      .............................                                            [100%]
+      ============================== SLOW TESTS REPORT ===============================
+
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ======================== 134 passed in 67.98s (0:01:07) ========================
+      ```
+    - Command 3 (full bare `python3 -m pytest --tb=line` across the entire repository in `.aw/state/rvwuqc/scratch`; 0 test failures; exited 1 solely because `conftest.py::pytest_sessionfinish` enforces the pre-existing 30.00s core wall-time budget tracked in open backlog item `6o5aan`):
+      ```text
+      ================================ CORE TIER BUDGET EXCEEDED ================================
+      Core tier wall time: 171.00s exceeded budget of 30.00s.
+      Host 1-minute load average: 9.77 on 12 CPUs
+      ...
+      NOTE: 9028 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+      2992 passed, 1 skipped, 11 warnings in 171.00s (0:02:50)
+      ```
+    - F-02 populated (`none`) and F-03 populated (`none`, 0 core failures and 0 slow failures on the 2 converted slow modules).
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste `git apply --stat .aw/system/cutover/metastore-code.cutover.patch`, the `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` run with all collected guard tests PASSED (0 failed, 0 skipped, exit 0, confirming the cumulative patch applies cleanly over `HEAD` plus the documentation patch, touches files, and rejects a broken patch), `git worktree list` showing `.aw/state/rvwuqc/scratch` removed, `git status --short` confirming only `- Scope-Paths:` modified, and the `aw commit rvwuqc` output naming the commit hash.
   - Observed evidence:
-  - Result: pending
+    - `git apply --stat .aw/system/cutover/metastore-code.cutover.patch` (all 13 converted modules plus cumulative totals):
+      ```text
+       tests/test_check_engine_restored_behavior.py       |  198 +
+       tests/test_fresh_target_install_regression.py      |   46
+       tests/test_history_order.py                        |   67
+       tests/test_plan_readiness_recheck.py               |   34
+       tests/test_review_findings_gate.py                 |    6
+       tests/test_review_rereview.py                      |   82
+       tests/test_review_sequence.py                      |  144 +
+       tests/test_review_tier.py                          |   50
+       tests/test_run_selection_policy.py                 |  230 +
+       tests/test_runfresh_end_to_end.py                  |  130 +
+       tests/test_runner_shared_restored_behavior.py      |   35
+       tests/test_scope_match.py                          |  105 -
+       tests/test_selector_resolver_matrix.py             |  145 -
+       185 files changed, 33577 insertions(+), 21581 deletions(-)
+      ```
+    - `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in executing checkout (exit 0):
+      ```text
+      Using --randomly-seed=2950141188
+      collected 3 items
+
+      tests/test_metastore_cutover_code_patch.py::MetastoreCutoverCodePatchGuardTests::test_code_patch_applies_after_docs_patch PASSED [ 33%]
+      tests/test_metastore_cutover_code_patch.py::MetastoreCutoverCodePatchGuardTests::test_code_patch_touches_files PASSED [ 66%]
+      tests/test_metastore_cutover_code_patch.py::MetastoreCutoverCodePatchGuardTests::test_check_refuses_a_patch_that_no_longer_applies PASSED [ 100%]
+      ============================== SLOW TESTS REPORT ===============================
+
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ============================== 3 passed in 0.55s ===============================
+      ```
+    - `git worktree list` after `git worktree remove --force .aw/state/rvwuqc/scratch`: only `[main]` and `[aw/lane/rvwuqc]` remain (`.aw/state/rvwuqc/scratch` removed).
+    - `git status --short` before committing patch: ` M .aw/system/cutover/metastore-code.cutover.patch` (only declared `- Scope-Paths:` modified; zero live code or test edits).
+    - `aw commit rvwuqc -m "metastore(rvwuqc): convert missed core batch G2 and slow fixtures in cutover code patch" -- .aw/system/cutover/metastore-code.cutover.patch` (exit 0):
+      ```text
+      aw commit: committed 1 path(s): ad782be36695aa890f68527dda5ff902a23fd281
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 
