@@ -170,6 +170,7 @@ flowchart TD
   - Carrier: pxg4li
   - Carrier: rvwuqc
   - Carrier: goesob
+  - Carrier-Evidence: .aw/records/plans/executed/20261128-metastore-328-goesob-triage-unmarked-make-test-all-failures-by-failure-class-and.ipd.md
 - Fixing the verified unmarked-tier production and cutover parity defects discovered in `goesob` (research `6wh98r`: `mquirg`, `vmkwi7`, `jxfxhu`, `0dfbki`, `1aoth6`, `876ozw`, `uxbs0h`, `65mw7f`): follow-on Orders 329 (`3ekfua`) and 330 (`m5z8h9`).
   - Carrier: 3ekfua
   - Carrier: m5z8h9
