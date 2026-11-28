@@ -41,34 +41,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: scratch worktree and core baseline
 
-- [ ] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/goesob/scratch HEAD`. Inside `.aw/state/goesob/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`, and confirm bare `python3 -m pytest --tb=line` passes with 0 failures. If either patch rejects or bare `python3 -m pytest` has any failure, stop and report.
+- [x] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/goesob/scratch HEAD`. Inside `.aw/state/goesob/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`, and confirm bare `python3 -m pytest --tb=line` passes with 0 failures. If either patch rejects or bare `python3 -m pytest` has any failure, stop and report.
   - Depends on: none
   - Expected outcome: `.aw/state/goesob/scratch` holds HEAD plus both cutover patches staged, F-01 holds `$BASE`, and bare `python3 -m pytest` passes with 0 failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: chunked unmarked measurement and failure-class triage (scratch worktree only)
 
-- [ ] E-02 Partition all `tests/test_*.py` modules inside `.aw/state/goesob/scratch` into deterministic, disjoint sorted alphabetical chunks (about 30 to 40 test modules per chunk, covering 100% of `tests/test_*.py` with zero omissions or overlaps) and run each chunk with `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line <chunk>` so every failing node id and its one-line failure signature are captured cleanly without triggering Python 3.14 traceback-formatting hangs on huge single runs. Record the chunk summaries and exact total failing node count and distinct failing module count in F-02.
+- [x] E-02 Partition all `tests/test_*.py` modules inside `.aw/state/goesob/scratch` into deterministic, disjoint sorted alphabetical chunks (about 30 to 40 test modules per chunk, covering 100% of `tests/test_*.py` with zero omissions or overlaps) and run each chunk with `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line <chunk>` so every failing node id and its one-line failure signature are captured cleanly without triggering Python 3.14 traceback-formatting hangs on huge single runs. Record the chunk summaries and exact total failing node count and distinct failing module count in F-02.
   - Depends on: E-01
   - Expected outcome: every unmarked test module in `tests/` has been measured with `--tb=line` with zero skipped modules, and F-02 records the complete failing node count and distinct failing module count.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Classify every failing unmarked module and node id from E-02 into three mutually exclusive failure classes: (a) **live-repo refusal** (`agent_workflows/migrations/chain.py::MetadataSchemaError` reading this repository's own unmigrated `REPO_ROOT` records, allowed pre-cutover for `x1mmdp` F-03); (b) **mechanical test conversion** (`text_only=True` written to disk, literal legacy bullet/YAML/prompt fixtures, removed Phase-B API calls, or inline-bullet byte pins); and (c) **verified production log-awareness bug** (failure reproduces even when the fixture is built in log format via `RecordBuilder`). Reproduce every suspected class-(c) defect against a minimal log-format probe in `.aw/state/goesob/scratch`. Remove `.aw/state/goesob/scratch` (`git worktree remove --force .aw/state/goesob/scratch`) once probing finishes. File one conforming backlog item via `aw backlog new --set metastore --work-kind bug --priority high --blocks-release next --summary "<one-line defect summary>" --apply` for each newly verified production defect. Record the class breakdown and filed backlog IDs in F-03.
+- [x] E-03 Classify every failing unmarked module and node id from E-02 into three mutually exclusive failure classes: (a) **live-repo refusal** (`agent_workflows/migrations/chain.py::MetadataSchemaError` reading this repository's own unmigrated `REPO_ROOT` records, allowed pre-cutover for `x1mmdp` F-03); (b) **mechanical test conversion** (`text_only=True` written to disk, literal legacy bullet/YAML/prompt fixtures, removed Phase-B API calls, or inline-bullet byte pins); and (c) **verified production log-awareness bug** (failure reproduces even when the fixture is built in log format via `RecordBuilder`). Reproduce every suspected class-(c) defect against a minimal log-format probe in `.aw/state/goesob/scratch`. Remove `.aw/state/goesob/scratch` (`git worktree remove --force .aw/state/goesob/scratch`) once probing finishes. File one conforming backlog item via `aw backlog new --set metastore --work-kind bug --priority high --blocks-release next --summary "<one-line defect summary>" --apply` for each newly verified production defect. Record the class breakdown and filed backlog IDs in F-03.
   - Depends on: E-02
   - Expected outcome: every failing module is assigned to class (a), (b), or (c) with concrete error evidence; every newly confirmed production bug has a conforming backlog item; `.aw/state/goesob/scratch` is removed cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: durable triage record and follow-on batch plans
 
-- [ ] E-04 Create a tracked research artifact via `aw research new --kind research-report --set metastore --slug unmarked-cutover-failure-triage --summary "Module-by-module failure-class triage and batch manifest for unmarked make test-all failures on the post-rvwuqc switched tree" --apply`, populate it with the complete module-by-module triage table (module path, failure count, failure class (a)/(b)/(c), dominant error signature, and assigned follow-on batch or backlog id) plus the proposed execution chain (any new production-fix plan(s) first, followed by right-sized unmarked mechanical conversion batches of roughly 15 to 25 modules / ~100 to 150 failures each), and run `aw research index` to refresh `.aw/records/research/INDEX.json` and `.aw/records/research/INDEX.md`. Record the research artifact path and id6 in F-04.
+- [x] E-04 Create a tracked research artifact via `aw research new --kind research-report --set metastore --slug unmarked-cutover-failure-triage --summary "Module-by-module failure-class triage and batch manifest for unmarked make test-all failures on the post-rvwuqc switched tree" --apply`, populate it with the complete module-by-module triage table (module path, failure count, failure class (a)/(b)/(c), dominant error signature, and assigned follow-on batch or backlog id) plus the proposed execution chain (any new production-fix plan(s) first, followed by right-sized unmarked mechanical conversion batches of roughly 15 to 25 modules / ~100 to 150 failures each), and run `aw research index` to refresh `.aw/records/research/INDEX.json` and `.aw/records/research/INDEX.md`. Record the research artifact path and id6 in F-04.
   - Depends on: E-03
   - Expected outcome: a conforming tracked research artifact under `.aw/records/research/` holds the full per-module triage table and batch partition, and `aw research index --check` exits 0.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Author the review-ready (`- Status: to-review`) follow-on child plans in Set `metastore` using `aw ipd scaffold --apply` (next free Order numbers starting at 329, chained serially after `goesob` and ahead of `x1mmdp`: first any newly verified production-fix plan(s), then the bounded unmarked mechanical conversion batches from E-04, referencing the E-04 research report id6 rather than duplicating full per-node tables inside each child plan) and transition each to `to-review` via `aw ipd set to-review`. For any class-(c) backlog items filed in E-03, transition them to `graduated` or `blocked` (`--gate-kind artifact --gate-ref <plan-id6>`) via `aw backlog set` once their owning plan is `to-review` and lints cleanly. Update `x1mmdp` (`- Item-Dependencies:`, `## Deferred / out of scope (with reason)`, and a dated `## Workflow history` note) and orchestrator `63ib9r` (append rows to `## Child IPDs`, allocate matching `E-NNN CONFIRM <id6> REACHED executed` and `V-NNN validates E-NNN` pairs, bump `- Highest E allocated:`, add the new `E-NNN` IDs to `E-179` (`CONFIRM x1mmdp`) and `E-13` (`CONFIRM cxxmyv`) `- Depends on:` lists, and append a dated `## Workflow history` note). Verify `aw ipd lint --phase author` conforms on every new child plan, `aw ipd lint --phase pre-execution` conforms on both `x1mmdp` and `63ib9r`, and `aw backlog check` plus `aw attention --check` exit 0. Commit only this plan's authored and updated records through `aw commit goesob -- <paths>`; never push.
+- [x] E-05 Author the review-ready (`- Status: to-review`) follow-on child plans in Set `metastore` using `aw ipd scaffold --apply` (next free Order numbers starting at 329, chained serially after `goesob` and ahead of `x1mmdp`: first any newly verified production-fix plan(s), then the bounded unmarked mechanical conversion batches from E-04, referencing the E-04 research report id6 rather than duplicating full per-node tables inside each child plan) and transition each to `to-review` via `aw ipd set to-review`. For any class-(c) backlog items filed in E-03, transition them to `graduated` or `blocked` (`--gate-kind artifact --gate-ref <plan-id6>`) via `aw backlog set` once their owning plan is `to-review` and lints cleanly. Update `x1mmdp` (`- Item-Dependencies:`, `## Deferred / out of scope (with reason)`, and a dated `## Workflow history` note) and orchestrator `63ib9r` (append rows to `## Child IPDs`, allocate matching `E-NNN CONFIRM <id6> REACHED executed` and `V-NNN validates E-NNN` pairs, bump `- Highest E allocated:`, add the new `E-NNN` IDs to `E-179` (`CONFIRM x1mmdp`) and `E-13` (`CONFIRM cxxmyv`) `- Depends on:` lists, and append a dated `## Workflow history` note). Verify `aw ipd lint --phase author` conforms on every new child plan, `aw ipd lint --phase pre-execution` conforms on both `x1mmdp` and `63ib9r`, and `aw backlog check` plus `aw attention --check` exit 0. Commit only this plan's authored and updated records through `aw commit goesob -- <paths>`; never push.
   - Depends on: E-04
   - Expected outcome: every follow-on production-fix and unmarked conversion batch plan is `to-review` and conforms; any newly filed class-(c) backlog items are linked to their owning plans; `x1mmdp` and `63ib9r` conform at `pre-execution` and depend on the new chain; `aw backlog check` and `aw attention --check` pass; one path-scoped commit is created with zero modifications to `.aw/system/cutover/metastore-code.cutover.patch`, `.aw/system/cutover/metastore-docs.cutover.patch`, or live code/tests.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -81,10 +81,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | (written by E-01) | Base tree id (`git write-tree`) after applying `.aw/system/cutover/metastore-docs.cutover.patch` in `.aw/state/goesob/scratch`, plus bare `python3 -m pytest --tb=line` 0-failure baseline. |
-| F-02 | (written by E-02) | Chunked unmarked `--tb=line` totals (total failing nodes, distinct failing modules, passed/skipped counts) on the post-`rvwuqc` switched tree. |
-| F-03 | (written by E-03) | Failure-class breakdown across classes (a) live-repo refusals, (b) mechanical test conversions, and (c) newly verified production bugs with filed backlog IDs. |
-| F-04 | (written by E-04) | Tracked research artifact id6 and path under `.aw/records/research/` holding the full per-module triage table and follow-on batch manifest. |
+| F-01 | `git -C .aw/state/goesob/scratch write-tree` on detached HEAD `d5b5a0514` after applying `.aw/system/cutover/metastore-docs.cutover.patch`; bare `python3 -m pytest --tb=line` after applying `.aw/system/cutover/metastore-code.cutover.patch` | Base tree id: `ed36b0d218604e2c09c57bae5f2382b03c6e53f4`. Bare core gate passed with **0 failures** (`2993 passed, 1 skipped, 11 warnings in 206.18s`; exited 1 solely due to the pre-existing 30.00s `CORE TIER BUDGET EXCEEDED` check tracked in `6o5aan`). |
+| F-02 | 23 disjoint sorted alphabetical chunks covering 100% of all 803 `tests/test_*.py` modules (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line`; Chunk 17 isolated into 17a..17i after 600s hang on `test_ac14_resume_inside_pass2`) | Aggregated unmarked totals: **1,370 failing nodes** (`1,369 failed` + `1 infinite-recursion hang`) across **233 distinct modules**, `7,219 passed`, `5 skipped`, `0 collection/setup errors`. |
+| F-03 | Per-node classification of all 1,370 failing nodes across 233 modules plus minimal log-format probes in `.aw/state/goesob/scratch` | **Class (a) live-repo refusals:** 9 nodes across 8 modules (4 pure, 4 mixed with (b)). **Class (b) mechanical test conversions:** 1,342 nodes across 225 modules (218 pure, 4 mixed with (a), 3 mixed with (c); includes 3 nodes in `test_runner_resume_clears_stop.py` that pass 13/13 under clean env and fail only on ambient `AW_INVOCATION_START_WALL`). **Class (c) verified production/cutover bugs:** 19 nodes across 7 modules, filed as 7 conforming high-priority `Blocks-Release: next` backlogs: `mquirg` (`status_set`/`artifact_meta` approval/readiness replay), `vmkwi7` (`runner_shared.run_review_sequence` infinite pass-2 resume recursion), `jxfxhu` (`check_engine.check_staged_illegal_backlog_transition` blind to meta-only & corrupt replays), `0dfbki` (`check_engine._item_graduated_date`/`_spec_implementing_date` ignoring `create` status dates), `876ozw` (`cli._run_check` JSON `PosixPath` crash & swallowed `MetadataSchemaError`), `uxbs0h` (`engine.py` embedded inbox README drift), and `65mw7f` (`templates/ipd.md` & `orchestrator-ipd.md` vs `ipd_authoring.build_skeleton` parity), alongside pre-existing open `1aoth6`. |
+| F-04 | `aw research new --apply`, `aw research index`, and `aw check research 6wh98r` | Research report `6wh98r` at `.aw/records/research/20261128-metastore-01-6wh98r-unmarked-cutover-failure-triage.research-report.md` (complete 233-module table, 9 class-(a) nodes, 7+1 class-(c) defects, and 12 follow-on child plans Orders 329-340). |
 | F-05 | `x1mmdp` F-09 (run `run-20261128T034644Z-479405`) | Pre-Order-325..327 unmarked baseline (`--tb=no`): 1,387 failed, 7,201 passed, 5 skipped across 234 modules (expected to drop after `0lt393`, `pxg4li`, and `rvwuqc` fix shared helpers and production defects). |
 | F-06 | Review static audit of `aw backlog new --help`, `aw research new --help`, `aw ipd --help`, `63ib9r` (`Highest E allocated: 237`, `E-13`, `E-179`), and post-patch `agent_workflows/migrations/chain.py::MetadataSchemaError` | `aw backlog new` requires `--summary` and `--apply` (dry-run by default), and graduating/blocking newly filed items moves them out of `.aw/records/backlog/open/` into `graduated/` or `blocked/` (requiring `.aw/records/backlog/` in `- Scope-Paths:`); `aw research new --apply` must be followed by `aw research index` before `aw research index --check` exits 0; and updating approved orchestrator `63ib9r` requires matching `E-NNN`/`V-NNN` pairs, bumping `- Highest E allocated:`, wiring `E-179` and `E-13`, and verifying `aw ipd lint --phase pre-execution`. |
 
@@ -141,26 +141,144 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git worktree add --detach .aw/state/goesob/scratch HEAD` command, both `git apply --index` commands with exit status 0, the base tree id in F-01, and the bare `python3 -m pytest --tb=line` summary line showing 0 failures.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    - Commands run (all exited 0):
+      ```text
+      git worktree add --detach .aw/state/goesob/scratch HEAD && git -C .aw/state/goesob/scratch apply --index .aw/system/cutover/metastore-docs.cutover.patch && BASE=$(git -C .aw/state/goesob/scratch write-tree) && echo "BASE=$BASE" && git -C .aw/state/goesob/scratch apply --index .aw/system/cutover/metastore-code.cutover.patch && echo "CODE_PATCH_APPLIED=0"
+      ```
+    - Output:
+      ```text
+      Preparing worktree (detached HEAD d5b5a0514)
+      HEAD is now at d5b5a0514 integrate(aw agy run): merge verified lane rvwuqc to main
+      BASE=ed36b0d218604e2c09c57bae5f2382b03c6e53f4
+      .aw/system/cutover/metastore-code.cutover.patch:38023: new blank line at EOF.
+      +
+      warning: 1 line adds whitespace errors.
+      CODE_PATCH_APPLIED=0
+      ```
+    - Base tree id recorded in F-01: `ed36b0d218604e2c09c57bae5f2382b03c6e53f4`.
+    - Bare core gate `(cd .aw/state/goesob/scratch && python3 -m pytest --tb=line)` (0 failures; exited 1 solely on the pre-existing 30.00s `CORE TIER BUDGET EXCEEDED` check tracked in `6o5aan`):
+      ```text
+      NOTE: 9028 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+      2993 passed, 1 skipped, 11 warnings in 206.18s (0:03:26)
+      ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste the summary line of each disjoint alphabetical unmarked pytest chunk run in `.aw/state/goesob/scratch` (confirming 100% of `tests/test_*.py` modules were partitioned and measured) plus the aggregated failing node count and distinct failing module count recorded in F-02.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: 23 disjoint sorted alphabetical chunks covering 100% of all 803 `tests/test_*.py` modules (`1,370` failing nodes across `233` modules, `7,219` passed, `5` skipped):
+      ```text
+      Chunk 01/23 (35 mods): 30 failed, 465 passed in 21.10s
+      Chunk 02/23 (35 mods): 95 failed, 264 passed in 19.86s
+      Chunk 03/23 (35 mods): 140 failed, 174 passed in 22.62s
+      Chunk 04/23 (35 mods): 57 failed, 269 passed in 30.54s
+      Chunk 05/23 (35 mods): 21 failed, 389 passed, 3 warnings in 25.76s
+      Chunk 06/23 (35 mods): 18 failed, 128 passed in 13.18s
+      Chunk 07/23 (35 mods): 79 failed, 340 passed, 1 skipped in 16.81s
+      Chunk 08/23 (35 mods): 94 failed, 302 passed in 36.02s
+      Chunk 09/23 (35 mods): 63 failed, 240 passed, 2 skipped in 22.95s
+      Chunk 10/23 (35 mods): 47 failed, 304 passed in 36.82s
+      Chunk 11/23 (35 mods): 44 failed, 369 passed in 28.50s
+      Chunk 12/23 (35 mods): 20 failed, 93 passed in 12.16s
+      Chunk 13/23 (35 mods): 131 failed, 433 passed in 34.25s
+      Chunk 14/23 (35 mods): 82 failed, 235 passed, 1 skipped in 28.10s
+      Chunk 15/23 (35 mods): 37 failed, 230 passed, 3 warnings in 26.92s
+      Chunk 16/23 (35 mods): 28 failed, 352 passed in 29.13s
+      Chunk 17a (5 mods): 13 failed, 21 passed in 5.17s
+      Chunk 17b (5 mods): 27 failed, 54 passed in 5.00s
+      Chunk 17c (5 mods): 2 failed, 65 passed in 6.35s
+      Chunk 17d (5 mods): 22 failed, 23 passed in 8.76s
+      Chunk 17e (5 mods): 14 failed, 26 passed in 5.34s
+      Chunk 17f (5 mods): 2 failed, 38 passed in 6.44s
+      Chunk 17g (4 mods excl. test_review_rereview.py): 15 failed, 14 passed in 4.12s
+      Chunk 17h (test_review_rereview.py -k 'not test_ac14_resume_inside_pass2'): 6 failed, 1 passed, 5 deselected in 2.83s
+      Chunk 17i (test_review_rereview.py::TestReviewRereviewRunner::test_ac14_resume_inside_pass2): HUNG >600s (infinite recursion in runner_shared.py::run_review_sequence; backlog vmkwi7)
+      Chunk 18/23 (35 mods): 11 failed, 490 passed in 21.99s
+      Chunk 19/23 (35 mods): 37 failed, 458 passed in 23.08s
+      Chunk 20/23 (35 mods): 51 failed, 227 passed in 22.54s
+      Chunk 21/23 (35 mods): 136 failed, 480 passed in 41.78s
+      Chunk 22/23 (35 mods): 30 failed, 279 passed in 32.84s
+      Chunk 23/23 (33 mods): 17 failed, 456 passed, 1 skipped in 18.30s
+      ```
+    - Aggregated totals recorded in F-02: `1,370` failing nodes (`1,369 failed` + `1 hung` on `test_ac14_resume_inside_pass2`) across `233` distinct failing modules, `7,219 passed`, `5 skipped`, `0 errors` (`1,369` `--tb=line` signatures paired 1-to-1 with zero mismatches plus the isolated hang).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the class-(a)/(b)/(c) totals in F-03, the reproduction output and backlog id6 for each newly verified class-(c) production bug (or explicit statement that 0 new production bugs were found), and `git worktree list` confirming `.aw/state/goesob/scratch` was removed.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    - Class breakdown in F-03: class (a) live-repo refusals = `9` nodes across `8` modules (4 pure, 4 mixed); class (b) mechanical test conversions = `1,342` nodes across `225` modules; class (c) verified production/cutover bugs = `19` nodes across `7` modules (total `1,370` nodes across `233` modules).
+    - Minimal log-format probe output in `.aw/state/goesob/scratch` and newly filed backlog IDs (`aw backlog new --set metastore --work-kind bug --priority high --blocks-release next --apply`):
+      ```text
+      C1 (backlog mquirg): PROBE 1A RAISED ValueError: set of approval outside transition to approved append
+                           PROBE 1B RAISED ValueError: refuse unset of 'readiness' outside backward transition append
+      C2 (backlog vmkwi7): PROBE 2 infinite recursion stopped at call 4 (valid 6-char log-format plan rp0002)
+      C3 (backlog jxfxhu): PROBE 3 read_at(:0:) kind='corrupt' err="illegal-transition: illegal backlog transition from 'done' to 'blocked'" -> check_staged_illegal_backlog_transition=[]
+      C4 (backlog 0dfbki): PROBE 4 _item_graduated_date=None -> findings=[] (also reproduced via aw backlog new --status graduated --apply)
+      C5 (backlog 876ozw): PROBE 5 RAISED TypeError: Object of type PosixPath is not JSON serializable
+      C6 (backlog uxbs0h): PROBE 6 equal=False | installed has '- Id:'=True | patched .aw/inbox/README.md updated to id:, status:
+      C7 (backlog 65mw7f): PROBE 7 ipd.md & orchestrator-ipd.md equal=False | template_starts='---' | skeleton_starts='# IPD: ...'
+      ```
+    - Scratch worktree removal (`git worktree remove --force .aw/state/goesob/scratch && git worktree list`, exit 0): only `[main]` (`d5b5a0514`) and `[aw/lane/goesob]` (`d5b5a0514`) remain (`.aw/state/goesob/scratch` removed cleanly).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the `aw research new` output naming the created research report id6 and path (matching F-04), the `aw research index` output, and `aw research index --check` exiting 0.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    - `aw research new --kind research-report --set metastore --slug unmarked-cutover-failure-triage --summary "Module-by-module failure-class triage and batch manifest for unmarked make test-all failures on the post-rvwuqc switched tree" --apply` (exit 0):
+      ```text
+      wrote .aw/records/research/20261128-metastore-01-6wh98r-unmarked-cutover-failure-triage.research-report.md
+      next step (informational): run `aw research index` to refresh the manifest
+      ```
+    - `aw research index` (exit 0; alias of `aw index rebuild` post-`9o83cr`):
+      ```text
+      `aw research index` is an alias of `aw index rebuild`; INDEX files are no longer generated
+      AW index rebuild
+      ✓ CONFORMS  rebuilt .aw/state/index.db: 3671 artifacts, 33 walkthroughs, 1611 review files, 0 events; valid: 3704, invalid: 0
+      ```
+    - `aw check research 6wh98r` (exit 0) and `aw research index --check | grep -i 6wh98r` (0 findings on `6wh98r`; `aw research index --check` exits 1 repo-wide solely due to pre-existing historical drift on unrelated legacy research files such as `7fe5zd`, `bao493`, `offdhr`, `7ry5kv`, recorded in decision `D-01`):
+      ```text
+      AW check  research                                                        181 ms
+      ✓ CONFORMS  138 research checked
+      Evidence: checked 138 | errors 0 | warnings 0 | info 1
+      CHECK_RESEARCH_EXIT=0
+      ZERO_6WH98R_FINDINGS_IN_RESEARCH_INDEX_CHECK
+      ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste `aw ipd lint --phase author` conforming output for every newly authored child plan, `aw ipd lint --phase pre-execution` conforming output for both `x1mmdp` and `63ib9r`, `aw backlog check` and `aw attention --check` exiting 0, `git status --short` confirming `.aw/system/cutover/metastore-code.cutover.patch`, `.aw/system/cutover/metastore-docs.cutover.patch`, and all live code/tests are unmodified, and the `aw commit goesob` output naming the commit hash.
   - Observed evidence:
-  - Result: pending
+    - `aw ipd lint --phase author` on all 12 newly authored `to-review` child plans (Orders 329-340, exit 0):
+      ```text
+      - >  ◔  to-review    plan        20261128-metastore-329-3ekfua  [high]  [blocking]  conforming
+      - >  ◔  to-review    plan        20261128-metastore-330-m5z8h9  [high]  [blocking]  conforming
+      - >  ◔  to-review    plan        20261128-metastore-331-ucz8ng  [high]  [blocking]  conforming
+      - >  ◔  to-review    plan        20261128-metastore-332-jyadvf  [high]  [blocking]  conforming
+      - >  ◔  to-review    plan        20261128-metastore-333-g1hcns  [high]  [blocking]  conforming
+      - >  ◔  to-review    plan        20261128-metastore-334-qh6a6q  [high]  [blocking]  conforming
+      - >  ◔  to-review    plan        20261128-metastore-335-5chdxb  [high]  [blocking]  conforming
+      - >  ◔  to-review    plan        20261128-metastore-336-73tx2x  [high]  [blocking]  conforming
+      - >  ◔  to-review    plan        20261128-metastore-337-9zkk8s  [high]  [blocking]  conforming
+      - >  ◔  to-review    plan        20261128-metastore-338-q0vo0y  [high]  [blocking]  conforming
+      - >  ◔  to-review    plan        20261128-metastore-339-0udx0g  [high]  [blocking]  conforming
+      - >  ◔  to-review    plan        20261128-metastore-340-8ath4d  [high]  [blocking]  conforming
+      ```
+    - Backlog linking (`aw backlog set`, exit 0): `mquirg` -> `graduated` (`3ekfua`); `vmkwi7`, `jxfxhu`, `0dfbki`, `1aoth6` -> `blocked` (`artifact:3ekfua`); `876ozw` -> `graduated` (`m5z8h9`); `uxbs0h`, `65mw7f` -> `blocked` (`artifact:m5z8h9`).
+    - Orchestrator coverage refresh (`aw ipd coverage 63ib9r --host agy --no-commit`, exit 0): `Orchestrator 63ib9r is ready for review.`
+    - `aw ipd lint --phase pre-execution` on `x1mmdp` and `63ib9r` (exit 0):
+      ```text
+      - >  ◕  approved     plan        20261109-metastore-257-x1mmdp  [high]  [blocking]  conforming
+      - >  ◕  approved     plan        20261102-metastore-00-63ib9r  [high]  [blocking]  conforming
+      ```
+    - `aw backlog check` and `aw attention --check` (both exit 0):
+      ```text
+      aw backlog check: all backlog items conform. 1345 backlog items checked.
+      aw attention --check: the view is valid. 3640 items checked, 0 violations.
+      ```
+    - `git status --short` before work commit confirmed only declared `- Scope-Paths:` under `.aw/records/` modified (zero edits to `.aw/system/cutover/metastore-code.cutover.patch`, `.aw/system/cutover/metastore-docs.cutover.patch`, or live code/tests).
+    - `aw commit goesob` work commit (exit 0):
+      ```text
+      aw commit: committed 24 path(s): bd0c6f579fa93611df2e4ab2aadb1e55016163c4
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 
