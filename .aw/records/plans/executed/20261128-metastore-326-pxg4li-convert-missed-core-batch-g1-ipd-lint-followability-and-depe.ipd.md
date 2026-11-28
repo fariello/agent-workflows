@@ -6,7 +6,7 @@
 - Scope: Work strictly inside an isolated scratch worktree `.aw/state/pxg4li/scratch` with both cutover patches applied, sequenced after defect-fix plan `0lt393` (Order 325) and ahead of missed-core batch G2 plan `rvwuqc` (Order 327). Convert all four batch G1 test modules (`tests/test_ipd_lint.py`, `tests/test_ipd_followability.py`, `tests/test_readers_ipd_lint.py`, and `tests/test_ipd_dependency_check.py`) under the shared conversion rules from backlog item `ldfefd` so every fixture-built test (both `core` and unmarked tests in those four files) passes on the switched tree. Record any rule-4 test retirements in F-02 and the expected `livecorpus` `REPO_ROOT` refusals in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-326-pxg4li-convert-missed-core-batch-g1-ipd-lint-followability-and-depe.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:0lt393
-- Status: approved
+- Status: executed
 - Review-Depth: complex
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,12 +19,12 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: pxg4li
-- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-28 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: pxg4li verified (set metastore, attempt 1).
 - 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
@@ -41,39 +41,39 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: scratch worktree
 
-- [ ] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/pxg4li/scratch HEAD`. Inside `.aw/state/pxg4li/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
+- [x] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/pxg4li/scratch HEAD`. Inside `.aw/state/pxg4li/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
   - Depends on: none
   - Expected outcome: `.aw/state/pxg4li/scratch` holds HEAD plus both cutover patches staged, and F-01 holds the fresh base tree id.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: convert missed core batch G1 (scratch worktree only)
 
-- [ ] E-02 Convert `tests/test_ipd_lint.py` (33 core failures at baseline) and `tests/test_ipd_followability.py` (5 core failures at baseline, which imports `_conforming_child` from `tests/test_ipd_lint.py`) inside `.aw/state/pxg4li/scratch` under the shared conversion rules:
+- [x] E-02 Convert `tests/test_ipd_lint.py` (33 core failures at baseline) and `tests/test_ipd_followability.py` (5 core failures at baseline, which imports `_conforming_child` from `tests/test_ipd_lint.py`) inside `.aw/state/pxg4li/scratch` under the shared conversion rules:
   1. Update `_conforming_child` (and the remaining `text_only=True` sites and direct `lint_text` / `lint_file` / `parse` helpers) in `tests/test_ipd_lint.py` so tests exercising log-format plans pass a companion `state=` (and `_history_loader=` on `ipd_lint.lint_text` where `IPD-M107`, `IPD-M112`, or `IPD-S405` history rules are tested; note `ipd_lint.parse` accepts `state=` and `path=` only, not `_history_loader=`) or build log-backed on-disk fixtures through `RecordBuilder(repo).plan(...)` and lint via `ipd_lint.lint_file`. Keep explicit literal inputs for tests whose subject is specifically malformed inline text or missing mirror fields.
   2. Update `tests/test_ipd_followability.py` (`_post_cutover`, `_with_items`, and its `ipd_lint.lint_text` calls) so `when`, `plan_role`, `scope_paths`, and `highest_e_allocated` reach the linter through a companion `artifact_meta.State` passed via `state=` (or through on-disk `RecordBuilder(repo).plan(...)` fixtures linted with `ipd_lint.lint_file`), keeping every `IPD-Z603` followability assertion unweakened.
   3. Record any rule-4 test retirement (with its spec `4sd62s` clause) for F-02. Stop and report if any failure indicates an unpatched production bug in `agent_workflows/ipd_lint.py`.
   - Depends on: E-01
   - Expected outcome: `tests/test_ipd_lint.py` and `tests/test_ipd_followability.py` pass on all tiers (`-o addopts="" -m ''`) in `.aw/state/pxg4li/scratch` with zero weakened assertions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Convert `tests/test_readers_ipd_lint.py` (8 core failures at baseline) and `tests/test_ipd_dependency_check.py` (3 core failures plus 2 `livecorpus` `REPO_ROOT` refusals at baseline, plus unmarked tests in the same module) inside `.aw/state/pxg4li/scratch` under the shared conversion rules:
+- [x] E-03 Convert `tests/test_readers_ipd_lint.py` (8 core failures at baseline) and `tests/test_ipd_dependency_check.py` (3 core failures plus 2 `livecorpus` `REPO_ROOT` refusals at baseline, plus unmarked tests in the same module) inside `.aw/state/pxg4li/scratch` under the shared conversion rules:
   1. Update `_build_plan_text` and `_write_tracked_plan` (and test call sites) in `tests/test_readers_ipd_lint.py` so on-disk fixtures are created via `RecordBuilder(repo).plan(...)` for `ipd_lint.lint_file` and `ipd_lint.run_lint`, and companion `ipd_lint.lint_text` parity calls receive `state=` and `_history_loader=` loaded from the companion `artifact_meta` log (preserving all reader parity checks and the `query_calls <= 2` single-scan assertion).
   2. Convert all five `text_only=True` fixture sites in `tests/test_ipd_dependency_check.py` (`_plan`, `_spec`, `_doc` passing a companion `state=` to `ipd_lint.parse` or linting an on-disk fixture, `_plan_from_spec`, and the inline `RecordBuilder().spec(..., text_only=True)` inside `FromSpecSchemaRecognitionTests`) to log-format records via `RecordBuilder(repo)` (or explicit `state=` on pure `parse` calls), keeping every dependency-check and `From-Spec` assertion intact and leaving the two `@pytest.mark.livecorpus` tests that read `REPO_ROOT` (`test_current_repo_not_mass_failed` and `test_current_repo_has_no_from_spec_findings`) unedited for F-03.
   - Depends on: E-02
   - Expected outcome: `tests/test_readers_ipd_lint.py` passes completely, and `tests/test_ipd_dependency_check.py` passes every fixture-built test (both `core` and unmarked), leaving only the expected `livecorpus` `REPO_ROOT` refusals.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run all four batch G1 modules in `.aw/state/pxg4li/scratch` on both the default explicit-path suite (all `core` and unmarked non-slow, non-livecorpus tests: `python3 -m pytest tests/test_ipd_lint.py tests/test_ipd_followability.py tests/test_readers_ipd_lint.py tests/test_ipd_dependency_check.py`) AND the all-tiers suite including `livecorpus` (`python3 -m pytest -o addopts="" -m '' tests/test_ipd_lint.py tests/test_ipd_followability.py tests/test_readers_ipd_lint.py tests/test_ipd_dependency_check.py`). Record every rule-4 deletion with its spec `4sd62s` clause in F-02 (or "none") and every remaining refusal in F-03 (every F-03 entry MUST be a `"run aw migrate metadata"` refusal of a test reading this repository's own unmigrated `REPO_ROOT` records). Any other failure stops the plan here and is reported.
+- [x] E-04 Run all four batch G1 modules in `.aw/state/pxg4li/scratch` on both the default explicit-path suite (all `core` and unmarked non-slow, non-livecorpus tests: `python3 -m pytest tests/test_ipd_lint.py tests/test_ipd_followability.py tests/test_readers_ipd_lint.py tests/test_ipd_dependency_check.py`) AND the all-tiers suite including `livecorpus` (`python3 -m pytest -o addopts="" -m '' tests/test_ipd_lint.py tests/test_ipd_followability.py tests/test_readers_ipd_lint.py tests/test_ipd_dependency_check.py`). Record every rule-4 deletion with its spec `4sd62s` clause in F-02 (or "none") and every remaining refusal in F-03 (every F-03 entry MUST be a `"run aw migrate metadata"` refusal of a test reading this repository's own unmigrated `REPO_ROOT` records). Any other failure stops the plan here and is reported.
   - Depends on: E-03
   - Expected outcome: 0 failures on the default explicit-path suite across all four modules; the all-tiers run fails ONLY on allowed `livecorpus` `REPO_ROOT` refusals recorded in F-03.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: package
 
-- [ ] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/pxg4li/scratch add -A`) and write `git -C .aw/state/pxg4li/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/pxg4li/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit pxg4li -- .aw/records/plans/pending/20261128-metastore-326-pxg4li-convert-missed-core-batch-g1-ipd-lint-followability-and-depe.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
+- [x] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/pxg4li/scratch add -A`) and write `git -C .aw/state/pxg4li/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/pxg4li/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit pxg4li -- .aw/records/plans/pending/20261128-metastore-326-pxg4li-convert-missed-core-batch-g1-ipd-lint-followability-and-depe.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
   - Depends on: E-04
   - Expected outcome: `.aw/system/cutover/metastore-code.cutover.patch` holds all earlier changes plus batch G1's conversions; all collected guard tests in `tests/test_metastore_cutover_code_patch.py` pass; the scratch worktree is removed; no live files outside `- Scope-Paths:` are modified; one path-scoped commit is created.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -86,9 +86,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | (written by E-01) | Base tree id (`git write-tree`) after applying `.aw/system/cutover/metastore-docs.cutover.patch` in `.aw/state/pxg4li/scratch`. |
-| F-02 | (written by E-04) | Every node id retired under conversion rule 4 with its spec `4sd62s` clause (or "none"). |
-| F-03 | (written by E-04) | Every node id still failing across the four batch G1 modules on the all-tiers run, each with its `"run aw migrate metadata"` refusal text (expected: the two `livecorpus` `REPO_ROOT` tests in `tests/test_ipd_dependency_check.py`). |
+| F-01 | `git -C .aw/state/pxg4li/scratch write-tree` after applying `.aw/system/cutover/metastore-docs.cutover.patch` on detached HEAD `43c0bd778` | Base tree id: `1c2543575ebec951cd11bbe3a51b8069800aed74`. |
+| F-02 | E-02..E-04 conversion audit across all four batch G1 modules | none (0 tests retired under conversion rule 4; every test and assertion across `tests/test_ipd_lint.py`, `tests/test_ipd_followability.py`, `tests/test_readers_ipd_lint.py`, and `tests/test_ipd_dependency_check.py` is preserved unweakened). |
+| F-03 | E-04 all-tiers run (`python3 -m pytest -o addopts="" -m '' tests/test_ipd_lint.py tests/test_ipd_followability.py tests/test_readers_ipd_lint.py tests/test_ipd_dependency_check.py`) in `.aw/state/pxg4li/scratch` | 2 allowed `@pytest.mark.livecorpus` `REPO_ROOT` refusals, both failing with `agent_workflows.migrations.chain.MetadataSchemaError: Repository metadata schema is 1 (current is 2); run \`aw migrate metadata\` before reading metadata.`: (1) `tests/test_ipd_dependency_check.py::GrandfatheringTests::test_current_repo_not_mass_failed`; (2) `tests/test_ipd_dependency_check.py::FromSpecDanglingRuleTests::test_current_repo_has_no_from_spec_findings`. |
 | F-04 | `x1mmdp` F-08 (run `run-20261128T034644Z-479405`) | Pre-conversion baseline across batch G1: `tests/test_ipd_lint.py` (33 core failures), `tests/test_readers_ipd_lint.py` (8 core failures), `tests/test_ipd_followability.py` (5 core failures), `tests/test_ipd_dependency_check.py` (3 core failures + 2 `livecorpus` `REPO_ROOT` refusals). |
 | F-05 | Review static audit of post-patch `agent_workflows/ipd_lint.py::parse`, `agent_workflows/ipd_lint.py::lint_text`, `conftest.py::pytest_collection_modifyitems`, `tests/test_ipd_followability.py`, `tests/test_readers_ipd_lint.py`, and `tests/test_ipd_dependency_check.py` | `ipd_lint.lint_text` takes `state=` and `_history_loader=` (leading underscore, not `history_loader=`); `ipd_lint.parse` takes `state=` and `path=` only; `tests/test_readers_ipd_lint.py` calls `lint_file`, `lint_text`, and `run_lint` (not `parse`); `tests/test_ipd_followability.py` mutates `- Highest E allocated: 01` in text before calling `lint_text` without `state=`; `tests/test_ipd_dependency_check.py` has five `text_only=True` sites (`_plan`, `_spec`, `_doc`, `_plan_from_spec`, and inline `FromSpecSchemaRecognitionTests`) and mixes `@pytest.mark.core` with unmarked tests that explicit-path `pytest` executes because `conftest.py` applies the `core` filter only on bare `TESTPATHS` invocations. |
 
@@ -144,26 +144,130 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git worktree add --detach .aw/state/pxg4li/scratch HEAD` command, both `git apply --index` commands with exit status 0, and the base tree id recorded in F-01.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    - Commands run in the lane checkout (all exited 0):
+      ```text
+      git worktree add --detach .aw/state/pxg4li/scratch HEAD
+      git -C .aw/state/pxg4li/scratch apply --index .aw/system/cutover/metastore-docs.cutover.patch
+      BASE=$(git -C .aw/state/pxg4li/scratch write-tree)
+      git -C .aw/state/pxg4li/scratch apply --index .aw/system/cutover/metastore-code.cutover.patch
+      ```
+    - Output:
+      ```text
+      Preparing worktree (detached HEAD 43c0bd778)
+      HEAD is now at 43c0bd778 closed by aw agy run: IPD 0lt393 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261128-metastore-325-0lt393-fix-cutover-code-patch-defects-in-artifact-meta-runner-share.ipd.md); evidence .aw/records/plans/executed/20261128-metastore-325-0lt393-fix-cutover-code-patch-defects-in-artifact-meta-runner-share.ipd.md
+      BASE=1c2543575ebec951cd11bbe3a51b8069800aed74
+      .aw/system/cutover/metastore-code.cutover.patch:37795: new blank line at EOF.
+      +
+      warning: 1 line adds whitespace errors.
+      APPLY_CODE_EXIT=0
+      ```
+    - Base tree id recorded in F-01: `1c2543575ebec951cd11bbe3a51b8069800aed74`.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste the passing `python3 -m pytest -o addopts="" -m '' tests/test_ipd_lint.py tests/test_ipd_followability.py` summary line in `.aw/state/pxg4li/scratch` (all collected tests PASSED, 0 failures).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    - `python3 -m pytest -o addopts="" -m '' tests/test_ipd_lint.py tests/test_ipd_followability.py` in `.aw/state/pxg4li/scratch` (exit 0):
+      ```text
+      Using --randomly-seed=1687432362
+      collected 84 items
+
+      tests/test_ipd_lint.py ........                                          [  9%]
+      tests/test_ipd_followability.py .......                                  [ 17%]
+      tests/test_ipd_lint.py ................................................. [ 76%]
+      ....................                                                     [100%]
+      ============================== SLOW TESTS REPORT ===============================
+
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ============================= 84 passed in 41.77s ==============================
+      ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the `python3 -m pytest -o addopts="" -m '' tests/test_readers_ipd_lint.py tests/test_ipd_dependency_check.py` output in `.aw/state/pxg4li/scratch` showing 0 failures in `tests/test_readers_ipd_lint.py` and only the allowed `livecorpus` `REPO_ROOT` refusals (if any) in `tests/test_ipd_dependency_check.py`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    - `python3 -m pytest -o addopts="" -m '' tests/test_readers_ipd_lint.py tests/test_ipd_dependency_check.py` in `.aw/state/pxg4li/scratch` (0 failures in `tests/test_readers_ipd_lint.py`, 0 failures in fixture-built `tests/test_ipd_dependency_check.py`, 2 allowed `livecorpus` `REPO_ROOT` refusals):
+      ```text
+      Using --randomly-seed=750811267
+      collected 23 items
+
+      tests/test_ipd_dependency_check.py FF                                    [  8%]
+      tests/test_readers_ipd_lint.py ...........                               [ 56%]
+      tests/test_ipd_dependency_check.py ..........                            [100%]
+
+      =========================== short test summary info ============================
+      FAILED tests/test_ipd_dependency_check.py::GrandfatheringTests::test_current_repo_not_mass_failed
+      FAILED tests/test_ipd_dependency_check.py::FromSpecDanglingRuleTests::test_current_repo_has_no_from_spec_findings
+      ======================== 2 failed, 21 passed in 11.45s =========================
+      ```
+    - Both failed `livecorpus` tests raised `agent_workflows.migrations.chain.MetadataSchemaError: Repository metadata schema is 1 (current is 2); run \`aw migrate metadata\` before reading metadata.`.
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste BOTH the default explicit-path run (`python3 -m pytest tests/test_ipd_lint.py tests/test_ipd_followability.py tests/test_readers_ipd_lint.py tests/test_ipd_dependency_check.py`, 0 failures across all `core` and unmarked non-slow/non-livecorpus tests) AND the all-tiers run (`python3 -m pytest -o addopts="" -m '' tests/test_ipd_lint.py tests/test_ipd_followability.py tests/test_readers_ipd_lint.py tests/test_ipd_dependency_check.py`), together with populated F-02 and F-03 tables.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    - Default explicit-path run (`python3 -m pytest tests/test_ipd_lint.py tests/test_ipd_followability.py tests/test_readers_ipd_lint.py tests/test_ipd_dependency_check.py`) in `.aw/state/pxg4li/scratch` (exit 0):
+      ```text
+      ........................................................................ [ 74%]
+      .........................                                                [100%]
+      NOTE: 10 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+      ============================== SLOW TESTS REPORT ===============================
+      WARNING: 2 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+          2.62s  tests/test_ipd_dependency_check.py::PhasedLintTests::test_lint_file_resolves_the_repo_aware_rules_at_a_blocking_phase
+          2.49s  tests/test_ipd_dependency_check.py::EvaluatorRuleMatrixTests::test_every_dependency_shape_produces_its_own_rule
+      97 passed in 7.62s
+      ```
+    - All-tiers run (`python3 -m pytest -o addopts="" -m '' tests/test_ipd_lint.py tests/test_ipd_followability.py tests/test_readers_ipd_lint.py tests/test_ipd_dependency_check.py`) in `.aw/state/pxg4li/scratch`:
+      ```text
+      Using --randomly-seed=1554035706
+      collected 107 items
+
+      tests/test_ipd_lint.py ........                                          [  7%]
+      tests/test_ipd_dependency_check.py FF                                    [  9%]
+      tests/test_readers_ipd_lint.py ...........                               [ 19%]
+      tests/test_ipd_followability.py .......                                  [ 26%]
+      tests/test_ipd_lint.py ................................................. [ 71%]
+      ....................                                                     [ 90%]
+      tests/test_ipd_dependency_check.py ..........                            [100%]
+
+      =========================== short test summary info ============================
+      FAILED tests/test_ipd_dependency_check.py::GrandfatheringTests::test_current_repo_not_mass_failed
+      FAILED tests/test_ipd_dependency_check.py::FromSpecDanglingRuleTests::test_current_repo_has_no_from_spec_findings
+      ======================== 2 failed, 105 passed in 52.48s ========================
+      ```
+    - F-02 populated (`none`); F-03 populated with both allowed `livecorpus` `REPO_ROOT` `"run aw migrate metadata"` refusals.
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste `git apply --stat .aw/system/cutover/metastore-code.cutover.patch`, the `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` run with all collected guard tests PASSED (0 failed, 0 skipped, exit 0, confirming the cumulative patch applies cleanly over `HEAD` plus the documentation patch, touches files, and rejects a broken patch), `git worktree list` showing `.aw/state/pxg4li/scratch` removed, `git status --short` confirming only `- Scope-Paths:` modified, and the `aw commit pxg4li` output naming the commit hash.
   - Observed evidence:
-  - Result: pending
+    - `git apply --stat .aw/system/cutover/metastore-code.cutover.patch` (four batch G1 files plus cumulative totals):
+      ```text
+       tests/test_ipd_dependency_check.py                 |  159 +
+       tests/test_ipd_followability.py                    |   36
+       tests/test_ipd_lint.py                             |  925 ++++-
+       tests/test_readers_ipd_lint.py                     |  407 +-
+       172 files changed, 32733 insertions(+), 21153 deletions(-)
+      ```
+    - `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in executing checkout (exit 0):
+      ```text
+      Using --randomly-seed=530643796
+      collected 3 items
+
+      tests/test_metastore_cutover_code_patch.py::MetastoreCutoverCodePatchGuardTests::test_code_patch_touches_files PASSED [ 33%]
+      tests/test_metastore_cutover_code_patch.py::MetastoreCutoverCodePatchGuardTests::test_code_patch_applies_after_docs_patch PASSED [ 66%]
+      tests/test_metastore_cutover_code_patch.py::MetastoreCutoverCodePatchGuardTests::test_check_refuses_a_patch_that_no_longer_applies PASSED [100%]
+      ============================== SLOW TESTS REPORT ===============================
+
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ============================== 3 passed in 0.52s ===============================
+      ```
+    - `git worktree list` after `git worktree remove --force .aw/state/pxg4li/scratch`: only `[main]` and `[aw/lane/pxg4li]` remain (`.aw/state/pxg4li/scratch` removed; `grep -c "pxg4li/scratch"` returned `0`).
+    - `git status --short` before committing patch: ` M .aw/system/cutover/metastore-code.cutover.patch` (only declared `- Scope-Paths:` modified; zero live code or test edits).
+    - `aw commit pxg4li -m "metastore(pxg4li): convert missed core batch G1 in cutover code patch" -- .aw/system/cutover/metastore-code.cutover.patch` (exit 0):
+      ```text
+      aw commit: committed 1 path(s): 9c4e1b8feb56d89db56ce93d3eb202f7da1e497c
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 
