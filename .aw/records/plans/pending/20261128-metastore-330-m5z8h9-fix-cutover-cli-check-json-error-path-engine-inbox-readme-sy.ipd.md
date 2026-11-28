@@ -6,7 +6,7 @@
 - Scope: Work inside an isolated scratch worktree `.aw/state/m5z8h9/scratch` in two clean stacked layers (documentation patch first, then code patch on top of the updated `$DOCS_BASE`), sequenced after runtime-fix plan `3ekfua` (Order 329) and ahead of unmarked conversion batch U01 (`ucz8ng`, Order 331). Fix all three verified defects: (1) `uxbs0h` by syncing `.aw/inbox/README.md` to `.aw/system/workflows/templates/aw-inbox-README.md` inside `.aw/system/cutover/metastore-docs.cutover.patch` and adding `".aw/inbox/README.md"` to `ALLOWED_EXACT_PATHS` in live `tests/test_metastore_cutover_patch.py`; (2) `65mw7f` by removing the extra hand-added `> Manage ... metadata` callout from `.aw/system/workflows/assess/templates/ipd.md` and `orchestrator-ipd.md` in `.aw/system/cutover/metastore-docs.cutover.patch` (preserving their `render_in_file_mirror` YAML mirror and `REQUIRED_REWRITE_FILES` membership), keeping `agent_workflows/ipd_authoring.py::build_skeleton` body-only, and updating `tests/test_ipd_templates.py` inside `.aw/system/cutover/metastore-code.cutover.patch` to assert parity against `artifact_meta.render_in_file_mirror(...) + build_skeleton(...)` and pass log `State` to `ipd_lint.lint_text`; and (3) `876ozw` in `agent_workflows/cli.py::_run_check` (serializing `str(repo_root)` across all five `CommandResult.data` sites and handling `MetadataSchemaError` explicitly) plus updating `tests/test_check_severity_tally.py` inside `.aw/system/cutover/metastore-code.cutover.patch`. Verify `tests/test_check_severity_tally.py`, `tests/test_install_inbox_lane.py`, `tests/test_ipd_templates.py`, `mypy`, and bare `python3 -m pytest --tb=line` (0 core failures) in scratch, and verify both `tests/test_metastore_cutover_patch.py` and `tests/test_metastore_cutover_code_patch.py` in the executing checkout. Make no live edits outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-330-m5z8h9-fix-cutover-cli-check-json-error-path-engine-inbox-readme-sy.ipd.md, .aw/system/cutover/metastore-code.cutover.patch, .aw/system/cutover/metastore-docs.cutover.patch, tests/test_metastore_cutover_patch.py
 - Item-Dependencies: executed:3ekfua
-- Status: reviewed
+- Status: approved
 - Review-Depth: complex
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,11 +19,13 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: m5z8h9
+- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
 - 2026-11-28 to-review (aw set): Authored review-ready by goesob E-05 from unmarked triage report 6wh98r

@@ -6,7 +6,7 @@
 - Scope: Work strictly inside an isolated scratch worktree `.aw/state/0udx0g/scratch` with both cutover patches applied, sequenced after unmarked batch U08 (`q0vo0y`, Order 338) and ahead of unmarked batch U10 (`8ath4d`, Order 340). Convert the 22 unmarked test modules assigned to Batch U09 in research report `6wh98r` Sections 3 and 4 (`tests/test_runner_active_conflict.py` through `tests/test_spec_production.py`) to post-cutover log-format fixtures and assertions under the shared conversion rules: replace `text_only=True` disk writes and literal legacy fixtures with `RecordBuilder(repo)`, stamp schema 2 via `RecordBuilder`, update inline-bullet assertions to `assert_field`/`assert_no_field` or `artifact_meta.read`, keep literal legacy inputs only where legacy parsing or the `m0001` metadata migration is the subject, and retire removed pre-cutover behavior only with spec `4sd62s` clause citations in Findings row F-02. In `tests/test_runner_resume_clears_stop.py`, all 3 failures occur solely because managed runner lanes export `AW_INVOCATION_START_WALL` predating the test's 60-second backdated stop file (passes 13/13 under clean env); strip `AW_INVOCATION_START_WALL` across all 7 `env_manual` environment setups so every test in the file is hermetic inside runner lanes. Preserve exported shared helpers `_write_conforming_plan` and `_write_spec` in `tests/test_spec_production.py` (imported by already-converted Batch U07 `9zkk8s` module `tests/test_production_baseline_same_commit.py`). Verify all 22 modules pass the unmarked tier (`-m 'not core and not slow and not livecorpus'`) with strict 0 failures (exit 0; `6wh98r` Section 1 lists 0 unmarked live-repo refusals in Batch U09) and bare `python3 -m pytest --tb=line` passes with 0 core failures, then regenerate `.aw/system/cutover/metastore-code.cutover.patch`. If a genuinely new production log-awareness bug surfaces that reproduces on a minimal log-format fixture, do not weaken assertions or edit production code silently; stop and report it. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-339-0udx0g-convert-unmarked-test-batch-u09-22-modules-runner-active-con.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:q0vo0y
-- Status: reviewed
+- Status: approved
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,11 +19,13 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: 0udx0g
+- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-11-28 to-review (aw set): Authored review-ready by goesob E-05 from unmarked triage report 6wh98r

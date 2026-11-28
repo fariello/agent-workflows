@@ -6,7 +6,7 @@
 - Scope: Work strictly inside an isolated scratch worktree `.aw/state/9zkk8s/scratch` with both cutover patches applied, sequenced after unmarked batch U06 (`73tx2x`, Order 336) and ahead of unmarked batch U08 (`q0vo0y`, Order 338). Convert the 25 unmarked test modules assigned to Batch U07 in research report `6wh98r` Sections 3 and 4 (`tests/test_orchestrator_status_gate.py` through `tests/test_readiness_absence_invariant.py`) to post-cutover log-format fixtures and assertions under the shared conversion rules: replace `text_only=True` disk writes and literal legacy fixtures with `RecordBuilder(repo)`, stamp schema 2 via `RecordBuilder`, update inline-bullet assertions to `assert_field`/`assert_no_field` or `artifact_meta.read`, keep literal legacy inputs only where legacy parsing or the `m0001` metadata migration is the subject, and retire removed pre-cutover behavior only with spec `4sd62s` clause citations in Findings row F-02. In `tests/test_plan_priority_required.py`, 2 of the 14 failing test methods (`ScaffoldEmissionTests::test_scaffold_emits_unresolved_sentinels_after_status` and `SetterPositionStabilityTests::test_setter_leaves_fields_adjacent_after_status`) carry the 4 `rdg0qv` F-29 exact-spelling assertion rows referenced by `x1mmdp` E-03; convert or retire those inline bullet-position pins under conversion rule 4 citing spec `4sd62s` Sections 4.1 through 4.3 in Findings row F-02 so `x1mmdp` E-03 verifies them passing cleanly. In `tests/test_plan_transition_gate.py`, the 2 class-(c) replay failures are resolved by prerequisite Order 329 (`3ekfua`, backlog `mquirg`), leaving 3 mechanical inline-text and fixture conversions. Preserve exported shared test helpers imported by other suites (`make_fixture_plan` and `cohesion_repo` in `tests/test_partition_set_cohesion.py`, imported by `tests/test_shared_flag_honored.py` in Batch U09 `0udx0g`; `_create_plan_file`, `_create_test_repo`, and `_make_fake_agent_script` in `tests/test_question_parking.py`, imported by `tests/test_review_sweep_lane_refusal_isolation.py` in Batch U08 `q0vo0y`; and `_HOSTS`, `_fake_probe_pass`, and `_patch_host_agent` in `tests/test_production_correction_turn.py`, imported by `tests/test_production_fix_it.py` in E-03), and preserve passing `@pytest.mark.core` tests in mixed-tier modules `tests/test_plan_readiness_recheck.py` (already partially patched in `.aw/system/cutover/metastore-code.cutover.patch`) and `tests/test_question_preflight.py`. Verify all 25 modules pass the unmarked tier (`-m 'not core and not slow and not livecorpus'`) with strict 0 failures (exit 0; `6wh98r` Section 1 lists 0 unmarked live-repo refusals in Batch U07) and bare `python3 -m pytest --tb=line` passes with 0 core failures, then regenerate `.aw/system/cutover/metastore-code.cutover.patch`. If a genuinely new production log-awareness bug surfaces that reproduces on a minimal log-format fixture, do not weaken assertions or edit production code silently; stop and report it. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-337-9zkk8s-convert-unmarked-test-batch-u07-25-modules-orchestrator-stat.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:73tx2x
-- Status: reviewed
+- Status: approved
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,11 +19,13 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: 9zkk8s
+- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
 - 2026-11-28 to-review (aw set): Authored review-ready by goesob E-05 from unmarked triage report 6wh98r

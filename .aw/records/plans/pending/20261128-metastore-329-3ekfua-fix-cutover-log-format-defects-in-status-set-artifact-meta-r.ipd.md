@@ -6,7 +6,7 @@
 - Scope: Work strictly inside an isolated scratch worktree `.aw/state/3ekfua/scratch` with both cutover patches applied, sequenced after triage plan `goesob` (Order 328) and ahead of CLI/template parity plan `m5z8h9` (Order 330). Fix all five verified production defects inside `.aw/system/cutover/metastore-code.cutover.patch` while leaving `.aw/system/cutover/metastore-docs.cutover.patch` unchanged: (1) `mquirg` in `agent_workflows/status_set.py::_prepare_status_change` and `agent_workflows/artifact_meta.py::replay`; (2) `vmkwi7` in `agent_workflows/runner_shared.py::run_review_sequence` (both recursive restart handlers and prior-attempt carry-forward); (3) `1aoth6` in `agent_workflows/runner_shared.py::spec_edit_record`, `record_item_spec_edits`, and `spec_edit_summary`; (4) `jxfxhu` in `agent_workflows/check_engine.py::check_staged_illegal_backlog_transition`; and (5) `0dfbki` in `agent_workflows/check_engine.py::_item_graduated_date` and `_spec_implementing_date`. Add focused behavioral regression tests in `tests/test_cutover_log_defects_unmarked_h1.py`, verify targeted probes and bare `python3 -m pytest --tb=line` pass with 0 failures, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Existing unmarked test-module fixture conversions (including legacy `history=[...]` pre-cutover fixtures in `tests/test_handoff_ready_gate.py`, owned by Batch U04 plan `qh6a6q`) stay out of scope. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-329-3ekfua-fix-cutover-log-format-defects-in-status-set-artifact-meta-r.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:goesob
-- Status: reviewed
+- Status: approved
 - Review-Depth: complex
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,11 +19,13 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: 3ekfua
+- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
 - 2026-11-28 to-review (aw set): Authored review-ready by goesob E-05 from unmarked triage report 6wh98r

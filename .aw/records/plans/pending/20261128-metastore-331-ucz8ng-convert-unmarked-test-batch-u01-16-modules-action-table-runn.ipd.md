@@ -6,7 +6,7 @@
 - Scope: Work strictly inside an isolated scratch worktree `.aw/state/ucz8ng/scratch` with both cutover patches applied, sequenced after CLI/template parity plan `m5z8h9` (Order 330) and ahead of unmarked batch U02 (`jyadvf`, Order 332). Convert the 16 unmarked test modules assigned to Batch U01 in research report `6wh98r` Sections 3 and 4 (`tests/test_action_table_runner_parity.py` through `tests/test_backlog_already_complete.py`) to post-cutover log-format fixtures and assertions under the shared conversion rules: replace `text_only=True` disk writes and literal legacy fixtures with `RecordBuilder(repo)`, stamp schema 2 via `RecordBuilder`, update inline-bullet assertions to `assert_field`/`assert_no_field` or `artifact_meta.read`, keep literal legacy inputs only where legacy parsing or `m0001` migration is the subject, and retire removed pre-cutover behavior only with spec `4sd62s` clause citations in F-02. Two modules in this batch (`tests/test_attention.py` and `tests/test_attention_blind_spot.py`) each include 1 allowed live-repository `REPO_ROOT` schema-1 refusal node listed in research report `6wh98r` Section 1 (`test_name_grammar_agrees_with_naming_authority` and `test_live_repository_no_tree_drift`); keep those 2 live-repo nodes unmodified and record them in F-03 while converting every other failing test in the batch to 0 non-live-repo failures. Verify all 16 modules pass the unmarked tier (`-m 'not core and not slow and not livecorpus'`) with 0 non-live-repo failures and bare `python3 -m pytest --tb=line` passes with 0 core failures (including mixed-tier core modules `tests/test_artifact_refs_rewrite.py` and `tests/test_artifact_rename.py`), then regenerate `.aw/system/cutover/metastore-code.cutover.patch`. If a genuinely new production log-awareness bug surfaces that reproduces on a minimal log-format fixture, do not weaken assertions or edit production code silently; stop and report it. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-331-ucz8ng-convert-unmarked-test-batch-u01-16-modules-action-table-runn.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:m5z8h9
-- Status: reviewed
+- Status: approved
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,11 +19,13 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: ucz8ng
+- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-11-28 to-review (aw set): Authored review-ready by goesob E-05 from unmarked triage report 6wh98r
