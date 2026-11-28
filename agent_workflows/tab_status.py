@@ -394,6 +394,19 @@ def queue_needs_attention(run_state: Optional[Mapping[str, Any]]) -> bool:
     return queue_has_failure(run_state) or queue_has_pending_question(run_state)
 
 
+def _prior_question_park_count(item: Mapping[str, Any]) -> int:
+    """Count prior attempts on ``item`` that ended by parking for human questions."""
+    attempts = item.get("attempts")
+    if not isinstance(attempts, list):
+        return 0
+    return sum(
+        1
+        for att in attempts
+        if isinstance(att, Mapping)
+        and str(att.get("disposition") or "").strip() == "awaiting-human"
+    )
+
+
 def item_active_state(
     item: Mapping[str, Any],
     *,
@@ -401,7 +414,13 @@ def item_active_state(
     recovery: bool = False,
 ) -> str:
     """Map a queue item and attempt metadata to its primary active runner status."""
-    if attempt_no > 1 or recovery or item.get("requeue_from_status"):
+    effective_attempt_no = max(1, int(attempt_no) - _prior_question_park_count(item))
+    requeue_from = str(item.get("requeue_from_status") or "").strip()
+    if (
+        effective_attempt_no > 1
+        or recovery
+        or (requeue_from and requeue_from != "awaiting-human")
+    ):
         return STATE_RERUNNING
     action = str(item.get("action") or "execute").strip().lower()
     if action == "review":

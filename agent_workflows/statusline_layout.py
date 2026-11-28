@@ -221,6 +221,14 @@ def resolve_artifact_title(
     return ""
 
 
+def _is_question_park_attempt(att: Any) -> bool:
+    """Return True if an attempt record ended by parking for human questions."""
+    return (
+        isinstance(att, Mapping)
+        and str(att.get("disposition") or "").strip() == "awaiting-human"
+    )
+
+
 def compute_queue_telemetry(
     state: Optional[Mapping[str, Any]],
     *,
@@ -290,9 +298,13 @@ def compute_queue_telemetry(
         att_list = attempts if isinstance(attempts, list) else []
         if att_list or is_current or status in ("running", "in-progress"):
             attempted_items += 1
-        if len(att_list) > 1:
-            retries += len(att_list) - 1
-        elif entry.get("requeue_from_status"):
+        non_park_count = sum(
+            1 for att in att_list if not _is_question_park_attempt(att)
+        )
+        requeue_from = str(entry.get("requeue_from_status") or "").strip()
+        if non_park_count > 1:
+            retries += non_park_count - 1
+        elif requeue_from and requeue_from != "awaiting-human":
             retries += 1
 
         item_dur_sum = 0.0
@@ -372,7 +384,10 @@ def compute_queue_telemetry(
     if current_item is not None:
         cur_atts = current_item.get("attempts")
         if isinstance(cur_atts, list) and cur_atts:
-            out["attempt_no"] = len(cur_atts)
+            cur_non_park = sum(
+                1 for att in cur_atts if not _is_question_park_attempt(att)
+            )
+            out["attempt_no"] = max(1, cur_non_park)
         else:
             out["attempt_no"] = 1
 

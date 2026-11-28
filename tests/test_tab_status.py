@@ -615,6 +615,50 @@ def test_item_active_state_and_shared_hooks() -> None:
         )
         == tab_status.STATE_RERUNNING
     )
+    # Resuming after awaiting-human question parks stays in the primary action state.
+    assert (
+        tab_status.item_active_state(
+            {
+                "action": "review",
+                "attempts": [
+                    {"disposition": "awaiting-human"},
+                    {"disposition": "awaiting-human"},
+                ],
+            },
+            attempt_no=3,
+        )
+        == tab_status.STATE_REVIEWING
+    )
+    assert (
+        tab_status.item_active_state(
+            {
+                "action": "execute",
+                "attempts": [{"disposition": "awaiting-human"}],
+            },
+            attempt_no=2,
+        )
+        == tab_status.STATE_EXECUTING
+    )
+    assert (
+        tab_status.item_active_state(
+            {"action": "review", "requeue_from_status": "awaiting-human"}
+        )
+        == tab_status.STATE_REVIEWING
+    )
+    # A prior failure plus a question park still reports rerunning.
+    assert (
+        tab_status.item_active_state(
+            {
+                "action": "execute",
+                "attempts": [
+                    {"disposition": "fail-verify"},
+                    {"disposition": "awaiting-human"},
+                ],
+            },
+            attempt_no=3,
+        )
+        == tab_status.STATE_RERUNNING
+    )
 
     # resume_via_launcher temporarily switches active controller to 🔄 (rerunning)
     tty = _FakeTTY()

@@ -553,6 +553,95 @@ def test_compute_queue_telemetry_from_state() -> None:
     assert tel["retry_budget"] == 3
 
 
+def test_compute_queue_telemetry_excludes_awaiting_human_parks_from_retries() -> None:
+    """Question-park resumes (`awaiting-human`) do not inflate retries or try X/Y."""
+    resumed_review = {
+        "id6": "rnh8y4",
+        "action": "review",
+        "status": "running",
+        "attempts": [
+            {
+                "started_at": "2026-11-28T16:17:00Z",
+                "ended_at": "2026-11-28T16:23:00Z",
+                "disposition": "awaiting-human",
+            },
+            {
+                "started_at": "2026-11-28T16:50:00Z",
+                "ended_at": "2026-11-28T16:55:00Z",
+                "disposition": "awaiting-human",
+            },
+            {
+                "started_at": "2026-11-28T17:01:00Z",
+            },
+        ],
+    }
+    completed_review = {
+        "id6": "oef89t",
+        "action": "review",
+        "status": "reviewed",
+        "attempts": [
+            {
+                "started_at": "2026-11-28T16:01:00Z",
+                "ended_at": "2026-11-28T16:16:00Z",
+                "disposition": "awaiting-human",
+            },
+            {
+                "started_at": "2026-11-28T16:40:00Z",
+                "ended_at": "2026-11-28T16:45:00Z",
+                "disposition": "awaiting-human",
+            },
+            {
+                "started_at": "2026-11-28T16:58:00Z",
+                "ended_at": "2026-11-28T17:01:00Z",
+                "disposition": "reviewed",
+            },
+        ],
+    }
+    requeued_from_q = {
+        "id6": "y06otn",
+        "action": "review",
+        "status": "queued",
+        "requeue_from_status": "awaiting-human",
+        "attempts": [],
+    }
+    state = {
+        "options": {"retry_budget": 2},
+        "queue": [completed_review, resumed_review, requeued_from_q],
+    }
+    tel = _sl.compute_queue_telemetry(state, current_item=resumed_review)
+    assert tel["retries"] == 0
+    assert tel["attempt_no"] == 1
+    assert tel["retry_budget"] == 2
+
+    # A real failure attempt alongside a question park still counts the real retry.
+    mixed_item = {
+        "id6": "mix123",
+        "action": "execute",
+        "status": "running",
+        "attempts": [
+            {
+                "started_at": "2026-11-28T16:00:00Z",
+                "ended_at": "2026-11-28T16:05:00Z",
+                "disposition": "fail-verify",
+            },
+            {
+                "started_at": "2026-11-28T16:06:00Z",
+                "ended_at": "2026-11-28T16:09:00Z",
+                "disposition": "awaiting-human",
+            },
+            {
+                "started_at": "2026-11-28T16:15:00Z",
+            },
+        ],
+    }
+    mixed_tel = _sl.compute_queue_telemetry(
+        {"options": {"retry_budget": 2}, "queue": [mixed_item]},
+        current_item=mixed_item,
+    )
+    assert mixed_tel["retries"] == 1
+    assert mixed_tel["attempt_no"] == 2
+
+
 def test_statusline_dynamic_height_tty_redraw_clear_and_write_event() -> None:
     """Statusline tracks dynamic box height (7 lines with title, 5 without) in cursor-up escapes."""
     tty = _FakeTTY()
