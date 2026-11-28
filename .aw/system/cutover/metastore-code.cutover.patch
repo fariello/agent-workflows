@@ -226,7 +226,7 @@ index f3e75abc5..68c3b0666 100644
  
      THE MARKDOWN HARD-LINE-BREAK TRADEOFF IS DELIBERATE AND OWNED HERE. A per-line rstrip destroys
 diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
-index 0a9f6e65f..b3cf2c67b 100644
+index 0a9f6e65f..fff351ba9 100644
 --- a/agent_workflows/artifact_meta.py
 +++ b/agent_workflows/artifact_meta.py
 @@ -26,12 +26,10 @@ import subprocess
@@ -4000,7 +4000,7 @@ index 0a9f6e65f..b3cf2c67b 100644
  
          if expect_seq is not None and current_seq != expect_seq:
              raise ValueError(
-@@ -9419,10 +6746,45 @@ def append(
+@@ -9419,10 +6746,46 @@ def append(
              records_root=records_root,
              migration_import=migration_import,
          )
@@ -4020,6 +4020,7 @@ index 0a9f6e65f..b3cf2c67b 100644
 +            old_path = prior.path or state.path
 +
 +        scan_repo = _scan_repo_root(ctx, records_root)
++        cur_abs: Optional[Path] = None
  
          # Dry run check
          if dry_run:
@@ -4047,7 +4048,7 @@ index 0a9f6e65f..b3cf2c67b 100644
  
          # Step 1: Write log via temp file, fsync, os.replace (THE COMMIT POINT)
          log_content = "".join(all_lines)
-@@ -9433,17 +6795,30 @@ def append(
+@@ -9433,17 +6796,30 @@ def append(
  
          # After step 1: Change is recorded. Subsequent steps are best effort/recovery
          try:
@@ -4058,7 +4059,7 @@ index 0a9f6e65f..b3cf2c67b 100644
 -                if art_abs_p.exists():
 -                    txt = art_abs_p.read_text(encoding="utf-8")
 +            # Step 2: In-file mirror, on the file where it is now.
-+            cur_abs: Optional[Path] = None
++            cur_abs = None
 +            if old_path:
 +                cur_abs = source_path(old_path, records_root, scan_repo)
 +                if cur_abs.exists():
@@ -4088,7 +4089,7 @@ index 0a9f6e65f..b3cf2c67b 100644
  
              # Step 4: Cache update
              conn = open_cache(records_root, state_root)
-@@ -9464,7 +6839,12 @@ def append(
+@@ -9464,7 +6840,12 @@ def append(
              finally:
                  conn.close()
  
@@ -4102,7 +4103,7 @@ index 0a9f6e65f..b3cf2c67b 100644
  
          except Exception as step_exc:
              return {
-@@ -9483,70 +6863,17 @@ def create(
+@@ -9483,70 +6864,17 @@ def create(
      dry_run: bool = False,
      project_context: Any = None,
      actor: Optional[Dict[str, Any]] = None,
@@ -4182,7 +4183,7 @@ index 0a9f6e65f..b3cf2c67b 100644
      ctx = project_context or _proj_ctx.resolve_project_context()
      records_root = Path(ctx.logical_roots["records"])
      state_root = Path(ctx.logical_roots["state"])
-@@ -9564,6 +6891,35 @@ def create(
+@@ -9564,6 +6892,35 @@ def create(
              )
          except (OSError, ValueError):
              pass
@@ -4218,7 +4219,7 @@ index 0a9f6e65f..b3cf2c67b 100644
  
      # Retain operation journal before step 1
      j_dir = _journal_dir(state_root)
-@@ -9578,35 +6934,29 @@ def create(
+@@ -9578,35 +6935,29 @@ def create(
      j_file.write_text(json.dumps(journal_data, indent=2), encoding="utf-8")
  
      try:
@@ -8051,6 +8052,18 @@ index 9f69cef67..39bebc51f 100644
              cwd=str(git_repo),
              capture_output=True,
              text=True,
+diff --git a/agent_workflows/doctor.py b/agent_workflows/doctor.py
+index c11857360..a26567616 100644
+--- a/agent_workflows/doctor.py
++++ b/agent_workflows/doctor.py
+@@ -806,6 +806,7 @@ def _map_aw_to_legacy(tok: str) -> Optional[str]:
+         ".aw/system/workflows/": ".agents/workflows/",
+         ".aw/records/plans/": ".agents/plans/",
+         ".aw/records/prompts/": ".agents/prompts/",
++        ".aw/records/prompts/pending/": ".agents/prompts/pending/",
+         ".aw/records/prompt-library/": ".agents/docs/prompts/",
+         ".aw/records/research/README.md": ".agents/docs/research/README.md",
+         ".aw/records/prompts/untracked/": ".agents/prompts/untracked/",
 diff --git a/agent_workflows/engine.py b/agent_workflows/engine.py
 index 114c25e5c..ffd2e7832 100755
 --- a/agent_workflows/engine.py
@@ -8990,7 +9003,7 @@ index 6b02552f7..b94cf34a2 100644
          if ctx.is_agent or ctx.is_json:
              res_cmd = CommandResult(
 diff --git a/agent_workflows/ipd_lifecycle.py b/agent_workflows/ipd_lifecycle.py
-index a44c4e097..c4ef355f8 100644
+index 1b3bbf323..72b8a4808 100644
 --- a/agent_workflows/ipd_lifecycle.py
 +++ b/agent_workflows/ipd_lifecycle.py
 @@ -156,17 +156,153 @@ def worker_role_active(env: "Mapping[str, str]") -> bool:
@@ -9148,7 +9161,7 @@ index a44c4e097..c4ef355f8 100644
          except Exception:
              pass
      from agent_workflows import artifact_naming as _naming
-@@ -920,7 +1056,7 @@ def plan_content_digest(text: str) -> str:
+@@ -931,7 +1067,7 @@ def plan_content_digest(text: str) -> str:
      return hashlib.sha256(text.encode("utf-8")).hexdigest()
  
  
@@ -9157,7 +9170,7 @@ index a44c4e097..c4ef355f8 100644
      """A stable sha256 over ONLY the plan invariants that must not change mid-execution.
  
      wtiso-03 (`rchpms`) E-01, fixing backlog `xmqv5l`. The receipt's ORIGINAL validity key was the
-@@ -989,7 +1125,7 @@ def frozen_region_digest(text: str) -> str:
+@@ -1000,7 +1136,7 @@ def frozen_region_digest(text: str) -> str:
      "the feature does not work" rather than as a diff.
      """
      serialized = json.dumps(
@@ -9166,7 +9179,7 @@ index a44c4e097..c4ef355f8 100644
      )
      return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
  
-@@ -998,6 +1134,7 @@ def _frozen_region_payload(
+@@ -1009,6 +1145,7 @@ def _frozen_region_payload(
      text: str,
      *,
      scope_paths_override: Optional[Sequence[str]] = None,
@@ -9174,7 +9187,7 @@ index a44c4e097..c4ef355f8 100644
  ) -> Dict[str, Any]:
      """THE ONE payload shape the frozen-region digest hashes (rcptwiden `63425h` E-03).
  
-@@ -1020,9 +1157,11 @@ def _frozen_region_payload(
+@@ -1031,9 +1168,11 @@ def _frozen_region_payload(
      """
      requirements = {
          category: sorted(values)
@@ -9188,7 +9201,7 @@ index a44c4e097..c4ef355f8 100644
      if scope_paths_override is not None:
          scope_paths = sorted(scope_paths_override)
          # The `scope` requirement category mirrors the allowlist for a non-grandfathered plan, so it
-@@ -1036,7 +1175,12 @@ def _frozen_region_payload(
+@@ -1047,7 +1186,12 @@ def _frozen_region_payload(
      return {"scope_paths": scope_paths, "requirements": requirements}
  
  
@@ -9202,7 +9215,7 @@ index a44c4e097..c4ef355f8 100644
      """Extract the freezable requirement categories from an IPD's parsed structure.
  
      Maps the IPD's own structure onto the four `run_freeze` categories:
-@@ -1050,31 +1194,33 @@ def _requirements_from_plan(text: str) -> Dict[str, List[str]]:
+@@ -1061,31 +1205,33 @@ def _requirements_from_plan(text: str) -> Dict[str, List[str]]:
      from agent_workflows import ipd_lint as _lint
      from agent_workflows import ipd_schema as _schema
  
@@ -9242,7 +9255,7 @@ index a44c4e097..c4ef355f8 100644
          )
      )
  
-@@ -1088,7 +1234,12 @@ def _requirements_from_plan(text: str) -> Dict[str, List[str]]:
+@@ -1099,7 +1245,12 @@ def _requirements_from_plan(text: str) -> Dict[str, List[str]]:
      return requirements
  
  
@@ -9256,7 +9269,7 @@ index a44c4e097..c4ef355f8 100644
      """The plan's declared ``Scope-Paths`` entries (empty list for a grandfathered/absent value).
  
      This is the concrete path allowlist Order 04's finalize compares against; for a grandfathered
-@@ -1098,8 +1249,8 @@ def _frozen_scope_paths(text: str) -> List[str]:
+@@ -1109,8 +1260,8 @@ def _frozen_scope_paths(text: str) -> List[str]:
      from agent_workflows import ipd_schema as _schema
      from agent_workflows import ipd_lint as _lint
  
@@ -9267,7 +9280,7 @@ index a44c4e097..c4ef355f8 100644
      if not sp_value:
          return []
      paths, is_grandfathered, _errs = _schema.parse_scope_paths(sp_value)
-@@ -1624,7 +1775,9 @@ def plan_already_finalized(
+@@ -1635,7 +1786,9 @@ def plan_already_finalized(
      return AlreadyFinalizedVerdict(True, bucket, commit)
  
  
@@ -9278,7 +9291,7 @@ index a44c4e097..c4ef355f8 100644
      """True when ``receipt`` still matches the plan's FROZEN REQUIREMENT+SCOPE contract.
  
      INVARIANT (wtiso-03 `rchpms` E-03, fixing backlog `xmqv5l`): a receipt is current iff the plan's
-@@ -1659,7 +1812,7 @@ def receipt_is_current(receipt: Dict[str, Any], plan_text: str) -> bool:
+@@ -1670,7 +1823,7 @@ def receipt_is_current(receipt: Dict[str, Any], plan_text: str) -> bool:
          # Legacy (schema v1) receipt: no frozen-region binding to compare, so fall back to the
          # original whole-file rule rather than accepting it under a key it never recorded.
          return receipt.get("plan_content_digest") == plan_content_digest(plan_text)
@@ -9287,7 +9300,7 @@ index a44c4e097..c4ef355f8 100644
  
  
  # --------------------------------------------------------------------------------------
-@@ -1767,6 +1920,7 @@ def frozen_region_comparison(
+@@ -1778,6 +1931,7 @@ def frozen_region_comparison(
      plan_text: str,
      *,
      repo_root: Optional[Path] = None,
@@ -9295,7 +9308,7 @@ index a44c4e097..c4ef355f8 100644
  ) -> FrozenRegionComparison:
      """Decompose a frozen-region MISMATCH into scope delta + "did anything else change?" (E-03).
  
-@@ -1813,8 +1967,8 @@ def frozen_region_comparison(
+@@ -1824,8 +1978,8 @@ def frozen_region_comparison(
          )
  
      stored_scope = list(receipt.get("scope_paths") or [])
@@ -9306,7 +9319,7 @@ index a44c4e097..c4ef355f8 100644
  
      added = tuple(sorted(set(current_scope) - set(stored_scope)))
      removed = tuple(sorted(set(stored_scope) - set(current_scope)))
-@@ -1845,7 +1999,9 @@ def frozen_region_comparison(
+@@ -1856,7 +2010,9 @@ def frozen_region_comparison(
  
      # The substitution test: does anything OTHER than scope differ?
      substituted = json.dumps(
@@ -9317,7 +9330,7 @@ index a44c4e097..c4ef355f8 100644
          sort_keys=True,
          ensure_ascii=True,
      )
-@@ -1874,7 +2030,12 @@ def frozen_region_comparison(
+@@ -1885,7 +2041,12 @@ def frozen_region_comparison(
      return FrozenRegionComparison(added, removed, non_scope_identical, True, "")
  
  
@@ -9331,7 +9344,7 @@ index a44c4e097..c4ef355f8 100644
      """True when the plan's ``Scope-Paths`` is exactly the reserved ``grandfathered`` sentinel.
  
      Needed because :func:`_frozen_scope_paths` returns ``[]`` for BOTH a grandfathered plan and a plan
-@@ -1884,8 +2045,8 @@ def _plan_is_grandfathered(text: str) -> bool:
+@@ -1895,8 +2056,8 @@ def _plan_is_grandfathered(text: str) -> bool:
      from agent_workflows import ipd_lint as _lint
      from agent_workflows import ipd_schema as _schema
  
@@ -9342,7 +9355,7 @@ index a44c4e097..c4ef355f8 100644
      if not sp_value:
          return False
      _paths, is_grandfathered, _errs = _schema.parse_scope_paths(sp_value)
-@@ -2107,7 +2268,8 @@ def begin(
+@@ -2118,7 +2279,8 @@ def begin(
          return BeginResult(
              EXIT_CANNOT_RUN, None, None, f"cannot read plan file {plan_path}: {exc}"
          )
@@ -9352,7 +9365,7 @@ index a44c4e097..c4ef355f8 100644
      plan_id = (doc.meta_fields.get("Id") or "").strip()
      if not plan_id or not _schema._core.is_valid_id6(plan_id):
          return BeginResult(
-@@ -2154,7 +2316,9 @@ def begin(
+@@ -2165,7 +2327,9 @@ def begin(
  
      # 5. freeze requirements + Scope-Paths (BEFORE the baseline check, which scopes to these paths).
      try:
@@ -9363,7 +9376,7 @@ index a44c4e097..c4ef355f8 100644
      except ValueError as exc:
          return BeginResult(
              EXIT_CANNOT_RUN,
-@@ -2171,7 +2335,7 @@ def begin(
+@@ -2182,7 +2346,7 @@ def begin(
      #    UNOWNED dirty path, which is exactly the rule applied here, so the two gates now agree.
      #    WHICH baseline is measured depends on `isolated_baseline` (lanetruth-02, z2isfg): this tree
      #    when the turn will execute here, the frozen base COMMIT when it will execute in a fresh lane.
@@ -9372,7 +9385,7 @@ index a44c4e097..c4ef355f8 100644
      in_scope_dirty = _baseline_ambiguity(
          repo_root, scope_paths, isolated_baseline=isolated_baseline
      )
-@@ -2212,9 +2376,9 @@ def begin(
+@@ -2223,9 +2387,9 @@ def begin(
          "plan_content_digest": plan_content_digest(plan_text),
          # The validity key as of schema v2 (wtiso-03 E-02, fixing xmqv5l): the frozen
          # requirements+scope contract, which a correct self-execution does not change.
@@ -9384,7 +9397,7 @@ index a44c4e097..c4ef355f8 100644
          "base_head": head,
          "actor": actor,
          "timestamp": timestamp,
-@@ -2275,7 +2439,9 @@ def refreeze_receipt(
+@@ -2286,7 +2450,9 @@ def refreeze_receipt(
          plan_text = plan_path.read_text(encoding="utf-8")
      except OSError as exc:
          return False, f"could not read plan {plan_path}: {exc}"
@@ -9395,7 +9408,7 @@ index a44c4e097..c4ef355f8 100644
      if not plan_id:
          return (
              False,
-@@ -2288,7 +2454,9 @@ def refreeze_receipt(
+@@ -2299,7 +2465,9 @@ def refreeze_receipt(
      except (OSError, ValueError):
          return False, f"no readable begin receipt at {rcpt_path} to re-freeze"
      try:
@@ -9406,7 +9419,7 @@ index a44c4e097..c4ef355f8 100644
      except ValueError as exc:
          return False, f"the plan's requirements could not be frozen: {exc}"
      previous = {
-@@ -2298,9 +2466,9 @@ def refreeze_receipt(
+@@ -2309,9 +2477,9 @@ def refreeze_receipt(
          "scope_paths": receipt.get("scope_paths"),
      }
      receipt["plan_content_digest"] = plan_content_digest(plan_text)
@@ -9418,7 +9431,7 @@ index a44c4e097..c4ef355f8 100644
      receipt.setdefault("refrozen", []).append(
          {"at": timestamp, "actor": actor, "reason": reason, "previous": previous}
      )
-@@ -3351,6 +3519,7 @@ class DerivedBaseline(NamedTuple):
+@@ -3362,6 +3530,7 @@ class DerivedBaseline(NamedTuple):
      date: str  # committer date, ISO-8601
      plan_text: str
      path_at_sha: str
@@ -9426,7 +9439,7 @@ index a44c4e097..c4ef355f8 100644
  
  
  def derive_baseline(
-@@ -3388,12 +3557,20 @@ def derive_baseline(
+@@ -3399,12 +3568,20 @@ def derive_baseline(
              return None
          sha = out.strip()
          text = _show(sha, rel) if storage_ctx.mode == "in-tree" else None
@@ -9449,7 +9462,7 @@ index a44c4e097..c4ef355f8 100644
  
      if storage_ctx.mode != "in-tree":
          return None
-@@ -3439,7 +3616,7 @@ def derive_baseline(
+@@ -3450,7 +3627,7 @@ def derive_baseline(
              if st_status in ("approved", "auto-approved"):
                  text = _show(sha, path_at)
                  if text is not None:
@@ -9458,7 +9471,7 @@ index a44c4e097..c4ef355f8 100644
      return None
  
  
-@@ -3467,7 +3644,12 @@ def _no_cutover_hint(repo_root: Path, feature: str) -> str:
+@@ -3478,7 +3655,12 @@ def _no_cutover_hint(repo_root: Path, feature: str) -> str:
  
  
  def _synthetic_receipt(
@@ -9472,7 +9485,7 @@ index a44c4e097..c4ef355f8 100644
  ) -> Dict[str, Any]:
      """An IN-MEMORY receipt equivalent to the one `begin` would have written at ``baseline``.
  
-@@ -3477,14 +3659,15 @@ def _synthetic_receipt(
+@@ -3488,14 +3670,15 @@ def _synthetic_receipt(
      """
  
      text = baseline.plan_text
@@ -9490,7 +9503,7 @@ index a44c4e097..c4ef355f8 100644
          "base_head": baseline.sha,
          "actor": None,
          "timestamp": baseline.date,
-@@ -3564,7 +3747,8 @@ def finalize_precheck(
+@@ -3575,7 +3758,8 @@ def finalize_precheck(
              evidence,
              (),
          )
@@ -9500,7 +9513,7 @@ index a44c4e097..c4ef355f8 100644
      plan_id = (doc.meta_fields.get("Id") or "").strip()
      if not plan_id:
          return (
-@@ -3686,7 +3870,7 @@ def finalize_precheck(
+@@ -3697,7 +3881,7 @@ def finalize_precheck(
      else:
          evidence["receipt_source"] = RECEIPT_SOURCE_BEGIN
      widened_paths: List[str] = []
@@ -9509,7 +9522,7 @@ index a44c4e097..c4ef355f8 100644
          # THE ONE MISMATCH CLASS THAT IS A DECLARATION, NOT A CONTRACT REWRITE (rcptwiden `63425h`
          # E-04). The digest is still the fast path and still the authority for "unchanged"; this
          # structural comparison runs ONLY here, after the digest has already said "different", so an
-@@ -3696,7 +3880,9 @@ def finalize_precheck(
+@@ -3707,7 +3891,9 @@ def finalize_precheck(
          # `run-20260917T023628Z-4108757` while the CONCEALED equivalent finalized. Every other
          # mismatch - a removal, a mixed add-and-remove, a rewritten requirement, a directory/glob
          # addition, an ineligible receipt shape - still refuses with the identical message below.
@@ -9520,7 +9533,7 @@ index a44c4e097..c4ef355f8 100644
          if not widening_is_acceptable(cmp_result):
              # `FINDING_RECEIPT_STALE` IS this shipped string (see the constant), so naming it here
              # changes no emitted byte while giving a caller the third id to branch on.
-@@ -4900,6 +5086,57 @@ def _rollback_precommit(
+@@ -4911,6 +5097,57 @@ def _rollback_precommit(
          except OSError as exc:
              return (False, f"rollback could not restore {orig_rel}: {exc}")
  
@@ -9578,7 +9591,7 @@ index a44c4e097..c4ef355f8 100644
      # 3. Restore the exact prior Git-index entries for lifecycle-owned paths (no disjoint work).
      #    Since mutations moved into a coordinator-owned worktree (plan `u23gbn`), the shared index
      #    is normally untouched, so the common case is a no-op that writes nothing (F-5). When an
-@@ -4979,13 +5216,19 @@ def _early_recovery_result(
+@@ -4990,13 +5227,19 @@ def _early_recovery_result(
      A PRE-COMMIT phase deliberately returns None: the plan is still in its origin directory, and the
      transaction's own resume-rollback (in `_finalize_transaction`) handles it.
      """
@@ -9599,7 +9612,7 @@ index a44c4e097..c4ef355f8 100644
      if not early_id:
          return None
      journal = read_finalize_journal(repo_root, early_id)
-@@ -5249,33 +5492,56 @@ def rollup_history_message(
+@@ -5260,33 +5503,56 @@ def rollup_history_message(
  
  
  def _assert_rollup_touched_only_owned_paths(
@@ -9663,7 +9676,7 @@ index a44c4e097..c4ef355f8 100644
          "commit and attribute it to the runner. Land or set that edit aside and re-run."
      )
  
-@@ -5444,7 +5710,9 @@ def retire_orchestrator(
+@@ -5455,7 +5721,9 @@ def retire_orchestrator(
          return FinalizeResult(
              EXIT_CANNOT_RUN, None, f"cannot read plan: {exc}", evidence
          )
@@ -9674,7 +9687,7 @@ index a44c4e097..c4ef355f8 100644
      plan_id = (meta.get("Id") or "").strip()
      if not plan_id:
          return FinalizeResult(
-@@ -5521,8 +5789,11 @@ def retire_orchestrator(
+@@ -5532,8 +5800,11 @@ def retire_orchestrator(
      storage_ctx = _plan_storage_context(repo_root, plan_path)
      plan_rel = _repo_relative(repo_root, plan_path)
      if storage_ctx.git_root is not None:
@@ -9687,7 +9700,7 @@ index a44c4e097..c4ef355f8 100644
          )
          if unowned is not None:
              return FinalizeResult(
-@@ -5537,7 +5808,7 @@ def retire_orchestrator(
+@@ -5548,7 +5819,7 @@ def retire_orchestrator(
      # Audited before retirement so an orchestrator cannot reach executed carrying untyped or
      # uncovered checklist rows (spec 77tr3o / IPD kjqqzf E-02).
      row_result = _lint.orchestrator_row_conformance(
@@ -9696,7 +9709,7 @@ index a44c4e097..c4ef355f8 100644
      )
      if row_result.applies and not row_result.conforming:
          finding_messages = "; ".join(r.message for r in row_result.findings)
-@@ -5776,8 +6047,10 @@ def finalize(
+@@ -5787,8 +6058,10 @@ def finalize(
          try:
              from agent_workflows import ipd_lint as _lint
  
@@ -9708,7 +9721,7 @@ index a44c4e097..c4ef355f8 100644
                  or ""
              ).strip()
          except OSError:
-@@ -6053,6 +6326,27 @@ def _finalize_transaction(
+@@ -6064,6 +6337,27 @@ def _finalize_transaction(
          )
          rc, pre_head, _err = _git(repo_root, ["rev-parse", "HEAD"])
          pre_head = pre_head.strip() if rc == 0 else "unversioned"
@@ -9736,7 +9749,7 @@ index a44c4e097..c4ef355f8 100644
          journal: Dict[str, Any] = {
              "schema_version": FINALIZE_JOURNAL_SCHEMA_VERSION,
              "plan_id": plan_id,
-@@ -6062,7 +6356,7 @@ def _finalize_transaction(
+@@ -6073,7 +6367,7 @@ def _finalize_transaction(
              "original_mode": replacement_mode(plan_path),
              "dest_path": dest_rel,
              "pre_head": pre_head,
@@ -9745,7 +9758,7 @@ index a44c4e097..c4ef355f8 100644
              "git_index_entries": {},
              "plan_git_mode": storage_ctx.mode,
              "receipt_id": plan_id,
-@@ -6071,6 +6365,10 @@ def _finalize_transaction(
+@@ -6082,6 +6376,10 @@ def _finalize_transaction(
              "phase": PHASE_PREPARED,
              "created_at": _utc_now(),
          }
@@ -9756,7 +9769,7 @@ index a44c4e097..c4ef355f8 100644
          if plan_root.resolve() != repo_root.resolve():
              journal["plan_git_root"] = str(plan_root.resolve())
          _write_finalize_journal(repo_root, journal)
-@@ -6119,8 +6417,17 @@ def _finalize_transaction(
+@@ -6130,8 +6428,17 @@ def _finalize_transaction(
                  journal["moved_bytes"] = dest_path.read_text(encoding="utf-8")
              except OSError:
                  journal["moved_bytes"] = None
@@ -9775,7 +9788,7 @@ index a44c4e097..c4ef355f8 100644
              _write_finalize_journal(repo_root, journal)
              _fault("after_move")
          except _InjectedFault as exc:
-@@ -6144,6 +6451,7 @@ def _finalize_transaction(
+@@ -6155,6 +6462,7 @@ def _finalize_transaction(
          .relative_to(tx_git_root.resolve())
          .as_posix()
      )
@@ -9783,7 +9796,7 @@ index a44c4e097..c4ef355f8 100644
      # The generated plans manifests (INDEX.json/INDEX.md) are deliberately ABSENT here. Finalize no
      # longer writes them at all (plan `lywgzs`, spec `4sd62s` 4.5: the SQLite metadata cache replaces
      # them), and they are generated output that no `aw` verb commits, so naming
-@@ -6152,7 +6460,7 @@ def _finalize_transaction(
+@@ -6163,7 +6471,7 @@ def _finalize_transaction(
      # `git restore --staged -- <p>` emit a spurious "pathspec did not match" error for an untracked
      # path, precisely when something has already gone wrong. `aw index plans --check` byte-compares
      # a rebuild against the file ON DISK, never against git, so it is unaffected.
@@ -9792,7 +9805,7 @@ index a44c4e097..c4ef355f8 100644
  
      # --- PREPARED: snapshot everything needed to roll back, atomically, before any mutation. ---
      rc, pre_head, _err = _git(tx_git_root, ["rev-parse", "HEAD"])
-@@ -6314,7 +6622,13 @@ def _finalize_transaction(
+@@ -6325,7 +6633,13 @@ def _finalize_transaction(
              # old path from disk, and `git add` on a vanished path exits 128 ("pathspec did not match
              # any files"), which would abort the whole transaction. The rename is already in this
              # worktree's index, so the commit carries BOTH halves of the move.
@@ -11693,7 +11706,7 @@ index 0ccea5180..c439503a7 100644
                      pass
          parsed_edges: List[Any] = []
 diff --git a/agent_workflows/placement_switch.py b/agent_workflows/placement_switch.py
-index 1a49a542a..014ebca73 100644
+index 1a49a542a..419d722c7 100644
 --- a/agent_workflows/placement_switch.py
 +++ b/agent_workflows/placement_switch.py
 @@ -62,14 +62,7 @@ __all__ = [
@@ -11711,6 +11724,40 @@ index 1a49a542a..014ebca73 100644
  ]
  
  
+@@ -1519,6 +1512,33 @@ def retire_footprint(
+                         f"PRESERVED {wf_readme_rel} (you edited it; left in place)"
+                     )
+ 
++        # 2c. .aw/AGENT_QUICKSTART.md and .aw/QUICKSTART.md template-check and removal
++        for qs_rel, expected_bytes in (
++            (
++                engine.AGENT_QUICKSTART_PATH,
++                engine._AGENT_QUICKSTART_TEMPLATE.encode("utf-8"),
++            ),
++            (
++                engine.QUICKSTART_PATH,
++                engine._QUICKSTART_TEMPLATE.encode("utf-8"),
++            ),
++        ):
++            qs_path = repo / qs_rel
++            if (
++                not engine._is_preserved(qs_rel, preserve_set)
++                and qs_path.is_file()
++            ):
++                actual_bytes = qs_path.read_bytes()
++                if actual_bytes == expected_bytes:
++                    engine._uninstall_remove(repo, qs_rel, use_git)
++                    if changed_out is not None:
++                        changed_out.append(qs_rel)
++                    actions.append(f"removed {qs_rel}")
++                else:
++                    actions.append(
++                        f"PRESERVED {qs_rel} (you edited it; left in place)"
++                    )
++
+         # 3. .aw/inbox/ and .aw/workflow-artifacts/ directories are pruned ONLY when empty
+         for d_rel in (".aw/inbox", ".aw/workflow-artifacts"):
+             d_path = repo / d_rel
 diff --git a/agent_workflows/plan_readiness.py b/agent_workflows/plan_readiness.py
 index 409fc31c0..ea68cad20 100644
 --- a/agent_workflows/plan_readiness.py
@@ -16282,10 +16329,103 @@ index 6306a7c02..704fb813c 100644
      return {
          "kind": kind,
 diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
-index 461caf32a..28d38ddf5 100644
+index 461caf32a..f316d5fd8 100644
 --- a/agent_workflows/runner_shared.py
 +++ b/agent_workflows/runner_shared.py
-@@ -4792,6 +4792,36 @@ def commit_review_shared_output(
+@@ -592,16 +592,22 @@ def _run_git(
+     return proc.returncode, proc.stdout, proc.stderr
+ 
+ 
+-def declared_spec_paths(text: str) -> list[str]:
++def declared_spec_paths(text: str = "", *, state: Any = None) -> list[str]:
+     """The SPEC files a plan's `- Scope-Paths:` says it will change, in declared order.
+ 
+     A spec is identified by the `.spec.md` type facet of the uniform artifact-naming grammar, not by
+     directory, so a spec is still recognized if the records tree is relocated. `grandfathered` and an
+     empty value yield `[]`.
++
++    When ``state`` (an ``artifact_meta.State``) is supplied, ``scope_paths`` is read from
++    ``state.fields`` rather than re-parsing ``text``.
+     """
+-    from agent_workflows import artifact_meta as _meta
++    if state is not None:
++        st = state
++    else:
++        from agent_workflows import artifact_meta as _meta
+ 
+-    st = _meta.read_text(text, record_type="ipd")
++        st = _meta.read_text(text, record_type="ipd")
+     raw_val = (getattr(st, "fields", None) or {}).get("scope_paths")
+     if not raw_val:
+         return []
+@@ -624,32 +630,42 @@ def spec_impacts_for_queue(
+ ) -> list[dict]:
+     """Per queued item, the spec files it DECLARES it will change (for the pre-run announcement).
+ 
+-    Reads each item's plan file from disk rather than trusting anything cached in run state, so the
+-    announcement reflects the plan as it stands at dispatch. An unreadable plan is skipped rather than
+-    failing the run: this is an advisory surface, and refusing to start a run because an announcement
+-    could not be built would be a worse failure than a missing line of output.
++    Reads each item's plan metadata from disk (preferring its companion ``artifact_meta`` log with
++    legacy text fallback) rather than trusting anything cached in run state, so the announcement
++    reflects the plan as it stands at dispatch. An unreadable plan is skipped rather than failing
++    the run: this is an advisory surface, and refusing to start a run because an announcement could
++    not be built would be a worse failure than a missing line of output.
+     """
++    from agent_workflows import artifact_meta as _meta
++
+     impacts: list[dict] = []
+-    for item in queue:
+-        raw = item.get("path") or item.get("plan_path") or ""
+-        if not raw:
+-            continue
+-        p = Path(raw)
+-        if not p.is_absolute():
+-            p = repo / p
+-        try:
+-            text = p.read_text(encoding="utf-8")
+-        except OSError:
+-            continue
+-        specs = declared_spec_paths(text)
+-        if specs:
+-            impacts.append(
+-                {
+-                    "id6": item.get("id6"),
+-                    "setid": item.get("setid"),
+-                    "specs": specs,
+-                }
+-            )
++    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
++        for item in queue:
++            raw = item.get("path") or item.get("plan_path") or ""
++            if not raw:
++                continue
++            p = Path(raw)
++            if not p.is_absolute():
++                p = repo / p
++            raw_id6 = item.get("id6")
++            id6_arg = raw_id6 if isinstance(raw_id6, str) else None
++            try:
++                st, _raw_text = _read_state_for_path(
++                    repo, p, record_type="ipd", id6=id6_arg
++                )
++            except OSError:
++                continue
++            if st is None:
++                continue
++            specs = declared_spec_paths("", state=st)
++            if specs:
++                impacts.append(
++                    {
++                        "id6": item.get("id6"),
++                        "setid": item.get("setid"),
++                        "specs": specs,
++                    }
++                )
+     return impacts
+ 
+ 
+@@ -4792,6 +4808,36 @@ def commit_review_shared_output(
      return (sha.strip() if rc == 0 else None), tuple(paths)
  
  
@@ -16322,7 +16462,7 @@ index 461caf32a..28d38ddf5 100644
  def commit_spec_production_output(
      target_dir: Path,
      spec_id6: str,
-@@ -4801,12 +4831,13 @@ def commit_spec_production_output(
+@@ -4801,12 +4847,13 @@ def commit_spec_production_output(
      run_id: str | None = None,
      continued_plan_ids: set[str] | None = None,
  ) -> tuple[str | None, tuple[str, ...], tuple[str, ...]]:
@@ -16339,7 +16479,7 @@ index 461caf32a..28d38ddf5 100644
      Any other changed or untracked file is classified as out_of_scope.
      """
      from agent_workflows import production_checks
-@@ -4847,18 +4878,14 @@ def commit_spec_production_output(
+@@ -4847,18 +4894,14 @@ def commit_spec_production_output(
      status_paths = sorted({p for p in status_paths if p})
  
      allowed: list[str] = []
@@ -16363,7 +16503,7 @@ index 461caf32a..28d38ddf5 100644
              continue
          if is_companion and _is_target_records_path(norm_p):
              continue
-@@ -4876,6 +4903,7 @@ def commit_spec_production_output(
+@@ -4876,6 +4919,7 @@ def commit_spec_production_output(
              if p_id:
                  if p_id not in baseline_plan_ids:
                      allowed.append(p_str)
@@ -16371,7 +16511,7 @@ index 461caf32a..28d38ddf5 100644
                      continue
                  if (
                      continued_plan_ids
-@@ -4885,9 +4913,26 @@ def commit_spec_production_output(
+@@ -4885,9 +4929,26 @@ def commit_spec_production_output(
                      and p_str not in renamed_paths
                  ):
                      allowed.append(p_str)
@@ -16398,7 +16538,7 @@ index 461caf32a..28d38ddf5 100644
      if is_companion or not allowed:
          return None, (), tuple(out_of_scope)
  
-@@ -4938,7 +4983,7 @@ def commit_spec_transition_output(
+@@ -4938,7 +4999,7 @@ def commit_spec_transition_output(
      is_note: bool = False,
      host_label: str | None = None,
  ) -> tuple[str | None, tuple[str, ...]]:
@@ -16407,7 +16547,7 @@ index 461caf32a..28d38ddf5 100644
      wt = Path(target_dir)
      if _is_companion_records_context(_resolve_companion_context(wt)):
          return None, ()
-@@ -4957,15 +5002,20 @@ def commit_spec_transition_output(
+@@ -4957,15 +5018,20 @@ def commit_spec_transition_output(
              status_paths.append(entry.strip().strip('"'))
      status_paths = sorted({p for p in status_paths if p})
  
@@ -16437,7 +16577,7 @@ index 461caf32a..28d38ddf5 100644
      if not allowed:
          return None, ()
  
-@@ -5030,12 +5080,13 @@ def commit_backlog_production_output(
+@@ -5030,12 +5096,13 @@ def commit_backlog_production_output(
      run_id: str | None = None,
      continued_plan_ids: set[str] | None = None,
  ) -> tuple[str | None, tuple[str, ...], tuple[str, ...]]:
@@ -16454,7 +16594,7 @@ index 461caf32a..28d38ddf5 100644
      Any other changed or untracked file is classified as out_of_scope.
      """
      from agent_workflows import production_checks
-@@ -5076,18 +5127,14 @@ def commit_backlog_production_output(
+@@ -5076,18 +5143,14 @@ def commit_backlog_production_output(
      status_paths = sorted({p for p in status_paths if p})
  
      allowed: list[str] = []
@@ -16478,7 +16618,7 @@ index 461caf32a..28d38ddf5 100644
              continue
          if is_companion and _is_target_records_path(norm_p):
              continue
-@@ -5105,6 +5152,7 @@ def commit_backlog_production_output(
+@@ -5105,6 +5168,7 @@ def commit_backlog_production_output(
              if p_id:
                  if p_id not in baseline_plan_ids:
                      allowed.append(p_str)
@@ -16486,7 +16626,7 @@ index 461caf32a..28d38ddf5 100644
                      continue
                  if (
                      continued_plan_ids
-@@ -5114,9 +5162,26 @@ def commit_backlog_production_output(
+@@ -5114,9 +5178,26 @@ def commit_backlog_production_output(
                      and p_str not in renamed_paths
                  ):
                      allowed.append(p_str)
@@ -16513,7 +16653,7 @@ index 461caf32a..28d38ddf5 100644
      if is_companion or not allowed:
          return None, (), tuple(out_of_scope)
  
-@@ -5166,7 +5231,7 @@ def commit_backlog_transition_output(
+@@ -5166,7 +5247,7 @@ def commit_backlog_transition_output(
      run_id: str | None = None,
      host_label: str | None = None,
  ) -> tuple[str | None, tuple[str, ...]]:
@@ -16522,7 +16662,7 @@ index 461caf32a..28d38ddf5 100644
      wt = Path(target_dir)
      if _is_companion_records_context(_resolve_companion_context(wt)):
          return None, ()
-@@ -5185,7 +5250,15 @@ def commit_backlog_transition_output(
+@@ -5185,7 +5266,15 @@ def commit_backlog_transition_output(
              status_paths.append(entry.strip().strip('"'))
      status_paths = sorted({p for p in status_paths if p})
  
@@ -16539,7 +16679,7 @@ index 461caf32a..28d38ddf5 100644
      if not allowed:
          return None, ()
  
-@@ -6290,7 +6363,7 @@ def apply_records_only_rederivation(
+@@ -6290,7 +6379,7 @@ def apply_records_only_rederivation(
      against an old snapshot, so applying it as a patch would reintroduce the very staleness this
      function exists to remove. What is extracted is the KEY/VALUE pairs (already carried on the
      verdict) and the history bullet(s); what is written is those keys onto the CURRENT target (stage 2)
@@ -16548,7 +16688,7 @@ index 461caf32a..28d38ddf5 100644
  
      THE WRITER'S OWN ALLOW-LIST IS CHECKED FOR EVERY VERDICT BEFORE ANY STAGE IS READ. The classifier
      accepts an injected allow-list so a test can prove that control is load-bearing; this function
-@@ -6318,9 +6391,6 @@ def apply_records_only_rederivation(
+@@ -6318,9 +6407,6 @@ def apply_records_only_rederivation(
                      f"(allow-list: {sorted(REDERIVABLE_FRONT_MATTER_KEYS)})",
                  )
  
@@ -16558,7 +16698,7 @@ index 461caf32a..28d38ddf5 100644
      key_map = {
          "Work-Kind": "work_kind",
          "Priority": "priority",
-@@ -6353,18 +6423,14 @@ def apply_records_only_rederivation(
+@@ -6353,18 +6439,14 @@ def apply_records_only_rederivation(
          if not events:
              prepared.append((verdict.path, target_text))
              continue
@@ -16584,7 +16724,7 @@ index 461caf32a..28d38ddf5 100644
  
      for path, text in prepared:
          dest = repo / path
-@@ -8960,7 +9026,7 @@ def _filter_lifecycle_record_paths(paths: Iterable[str]) -> list[str]:
+@@ -8960,7 +9042,7 @@ def _filter_lifecycle_record_paths(paths: Iterable[str]) -> list[str]:
      out non-record furniture is THIS CALLER'S OBLIGATION.
  
      Applies the same exclusions as :func:`check_engine._iter_type_files`:
@@ -16593,7 +16733,7 @@ index 461caf32a..28d38ddf5 100644
      2. Requires the file to sit under a recognized lifecycle bucket of a supported type
         (:data:`lifecycle_dirs.LIFECYCLE_SUBDIRS`).
      3. Requires the type's own facet suffix (:data:`artifact_naming.TYPE_FACET`, e.g. ``.ipd.md`` for
-@@ -9134,13 +9200,113 @@ def check_review_lane_artifacts(
+@@ -9134,13 +9216,113 @@ def check_review_lane_artifacts(
  
                  doc = None
                  try:
@@ -16713,7 +16853,7 @@ index 461caf32a..28d38ddf5 100644
                      if not lint_res.passing:
                          blocking = [
                              d
-@@ -9174,12 +9340,75 @@ def check_review_lane_artifacts(
+@@ -9174,12 +9356,75 @@ def check_review_lane_artifacts(
  
          # 3. Specs (.spec.md)
          elif norm_p.endswith(".spec.md"):
@@ -16792,7 +16932,7 @@ index 461caf32a..28d38ddf5 100644
                          return (
                              False,
                              f"spec '{norm_p}' contract violation ({drift.rule}): {drift.detail}",
-@@ -17162,19 +17391,35 @@ def parse_plan_file(path: Path, repo: Path) -> PlanRecord | None:
+@@ -17162,19 +17407,35 @@ def parse_plan_file(path: Path, repo: Path) -> PlanRecord | None:
  
  
  def plan_kind_from_file(path: Path) -> str | None:
@@ -16834,7 +16974,7 @@ index 461caf32a..28d38ddf5 100644
  
  
  def resolve_manifest_kind(
-@@ -17433,7 +17678,7 @@ def discover_plans(
+@@ -17433,7 +17694,7 @@ def discover_plans(
                  root == resolved or root in resolved.parents for root in plans_roots
              ):
                  continue
@@ -16843,7 +16983,7 @@ index 461caf32a..28d38ddf5 100644
                  continue
              if resolved in seen or not resolved.is_file():
                  continue
-@@ -17542,7 +17787,7 @@ def discover_specs(repo: Path) -> dict[str, SpecRecord]:
+@@ -17542,7 +17803,7 @@ def discover_specs(repo: Path) -> dict[str, SpecRecord]:
                      sr == resolved or sr in resolved.parents for sr in spec_roots
                  ):
                      continue
@@ -16852,7 +16992,7 @@ index 461caf32a..28d38ddf5 100644
                      continue
                  if not resolved.is_file():
                      continue
-@@ -17932,8 +18177,8 @@ def resolve_plan_path(repo: Path, configured: str, id6: str) -> Path:
+@@ -17932,8 +18193,8 @@ def resolve_plan_path(repo: Path, configured: str, id6: str) -> Path:
                  raise DriverError(
                      f"Refusing {configured!r} for IPD {id6}: it is {what}, not an IPD plan"
                  )
@@ -16863,7 +17003,7 @@ index 461caf32a..28d38ddf5 100644
                  raise DriverError(
                      f"Refusing {configured!r} for IPD {id6}: it is {what}, not an IPD plan"
                  )
-@@ -24604,8 +24849,8 @@ def probe_orchestrator(
+@@ -24604,8 +24865,8 @@ def probe_orchestrator(
  
      options = state.get("options") or {}
      model = options.get("model") or ""
@@ -16874,7 +17014,7 @@ index 461caf32a..28d38ddf5 100644
          ans = (
              PROBE_ANSWER_NO_EXECUTIONS
              if rec.verdict == coverage_record.COVERAGE_PASS
-@@ -25396,14 +25641,21 @@ def enforce_freeze_time_refusal(
+@@ -25396,14 +25657,21 @@ def enforce_freeze_time_refusal(
              try:
                  content_bytes = abs_path.read_bytes()
                  digest = hashlib.sha256(content_bytes).hexdigest()
@@ -16901,7 +17041,7 @@ index 461caf32a..28d38ddf5 100644
                      _FREEZE_GATE_CACHE[cache_key] = drifts
                  for d in drifts:
                      if getattr(d, "severity", "") != "info":
-@@ -25423,14 +25675,21 @@ def enforce_freeze_time_refusal(
+@@ -25423,14 +25691,21 @@ def enforce_freeze_time_refusal(
              try:
                  content_bytes = abs_path.read_bytes()
                  digest = hashlib.sha256(content_bytes).hexdigest()
@@ -16928,7 +17068,7 @@ index 461caf32a..28d38ddf5 100644
                      _FREEZE_GATE_CACHE[cache_key] = drifts
                  for d in drifts:
                      if getattr(d, "severity", "") != "info":
-@@ -27864,13 +28123,31 @@ def hold_attended_plan(
+@@ -27864,13 +28139,31 @@ def hold_attended_plan(
      """
      if q_entry.get("action") != "execute" or plan_path is None:
          return False
@@ -16964,7 +17104,7 @@ index 461caf32a..28d38ddf5 100644
          return False
      if interactive:
          q_entry[ATTENDED_KEY] = True
-@@ -34497,17 +34774,53 @@ def run_review_sequence(
+@@ -34497,17 +34790,53 @@ def run_review_sequence(
              else (target_root / item.get("configured_file", ""))
          )
  
@@ -17022,7 +17162,7 @@ index 461caf32a..28d38ddf5 100644
      facts_md = review_tier.render_tier_facts(tf)
  
      _rc_h, head_out, _ = _run_git(target_root, ["rev-parse", "HEAD"])
-@@ -34626,7 +34939,10 @@ def run_review_sequence(
+@@ -34626,7 +34955,10 @@ def run_review_sequence(
          return 0, cur_session, run_dir / f"{log_suffix}.jsonl", []
  
      def _check_verdict_guard(cur_text: str) -> bool:
@@ -17034,7 +17174,7 @@ index 461caf32a..28d38ddf5 100644
          if cur_verdicts != baseline_verdicts:
              return True
          if baseline_head:
-@@ -34682,6 +34998,7 @@ def run_review_sequence(
+@@ -34682,6 +35014,7 @@ def run_review_sequence(
      limit_reached = False
      limit_instruction = ""
      after_r_text: str | None = None
@@ -17042,7 +17182,7 @@ index 461caf32a..28d38ddf5 100644
  
      if review_steps:
          last_step = review_steps[-1]
-@@ -34754,26 +35071,24 @@ def run_review_sequence(
+@@ -34754,26 +35087,24 @@ def run_review_sequence(
          else:
              plan_file.write_text(plan_text_initial, encoding="utf-8")
          cur = plan_file.read_text(encoding="utf-8")
@@ -17086,7 +17226,7 @@ index 461caf32a..28d38ddf5 100644
              )
          save_state(run_dir, state)
          return 1, s_id, last_log, last_argv
-@@ -34854,8 +35169,12 @@ def run_review_sequence(
+@@ -34854,8 +35185,12 @@ def run_review_sequence(
  
          # Check structural diff on P
          if "P" in p1_checks:
@@ -17100,7 +17240,7 @@ index 461caf32a..28d38ddf5 100644
              )
              if refused_diff:
                  plan_file.write_text(plan_text_initial, encoding="utf-8")
-@@ -34874,8 +35193,12 @@ def run_review_sequence(
+@@ -34874,8 +35209,12 @@ def run_review_sequence(
                  plan_text_after = plan_file.read_text(encoding="utf-8")
                  reply_text = _get_reply_text(log_path)
                  review_text = _get_review_text()
@@ -17114,7 +17254,7 @@ index 461caf32a..28d38ddf5 100644
                  )
                  if refused_diff2:
                      return _fail_incomplete(
-@@ -34978,6 +35301,7 @@ def run_review_sequence(
+@@ -34978,6 +35317,7 @@ def run_review_sequence(
  
          if any(c in ("R2", "R4") for c in p1_checks):
              after_r_text = plan_text_after
@@ -17122,7 +17262,7 @@ index 461caf32a..28d38ddf5 100644
          p1_sha = hashlib.sha256(plan_text_after.encode("utf-8")).hexdigest()
          (snap_dir / f"{p1_sha}.plan.md").write_text(plan_text_after, encoding="utf-8")
          step_1_rec = {
-@@ -35031,6 +35355,7 @@ def run_review_sequence(
+@@ -35031,6 +35371,7 @@ def run_review_sequence(
              p_text = p_text + "\n\n" + limit_instruction
  
          plan_text_before = plan_file.read_text(encoding="utf-8")
@@ -17130,7 +17270,7 @@ index 461caf32a..28d38ddf5 100644
  
          if not (resumed_rereview and k == s6_idx):
              p_path = write_prompt(
-@@ -35086,10 +35411,12 @@ def run_review_sequence(
+@@ -35086,10 +35427,12 @@ def run_review_sequence(
                  )
  
              plan_text_after = plan_file.read_text(encoding="utf-8")
@@ -17143,7 +17283,7 @@ index 461caf32a..28d38ddf5 100644
              reply_text = ""
              review_text = _get_review_text()
  
-@@ -35126,6 +35453,7 @@ def run_review_sequence(
+@@ -35126,6 +35469,7 @@ def run_review_sequence(
                      reply_text,
                      repo_root=target_root,
                      plan_path=plan_file,
@@ -17151,7 +17291,7 @@ index 461caf32a..28d38ddf5 100644
                  )
                  if err:
                      failed_check, failed_reason = "S5", err
-@@ -35146,7 +35474,14 @@ def run_review_sequence(
+@@ -35146,7 +35490,14 @@ def run_review_sequence(
  
              if failed_check is None and "S7" in group_checks:
                  err = review_sequence.check_S7(
@@ -17167,7 +17307,7 @@ index 461caf32a..28d38ddf5 100644
                  )
                  if err:
                      failed_check, failed_reason = "S7", err
-@@ -35154,7 +35489,9 @@ def run_review_sequence(
+@@ -35154,7 +35505,9 @@ def run_review_sequence(
                      from agent_workflows import review_rereview
  
                      err_lim = review_rereview.check_limit_s7(
@@ -17178,7 +17318,7 @@ index 461caf32a..28d38ddf5 100644
                      )
                      if err_lim:
                          failed_check, failed_reason = "S7", err_lim
-@@ -35185,6 +35522,7 @@ def run_review_sequence(
+@@ -35185,6 +35538,7 @@ def run_review_sequence(
                      reask_p, k, f"{lbl}-reask", session_id
                  )
                  plan_text_after = plan_file.read_text(encoding="utf-8")
@@ -17186,7 +17326,7 @@ index 461caf32a..28d38ddf5 100644
                  reply_text = _get_reply_text(step_log_path)
                  review_text = _get_review_text()
  
-@@ -35202,6 +35540,7 @@ def run_review_sequence(
+@@ -35202,6 +35556,7 @@ def run_review_sequence(
                          reply_text,
                          repo_root=target_root,
                          plan_path=plan_file,
@@ -17194,7 +17334,7 @@ index 461caf32a..28d38ddf5 100644
                      )
                  elif failed_check == "S6":
                      err2 = review_sequence.check_S6(
-@@ -35209,13 +35548,22 @@ def run_review_sequence(
+@@ -35209,13 +35564,22 @@ def run_review_sequence(
                      )
                  elif failed_check == "S7":
                      err2 = review_sequence.check_S7(
@@ -17219,7 +17359,7 @@ index 461caf32a..28d38ddf5 100644
                          )
                  else:
                      err2 = review_sequence.check_steps(
-@@ -35335,6 +35683,7 @@ def run_review_sequence(
+@@ -35335,6 +35699,7 @@ def run_review_sequence(
  
              if any(c in ("R2", "R4") for c in group_checks):
                  after_r_text = plan_text_after
@@ -17227,7 +17367,7 @@ index 461caf32a..28d38ddf5 100644
  
          # Delegate S6 if review_rereview is present
          if "S6" in group_checks:
-@@ -35398,6 +35747,7 @@ def run_review_sequence(
+@@ -35398,6 +35763,7 @@ def run_review_sequence(
                      )
                      last_rereview_log = Path(r_log_path)
                      plan_text_a = plan_file.read_text(encoding="utf-8")
@@ -17235,7 +17375,7 @@ index 461caf32a..28d38ddf5 100644
                      r_reply = _get_reply_text(r_log_path)
                      r_review = _get_review_text()
  
-@@ -35420,6 +35770,7 @@ def run_review_sequence(
+@@ -35420,6 +35786,7 @@ def run_review_sequence(
                                  r_reply,
                                  repo_root=target_root,
                                  plan_path=plan_file,
@@ -17243,7 +17383,7 @@ index 461caf32a..28d38ddf5 100644
                              )
                              if err:
                                  failed_chk, failed_rsn = "S5", err
-@@ -35445,6 +35796,7 @@ def run_review_sequence(
+@@ -35445,6 +35812,7 @@ def run_review_sequence(
                              )
                              last_rereview_log = Path(r_log_path)
                              plan_text_a = plan_file.read_text(encoding="utf-8")
@@ -17251,7 +17391,7 @@ index 461caf32a..28d38ddf5 100644
                              r_reply = _get_reply_text(r_log_path)
                              r_review = _get_review_text()
                              if failed_chk == "S5":
-@@ -35455,6 +35807,7 @@ def run_review_sequence(
+@@ -35455,6 +35823,7 @@ def run_review_sequence(
                                      r_reply,
                                      repo_root=target_root,
                                      plan_path=plan_file,
@@ -17259,7 +17399,7 @@ index 461caf32a..28d38ddf5 100644
                                  )
                              else:
                                  err2 = review_sequence.check_steps(
-@@ -35566,7 +35919,12 @@ def run_review_sequence(
+@@ -35566,7 +35935,12 @@ def run_review_sequence(
                  try:
                      s6_arg = "" if resumed_rereview else reply_text
                      rereview_res = review_rereview.run_rereview_loop(
@@ -17273,7 +17413,7 @@ index 461caf32a..28d38ddf5 100644
                      )
                  except (
                      KeyboardInterrupt,
-@@ -56928,35 +57286,126 @@ def _collect_lane_added_open_backlogs(
+@@ -56928,35 +57302,126 @@ def _collect_lane_added_open_backlogs(
      return candidates, skipped
  
  
@@ -17415,7 +17555,7 @@ index 461caf32a..28d38ddf5 100644
  
  
  _PROPOSAL_SUMMARY_STRIP_CHARS = " .,;:!?-_/([{'\""
-@@ -57126,7 +57575,6 @@ def perform_coordinator_proposal_file(
+@@ -57126,7 +57591,6 @@ def perform_coordinator_proposal_file(
          skipped_backlog_reasons: tuple[tuple[str, str], ...] = (),
      ) -> ProposalFilingResult:
          from agent_workflows import artifact_core as _core
@@ -17423,7 +17563,7 @@ index 461caf32a..28d38ddf5 100644
  
          proposals_dir = run_dir / "proposals"
          proposals_dir.mkdir(parents=True, exist_ok=True)
-@@ -57145,23 +57593,16 @@ def perform_coordinator_proposal_file(
+@@ -57145,23 +57609,16 @@ def perform_coordinator_proposal_file(
                  f"- Id: {item_id6}\n\n"
                  f"{body_text}\n"
              )
@@ -17457,7 +17597,7 @@ index 461caf32a..28d38ddf5 100644
              )
          else:
              base_content = (
-@@ -57171,26 +57612,14 @@ def perform_coordinator_proposal_file(
+@@ -57171,26 +57628,14 @@ def perform_coordinator_proposal_file(
                  f"- Summary: Proposal from {item_id6}: {clean_summary}\n\n"
                  f"{body_text}\n"
              )
@@ -17492,7 +17632,7 @@ index 461caf32a..28d38ddf5 100644
              )
          _core.atomic_write(fallback_file, fallback_content)
          rel_path = str(fallback_file)
-@@ -57216,12 +57645,18 @@ def perform_coordinator_proposal_file(
+@@ -57216,12 +57661,18 @@ def perform_coordinator_proposal_file(
          *,
          records_dir_override: Path | None = None,
          commit_root_override: Path | None = None,
@@ -17514,7 +17654,7 @@ index 461caf32a..28d38ddf5 100644
  
          from agent_workflows import (
              artifact_core as _core,
-@@ -57254,21 +57689,76 @@ def perform_coordinator_proposal_file(
+@@ -57254,21 +57705,76 @@ def perform_coordinator_proposal_file(
                  skipped.append((rel_path, "invalid-utf8"))
                  continue
  
@@ -17598,7 +17738,7 @@ index 461caf32a..28d38ddf5 100644
                  )
                  else None
              )
-@@ -57318,6 +57808,23 @@ def perform_coordinator_proposal_file(
+@@ -57318,6 +57824,23 @@ def perform_coordinator_proposal_file(
  
              target_path.parent.mkdir(parents=True, exist_ok=True)
              _core.atomic_write(target_path, text)
@@ -17622,7 +17762,7 @@ index 461caf32a..28d38ddf5 100644
              if parsed_id:
                  existing_ids.add(parsed_id)
              if commit_root_override is not None:
-@@ -57335,7 +57842,7 @@ def perform_coordinator_proposal_file(
+@@ -57335,7 +57858,7 @@ def perform_coordinator_proposal_file(
              else:
                  recovered.append(rel_path)
  
@@ -17631,7 +17771,7 @@ index 461caf32a..28d38ddf5 100644
  
      from agent_workflows import project_context as _proj_ctx
  
-@@ -57392,17 +57899,15 @@ def perform_coordinator_proposal_file(
+@@ -57392,17 +57915,15 @@ def perform_coordinator_proposal_file(
                              f"needs-attended: the proposing plan could not be resolved: {exc}",
                              skipped_backlog_reasons=tuple(lane_pre_skipped),
                          )
@@ -17653,7 +17793,7 @@ index 461caf32a..28d38ddf5 100644
                          commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                  elif size == "small":
                      setid = f"prop-{item_id6}"
-@@ -57475,25 +57980,27 @@ def perform_coordinator_proposal_file(
+@@ -57475,25 +57996,27 @@ def perform_coordinator_proposal_file(
                      created_path = created_plan
                      created_is_new = True
                      plan_content = created_plan.read_text(encoding="utf-8")
@@ -17692,7 +17832,7 @@ index 461caf32a..28d38ddf5 100644
                          )
                      commit_msg = (
                          f"Scaffold draft plan for agent proposal from {item_id6}"
-@@ -57565,7 +58072,11 @@ def perform_coordinator_proposal_file(
+@@ -57565,7 +58088,11 @@ def perform_coordinator_proposal_file(
                      commit_msg = f"File backlog item for agent proposal from {item_id6}"
  
                  assert created_path is not None
@@ -17705,7 +17845,7 @@ index 461caf32a..28d38ddf5 100644
                      repo,
                      record_id6,
                      records_dir_override=resolved_records_dir,
-@@ -57607,10 +58118,27 @@ def perform_coordinator_proposal_file(
+@@ -57607,10 +58134,27 @@ def perform_coordinator_proposal_file(
                          skipped_backlog_reasons=tuple(skipped_reasons),
                      )
  
@@ -17735,7 +17875,7 @@ index 461caf32a..28d38ddf5 100644
                  )
                  commit_sha = None
                  commit_exc = None
-@@ -57632,11 +58160,22 @@ def perform_coordinator_proposal_file(
+@@ -57632,11 +58176,22 @@ def perform_coordinator_proposal_file(
                          with contextlib.suppress(OSError):
                              (git_root_res / rec_rel).unlink()
                          skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -17759,7 +17899,7 @@ index 461caf32a..28d38ddf5 100644
                      if needs_attended_unchanged:
                          return ProposalFilingResult(
                              filed=True,
-@@ -57653,7 +58192,7 @@ def perform_coordinator_proposal_file(
+@@ -57653,7 +58208,7 @@ def perform_coordinator_proposal_file(
                      try:
                          commit_outcome = _gch.offer_commit(
                              git_root_res,
@@ -17768,7 +17908,7 @@ index 461caf32a..28d38ddf5 100644
                              message=commit_msg,
                              assume_yes=True,
                              interactive=False,
-@@ -57728,19 +58267,17 @@ def perform_coordinator_proposal_file(
+@@ -57728,19 +58283,17 @@ def perform_coordinator_proposal_file(
                                  f"needs-attended: the proposing plan could not be resolved: {exc}",
                                  skipped_backlog_reasons=tuple(lane_pre_skipped),
                              )
@@ -17792,7 +17932,7 @@ index 461caf32a..28d38ddf5 100644
                              commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                      elif size == "small":
                          setid = f"prop-{item_id6}"
-@@ -57803,7 +58340,9 @@ def perform_coordinator_proposal_file(
+@@ -57803,7 +58356,9 @@ def perform_coordinator_proposal_file(
                          created_plan = matching[0]
                          plan_content = created_plan.read_text(encoding="utf-8")
                          record_id6 = (
@@ -17803,7 +17943,7 @@ index 461caf32a..28d38ddf5 100644
                          )
  
                          from agent_workflows import artifact_core as _core
-@@ -57811,23 +58350,21 @@ def perform_coordinator_proposal_file(
+@@ -57811,23 +58366,21 @@ def perform_coordinator_proposal_file(
  
                          plan_content = plan_content.rstrip() + "\n\n" + body_text
                          _core.atomic_write(created_plan, plan_content)
@@ -17835,7 +17975,7 @@ index 461caf32a..28d38ddf5 100644
                              )
                          new_record_rel = str(
                              created_plan.relative_to(coord.path)
-@@ -57902,9 +58439,11 @@ def perform_coordinator_proposal_file(
+@@ -57902,9 +58455,11 @@ def perform_coordinator_proposal_file(
  
                      # Validate and materialize lane defect backlogs AFTER new_record_rel and
                      # record_id6 are resolved so st_mtime selection cannot pick a recovered file.
@@ -17850,7 +17990,7 @@ index 461caf32a..28d38ddf5 100644
                      last_skipped = tuple(skipped_reasons)
  
                      if needs_attended_unchanged and not recovered_paths:
-@@ -57920,10 +58459,37 @@ def perform_coordinator_proposal_file(
+@@ -57920,10 +58475,37 @@ def perform_coordinator_proposal_file(
                              skipped_backlog_reasons=tuple(skipped_reasons),
                          )
  
@@ -17890,7 +18030,7 @@ index 461caf32a..28d38ddf5 100644
                      )
                      commit_sha = None
                      commit_exc = None
-@@ -57945,11 +58511,22 @@ def perform_coordinator_proposal_file(
+@@ -57945,11 +58527,22 @@ def perform_coordinator_proposal_file(
                              with contextlib.suppress(OSError):
                                  (coord.path / rec_rel).unlink()
                              skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -17914,7 +18054,7 @@ index 461caf32a..28d38ddf5 100644
                          last_skipped = tuple(skipped_reasons)
                          if needs_attended_unchanged:
                              return ProposalFilingResult(
-@@ -57967,7 +58544,7 @@ def perform_coordinator_proposal_file(
+@@ -57967,7 +58560,7 @@ def perform_coordinator_proposal_file(
                          try:
                              commit_outcome = _gch.offer_commit(
                                  coord.path,
@@ -34504,6 +34644,375 @@ index 000000000..81a33369a
 +        Path(git_ctx_comp.logical_roots["records"]).resolve()
 +        == (comp_repo / "records").resolve()
 +    )
+diff --git a/tests/test_cutover_log_defects_four.py b/tests/test_cutover_log_defects_four.py
+new file mode 100644
+index 000000000..e0b0b93b2
+--- /dev/null
++++ b/tests/test_cutover_log_defects_four.py
+@@ -0,0 +1,363 @@
++"""Core behavioral regression tests for the four cutover code-patch defects (0lt393).
++
++Covers backlog items:
++- ysg51c: artifact_meta.append dry_run preview and live write paths
++- xozued: runner_shared.declared_spec_paths and spec_impacts_for_queue log-backed reads
++- tceuo7: doctor._map_aw_to_legacy and _extract_dangling_references for prompts/pending/
++- do9t8w: placement_switch.retire_footprint(side="target") quickstart retirement
++"""
++
++from __future__ import annotations
++
++import json
++import subprocess
++from pathlib import Path
++
++import pytest
++
++from agent_workflows import (
++    artifact_meta as meta,
++    doctor,
++    engine,
++    placement_switch,
++    runner_shared,
++)
++from tests.record_builder import RecordBuilder
++
++pytestmark = pytest.mark.core
++
++
++def _git(repo: Path, *args: str) -> str:
++    proc = subprocess.run(
++        ["git", *args],
++        cwd=str(repo),
++        capture_output=True,
++        text=True,
++        check=True,
++    )
++    return proc.stdout.strip()
++
++
++def _init_log_repo(tmp_path: Path, *, name: str = "repo", with_git: bool = False) -> Path:
++    repo = tmp_path / name
++    for sub in (
++        ".aw/config",
++        ".aw/state",
++        ".aw/records/meta",
++        ".aw/records/plans/pending",
++        ".aw/records/plans/executed",
++        ".aw/records/specs/approved",
++    ):
++        (repo / sub).mkdir(parents=True, exist_ok=True)
++    (repo / ".aw" / "config" / "project.json").write_text(
++        json.dumps(
++            {
++                "metadata_schema": 2,
++                "records_backend": "repository",
++                "placements": {"records": "target-tracked"},
++            }
++        )
++        + "\n",
++        encoding="utf-8",
++    )
++    if with_git:
++        _git(repo, "init", "-q", "-b", "main")
++        _git(repo, "config", "user.name", "Test User")
++        _git(repo, "config", "user.email", "test@example.invalid")
++        _git(repo, "add", "-A")
++        _git(repo, "commit", "-q", "-m", "init")
++    return repo
++
++
++def _init_git_repo_with_quickstarts(
++    tmp_path: Path,
++    *,
++    name: str = "qs_repo",
++    agent_bytes: bytes | None = None,
++    user_bytes: bytes | None = None,
++) -> Path:
++    repo = tmp_path / name
++    (repo / ".aw").mkdir(parents=True, exist_ok=True)
++    (repo / "README.md").write_text("seed\n", encoding="utf-8")
++    (repo / engine.AGENT_QUICKSTART_PATH).write_bytes(
++        engine._AGENT_QUICKSTART_TEMPLATE.encode("utf-8")
++        if agent_bytes is None
++        else agent_bytes
++    )
++    (repo / engine.QUICKSTART_PATH).write_bytes(
++        engine._QUICKSTART_TEMPLATE.encode("utf-8")
++        if user_bytes is None
++        else user_bytes
++    )
++    _git(repo, "init", "-q", "-b", "main")
++    _git(repo, "config", "user.name", "Test User")
++    _git(repo, "config", "user.email", "test@example.invalid")
++    _git(repo, "add", "-A")
++    _git(repo, "commit", "-q", "-m", "seed quickstarts")
++    return repo
++
++
++def test_artifact_meta_append_dry_run_preview_and_live_write(tmp_path: Path) -> None:
++    """ysg51c: dry_run previews updated mirror without mutating disk; live append persists both."""
++    repo = _init_log_repo(tmp_path, name="append_repo")
++    plan_path = RecordBuilder(repo).plan(
++        id6="ys1001",
++        set="demo",
++        order=1,
++        title="Dry run and live append",
++        status="draft",
++    )
++    log_path = repo / ".aw" / "records" / "meta" / "ys1001.jsonl"
++    ctx = meta.legacy_context(repo)
++
++    before_plan_text = plan_path.read_text(encoding="utf-8")
++    before_log_text = log_path.read_text(encoding="utf-8")
++    before_history = meta.history("ys1001", project_context=ctx)
++
++    preview = meta.append(
++        "ys1001",
++        [
++            {
++                "op": "transition",
++                "from": "draft",
++                "to": "to-review",
++                "message": "ready for review",
++            }
++        ],
++        actor={"tool": "test"},
++        project_context=ctx,
++        dry_run=True,
++    )
++    assert preview["committed"] is False
++    assert preview["dry_run"] is True
++    assert preview["status"] == "to-review"
++    assert isinstance(preview["text"], str)
++    assert "status: to-review" in preview["text"]
++    assert plan_path.read_text(encoding="utf-8") == before_plan_text
++    assert log_path.read_text(encoding="utf-8") == before_log_text
++    assert meta.read("ys1001", project_context=ctx).status == "draft"
++
++    live = meta.append(
++        "ys1001",
++        [
++            {
++                "op": "transition",
++                "from": "draft",
++                "to": "to-review",
++                "message": "ready for review",
++            }
++        ],
++        actor={"tool": "test"},
++        project_context=ctx,
++        dry_run=False,
++    )
++    assert live["committed"] is True
++    assert live["status"] == "to-review"
++    assert "status: to-review" in plan_path.read_text(encoding="utf-8")
++    assert log_path.read_text(encoding="utf-8") != before_log_text
++    after_state = meta.read("ys1001", project_context=ctx)
++    assert after_state.status == "to-review"
++    after_history = meta.history("ys1001", project_context=ctx)
++    assert len(after_history) == len(before_history) + 1
++    assert after_history[-1]["op"] == "transition"
++    assert after_history[-1]["to"] == "to-review"
++
++
++def test_spec_impacts_for_queue_reads_log_backed_scope_paths_and_skips_bad_items(
++    tmp_path: Path,
++) -> None:
++    """xozued: log-backed plans yield declared .spec.md impacts across relative/absolute paths."""
++    repo = _init_log_repo(tmp_path, name="impacts_repo")
++    builder = RecordBuilder(repo)
++
++    spec_in_tree = ".aw/records/specs/approved/20260824-demo-01-sp1001-contract.spec.md"
++    spec_alt_dir = "x/one.spec.md"
++
++    plan_specs = builder.plan(
++        id6="xo1001",
++        set="demo",
++        order=1,
++        title="Touches two specs",
++        status="approved",
++        scope_paths=f"{spec_in_tree}, agent_workflows/cli.py, {spec_alt_dir}",
++    )
++    plan_code_only = builder.plan(
++        id6="xo1002",
++        set="demo",
++        order=2,
++        title="Touches code only",
++        status="approved",
++        scope_paths="agent_workflows/runner_shared.py",
++    )
++    plan_rel = builder.plan(
++        id6="xo1003",
++        set="demo",
++        order=3,
++        title="Relative queue path",
++        status="approved",
++        scope_paths=spec_alt_dir,
++    )
++
++    # Confirm post-cutover mirror does not carry Scope-Paths inline, so text-only reads miss it.
++    assert "- Scope-Paths:" not in plan_specs.read_text(encoding="utf-8")
++    assert runner_shared.declared_spec_paths(plan_specs.read_text(encoding="utf-8")) == []
++
++    rel_path = plan_rel.relative_to(repo).as_posix()
++    queue = [
++        {"id6": "xo1001", "setid": "demo", "path": str(plan_specs)},
++        {"id6": "xo1002", "setid": "demo", "path": str(plan_code_only)},
++        {"id6": "xo1003", "setid": "demo", "path": rel_path},
++        {"id6": "xo1004", "setid": "demo", "path": "does/not/exist.ipd.md"},
++        {"id6": "xo1005", "setid": "demo"},
++    ]
++
++    got = runner_shared.spec_impacts_for_queue(repo, queue)
++    assert got == [
++        {
++            "id6": "xo1001",
++            "setid": "demo",
++            "specs": [spec_in_tree, spec_alt_dir],
++        },
++        {
++            "id6": "xo1003",
++            "setid": "demo",
++            "specs": [spec_alt_dir],
++        },
++    ]
++
++    # Direct declared_spec_paths(..., state=...) contract matches the same State.
++    ctx = meta.legacy_context(repo)
++    st = meta.read("xo1001", project_context=ctx)
++    assert runner_shared.declared_spec_paths("", state=st) == [
++        spec_in_tree,
++        spec_alt_dir,
++    ]
++
++
++def test_spec_impacts_for_queue_uninitialized_repo_does_not_create_index_db(
++    tmp_path: Path,
++) -> None:
++    """xozued: uninitialized repos fall back to legacy text without creating .aw/state/index.db."""
++    repo = tmp_path / "uninit_repo"
++    repo.mkdir(parents=True)
++    legacy_plan = repo / "20260824-demo-01-xo2001-legacy.ipd.md"
++    legacy_plan.write_text(
++        "# IPD: Legacy plan\n\n"
++        "- Id: xo2001\n"
++        "- Status: approved\n"
++        "- Scope-Paths: x/one.spec.md, agent_workflows/cli.py\n",
++        encoding="utf-8",
++    )
++
++    got = runner_shared.spec_impacts_for_queue(
++        repo,
++        [
++            {"id6": "xo2001", "setid": "demo", "path": legacy_plan.name},
++            {"id6": "xo2002", "setid": "demo", "path": "missing.ipd.md"},
++            {"id6": "xo2003", "setid": "demo"},
++        ],
++    )
++    assert got == [{"id6": "xo2001", "setid": "demo", "specs": ["x/one.spec.md"]}]
++    assert not (repo / ".aw" / "state" / "index.db").exists()
++    assert not (repo / ".aw").exists()
++
++
++def test_doctor_maps_aw_prompts_pending_to_legacy_with_zero_dangling_refs(
++    tmp_path: Path,
++) -> None:
++    """tceuo7: .aw/records/prompts/pending/ maps to .agents/prompts/pending/ on legacy installs."""
++    assert (
++        doctor._map_aw_to_legacy(".aw/records/prompts/pending/")
++        == ".agents/prompts/pending/"
++    )
++
++    repo = tmp_path / "legacy_repo"
++    (repo / ".agents" / "prompts" / "pending").mkdir(parents=True)
++    doc = repo / ".agents" / "prompts" / "README.md"
++    content = (
++        "# Prompts\n\n"
++        "Pending prompts live in `.aw/records/prompts/pending/`.\n"
++    )
++    doc.write_text(content, encoding="utf-8")
++
++    findings = doctor._extract_dangling_references(
++        repo,
++        doc,
++        content,
++        layout="legacy",
++    )
++    dangling = [f for f in findings if f.code == "doctor.dangling-doc-reference"]
++    assert dangling == []
++
++
++def test_retire_footprint_target_removes_unedited_tracked_quickstarts(
++    tmp_path: Path,
++) -> None:
++    """do9t8w: unmodified tracked quickstarts are removed from disk and git index."""
++    repo = _init_git_repo_with_quickstarts(tmp_path, name="retire_unedited")
++    changed: list[str] = []
++
++    actions = placement_switch.retire_footprint(
++        repo,
++        side="target",
++        use_git=True,
++        changed_out=changed,
++    )
++
++    assert not (repo / engine.AGENT_QUICKSTART_PATH).exists()
++    assert not (repo / engine.QUICKSTART_PATH).exists()
++    assert _git(repo, "ls-files", ".aw") == ""
++    assert engine.AGENT_QUICKSTART_PATH in changed
++    assert engine.QUICKSTART_PATH in changed
++    assert f"removed {engine.AGENT_QUICKSTART_PATH}" in actions
++    assert f"removed {engine.QUICKSTART_PATH}" in actions
++
++
++def test_retire_footprint_target_preserves_edited_and_explicitly_preserved_quickstarts(
++    tmp_path: Path,
++) -> None:
++    """do9t8w: user-edited quickstarts are preserved with PRESERVED action; preserve_set is honored."""
++    edited_bytes = b"# Custom user quickstart\nDo not delete.\n"
++    repo_edited = _init_git_repo_with_quickstarts(
++        tmp_path,
++        name="retire_edited",
++        user_bytes=edited_bytes,
++    )
++    changed_edited: list[str] = []
++
++    actions_edited = placement_switch.retire_footprint(
++        repo_edited,
++        side="target",
++        use_git=True,
++        changed_out=changed_edited,
++    )
++
++    assert not (repo_edited / engine.AGENT_QUICKSTART_PATH).exists()
++    assert (repo_edited / engine.QUICKSTART_PATH).read_bytes() == edited_bytes
++    assert _git(repo_edited, "ls-files", ".aw") == engine.QUICKSTART_PATH
++    assert engine.AGENT_QUICKSTART_PATH in changed_edited
++    assert engine.QUICKSTART_PATH not in changed_edited
++    assert f"removed {engine.AGENT_QUICKSTART_PATH}" in actions_edited
++    assert (
++        f"PRESERVED {engine.QUICKSTART_PATH} (you edited it; left in place)"
++        in actions_edited
++    )
++
++    repo_preserve = _init_git_repo_with_quickstarts(tmp_path, name="retire_preserve")
++    changed_preserve: list[str] = []
++
++    actions_preserve = placement_switch.retire_footprint(
++        repo_preserve,
++        side="target",
++        use_git=True,
++        preserve=(engine.AGENT_QUICKSTART_PATH,),
++        changed_out=changed_preserve,
++    )
++
++    assert (repo_preserve / engine.AGENT_QUICKSTART_PATH).is_file()
++    assert not (repo_preserve / engine.QUICKSTART_PATH).exists()
++    assert _git(repo_preserve, "ls-files", ".aw") == engine.AGENT_QUICKSTART_PATH
++    assert engine.AGENT_QUICKSTART_PATH not in changed_preserve
++    assert engine.QUICKSTART_PATH in changed_preserve
++    assert f"removed {engine.AGENT_QUICKSTART_PATH}" not in actions_preserve
++    assert f"removed {engine.QUICKSTART_PATH}" in actions_preserve
 diff --git a/tests/test_cutover_log_gates.py b/tests/test_cutover_log_gates.py
 index c57e92621..557c89c56 100644
 --- a/tests/test_cutover_log_gates.py
@@ -43602,7 +44111,7 @@ index 7a6da894c..9e8cabc1f 100644
          rc, msgs = HOOK.check(self.repo)
          self.assertEqual((rc, msgs), (0, []))
 diff --git a/tests/test_ipd_lifecycle_cli.py b/tests/test_ipd_lifecycle_cli.py
-index a15a4f131..c98a4f3fa 100644
+index 78abdb40d..3eae99e58 100644
 --- a/tests/test_ipd_lifecycle_cli.py
 +++ b/tests/test_ipd_lifecycle_cli.py
 @@ -19,6 +19,7 @@ import sys
@@ -44162,7 +44671,7 @@ index a15a4f131..c98a4f3fa 100644
          )
          _commit_all(self.root, "widen to a whole directory")
          res_dir = LC.finalize(
-@@ -2103,11 +2238,8 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
+@@ -2165,11 +2300,8 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
          LC.begin(self.root, stale_plan, "opencode/test", timestamp="t")
          self.assertTrue(LC.receipt_path_for(self.root, "ghi789").exists())
  
@@ -44176,7 +44685,7 @@ index a15a4f131..c98a4f3fa 100644
  
          # C1: Without journal -> receipt-stale refusal
          LC._clear_finalize_journal(self.root, "ghi789")
-@@ -2749,28 +2881,21 @@ class DelegationAndBypassRemovalTests(unittest.TestCase):
+@@ -2811,28 +2943,21 @@ class DelegationAndBypassRemovalTests(unittest.TestCase):
                      / self.plan.name
                  )
                  self.assertTrue(exec_path.is_file())
@@ -44214,7 +44723,7 @@ index a15a4f131..c98a4f3fa 100644
          )
          _commit_all(self.root, "add prompt")
          rc, out = self._run_cli(["set", "executed", "pr0mp7", "--yes"])
-@@ -2997,8 +3122,7 @@ class ParenthesizedActorIsRefusedBeforeAnyWrite(unittest.TestCase):
+@@ -3059,8 +3184,7 @@ class ParenthesizedActorIsRefusedBeforeAnyWrite(unittest.TestCase):
              ]
          )
          self.assertEqual(rc, 0, out)
@@ -44224,7 +44733,7 @@ index a15a4f131..c98a4f3fa 100644
          assert_field(self.plan, "status", "reviewed")
  
  
-@@ -3022,40 +3146,49 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
+@@ -3084,40 +3208,49 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
          self.assertIsNotNone(AC.actor_refusal(self.BAD))
  
      def test_scaffold_output_and_history_line_parsing(self):
@@ -44294,7 +44803,7 @@ index a15a4f131..c98a4f3fa 100644
          args1 = argparse.Namespace(
              kind=S.KIND_CHILD,
              title="T",
-@@ -3063,6 +3196,7 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
+@@ -3125,6 +3258,7 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
              set="demo",
              order=1,
              path=str(target1),
@@ -44302,7 +44811,7 @@ index a15a4f131..c98a4f3fa 100644
              apply=True,
              overwrite=False,
              priority="medium",
-@@ -3077,7 +3211,7 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
+@@ -3139,7 +3273,7 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
          self.assertIn(self.WANT, out1)
  
          # Case 2: clean author -> no notice
@@ -44311,7 +44820,7 @@ index a15a4f131..c98a4f3fa 100644
          args2 = argparse.Namespace(
              kind=S.KIND_CHILD,
              title="T",
-@@ -3085,6 +3219,7 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
+@@ -3147,6 +3281,7 @@ class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
              set="demo",
              order=1,
              path=str(target2),
