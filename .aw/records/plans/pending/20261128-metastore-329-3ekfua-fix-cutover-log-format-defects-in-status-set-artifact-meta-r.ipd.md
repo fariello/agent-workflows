@@ -105,7 +105,7 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- CLI check JSON `PosixPath` crash (`876ozw`), `engine.py` embedded inbox README sync (`uxbs0h`), and IPD template parity (`65mw7f`): follow-on Order 330 (`m5z8h9`).
+- CLI check JSON `PosixPath` crash (`876ozw`), `.aw/inbox/README.md` docs-patch sync (`uxbs0h`), and IPD template parity (`65mw7f`): follow-on Order 330 (`m5z8h9`).
   - Carrier: m5z8h9
 - Mechanical conversion of the 225 unmarked test modules (1,342 class-(b) nodes in research report `6wh98r`): follow-on Orders 331 through 340 (`ucz8ng` through `8ath4d`).
   - Carrier: dx2zh7

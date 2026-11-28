@@ -35,7 +35,7 @@ Every failing node is assigned to one of three mutually exclusive classes:
 ```mermaid
 flowchart TD
     G["328 goesob: Unmarked triage and plan authoring"] --> H1["329 3ekfua (H1): Fix status_set, artifact_meta, runner_shared, check_engine (mquirg, vmkwi7, jxfxhu, 0dfbki, 1aoth6)"]
-    H1 --> H2["330 m5z8h9 (H2): Fix cli._run_check JSON Path, engine inbox README, IPD templates (876ozw, uxbs0h, 65mw7f)"]
+    H1 --> H2["330 m5z8h9 (H2): Fix cli._run_check JSON Path, inbox README docs-patch sync, IPD templates (876ozw, uxbs0h, 65mw7f)"]
     H2 --> U01["331 ucz8ng (U01): 16 mods / 134 nodes"]
     U01 --> U02["332 jyadvf (U02): 20 mods / 136 nodes"]
     U02 --> U03["333 g1hcns (U03): 25 mods / 110 nodes"]
@@ -77,7 +77,7 @@ Every suspected class-(c) defect was reproduced against a minimal log-format pro
 | C4 | `0dfbki` | `3ekfua` (Order 329) | `agent_workflows/check_engine.py::_item_graduated_date`, `_spec_implementing_date` | Creating a graduated backlog item directly (`aw backlog new --status graduated --apply` or `RecordBuilder(repo).backlog(status='graduated')`) on a schema-2 repo with `cutover_dates.graduation_ready = '2026-10-06'` returns `_item_graduated_date=None` and `check_graduation_incomplete=[]` because `op == 'create'` status dates are ignored. |
 | Pre-existing | `1aoth6` | `3ekfua` (Order 329) | `agent_workflows/runner_shared.py::spec_edit_record`, `spec_edit_summary` | Filed during Order 325 (`0lt393`): both functions call `declared_spec_paths(plan_path.read_text())` without `artifact_meta.State`, returning empty declared spec lists on post-cutover plans. |
 | C5 | `876ozw` | `m5z8h9` (Order 330) | `agent_workflows/cli.py::_run_check` | Running `cli.main(['check', 'all', '--json', '--dir', str(repo)])` on a schema-1 repo raises `TypeError: Object of type PosixPath is not JSON serializable` because the `except Exception:` fallback swallows `MetadataSchemaError` and stores raw `Path` `repo_root` in `CommandResult.data`. |
-| C6 | `uxbs0h` | `m5z8h9` (Order 330) | `agent_workflows/engine.py` | `engine.install_into_repo(...)` writes `.aw/inbox/README.md` with legacy `- Id:` wording instead of the post-cutover `id:`, `status:` wording updated in `.aw/inbox/README.md` by `.aw/system/cutover/metastore-docs.cutover.patch`. |
+| C6 | `uxbs0h` | `m5z8h9` (Order 330) | `.aw/inbox/README.md`, `.aw/system/workflows/templates/aw-inbox-README.md` (`.aw/system/cutover/metastore-docs.cutover.patch`) | `.aw/system/cutover/metastore-docs.cutover.patch` updates `.aw/system/workflows/templates/aw-inbox-README.md` (which `agent_workflows/engine.py::collect_scaffold_members` copies into installed repos) to post-cutover `id:`, `status:`, and metadata-log wording, but omits `.aw/inbox/README.md`; `tests/test_install_inbox_lane.py::test_fresh_install_inbox_lane` fails byte parity against `REPO_ROOT/.aw/inbox/README.md`. |
 | C7 | `65mw7f` | `m5z8h9` (Order 330) | `agent_workflows/ipd_authoring.py::build_skeleton`, `.aw/system/workflows/assess/templates/ipd.md`, `orchestrator-ipd.md` | `.aw/system/cutover/metastore-docs.cutover.patch` prepends YAML frontmatter (`---`) and a `> Manage plan metadata...` callout to both templates while `build_skeleton` emits body-only markdown starting with `# IPD:`, breaking all 4 tests in `tests/test_ipd_templates.py`. |
 
 ## Section 3: Follow-on execution chain (Orders 329 through 340)
@@ -87,7 +87,7 @@ All 12 follow-on child plans are authored at `- Status: to-review`, chained seri
 | Order | Plan ID | Code | Scope | Modules | Failing nodes covered | Depends on |
 |---:|---|---|---|---:|---:|---|
 | 329 | `3ekfua` | H1 | Production log-format fixes (`mquirg`, `vmkwi7`, `jxfxhu`, `0dfbki`, `1aoth6`) | 4 prod modules | 11 class-(c) nodes | `executed:goesob` |
-| 330 | `m5z8h9` | H2 | CLI JSON check fallback, engine inbox README sync, IPD templates parity (`876ozw`, `uxbs0h`, `65mw7f`) | 3 prod/doc areas | 8 class-(c) nodes | `executed:3ekfua` |
+| 330 | `m5z8h9` | H2 | CLI JSON check fallback, `.aw/inbox/README.md` docs-patch sync, IPD templates parity (`876ozw`, `uxbs0h`, `65mw7f`) | 3 prod/doc areas | 8 class-(c) nodes | `executed:3ekfua` |
 | 331 | `ucz8ng` | U01 | Mechanical unmarked conversion: `tests/test_action_table_runner_parity.py` through `tests/test_backlog_already_complete.py` | 16 | 134 class-(b) | `executed:m5z8h9` |
 | 332 | `jyadvf` | U02 | Mechanical unmarked conversion: `tests/test_backlog_close_evidence_plan_disposition.py` through `tests/test_check_engine_metadata_region.py` | 20 | 136 class-(b) | `executed:ucz8ng` |
 | 333 | `g1hcns` | U03 | Mechanical unmarked conversion: `tests/test_check_engine_plan_date_filename.py` through `tests/test_explicit_dir_non_project.py` | 25 | 110 class-(b) | `executed:jyadvf` |
