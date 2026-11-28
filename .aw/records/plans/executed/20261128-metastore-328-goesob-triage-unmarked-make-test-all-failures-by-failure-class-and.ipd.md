@@ -6,7 +6,7 @@
 - Scope: Work in an isolated scratch worktree `.aw/state/goesob/scratch` with both cutover patches applied after batch G2 plan `rvwuqc` (Order 327) brings bare `python3 -m pytest` to 0 failures. Run the unmarked tier in deterministic, disjoint alphabetical module chunks using `--tb=line` (avoiding single-run Python 3.14 traceback-formatting hangs), classify every remaining failing module and node id into (a) live-repository schema-1 refusals (`MetadataSchemaError`), (b) mechanical test-fixture conversions, and (c) verified production log-awareness bugs, and file a conforming backlog item for each newly verified production bug via `aw backlog new --apply`. Record the complete triage table and follow-on batch manifest as a tracked research artifact via `aw research new --apply` followed by `aw research index`. Author the review-ready (`- Status: to-review`) follow-on production-fix and bounded unmarked-conversion batch child plans in Set `metastore` via `aw ipd scaffold --apply`, graduate or gate any newly filed class-(c) backlog items onto their new plans, wire the new `executed:<id6>` edges into `x1mmdp` and matching `## Child IPDs` rows plus `E-NNN`/`V-NNN` `CONFIRM` pairs into orchestrator `63ib9r` so `x1mmdp` cannot launch before those batches are reviewed, approved, and executed, and commit path-scoped. Leave `.aw/system/cutover/metastore-code.cutover.patch`, `.aw/system/cutover/metastore-docs.cutover.patch`, and all live production and test files untouched.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-328-goesob-triage-unmarked-make-test-all-failures-by-failure-class-and.ipd.md, .aw/records/plans/pending/20261109-metastore-257-x1mmdp-add-the-log-format-test-builder-switch-to-the-cutover-code-p.ipd.md, .aw/records/plans/pending/20261102-metastore-00-63ib9r-build-the-artifact-metadata-store-of-spec-4sd62s-orchestrato.ipd.md, .aw/records/research/, .aw/records/backlog/, .aw/records/plans/pending/
 - Item-Dependencies: executed:rvwuqc
-- Status: approved
+- Status: executed
 - Review-Depth: complex
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,12 +19,12 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: goesob
-- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-28 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: goesob verified (set metastore, attempt 1).
 - 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
