@@ -57,6 +57,20 @@ ATTENTION_BADGE = "\u26a0\ufe0f"  # ⚠️
 FAILURE_BADGE = ATTENTION_BADGE
 QUESTION_BADGE = "❓"
 
+#: States in which the runner is stopped or waiting on the human, so ``❓`` is an honest
+#: call-to-action. Active work states (executing, reviewing, planning, validating, waiting on
+#: deps/lock, integrating, rerunning) intentionally omit ``❓`` even when an earlier queue item
+#: parked questions - the in-pane statusbar still displays the parked-question count, while the
+#: tab/window title stays quiet until the runner actually stops and needs an answer.
+QUESTION_BADGE_STATES: frozenset[str] = frozenset(
+    {
+        STATE_ASKING,
+        STATE_PAUSED,
+        STATE_FINISHED,
+        STATE_KILLED,
+    }
+)
+
 STATE_GLYPHS: dict[str, str] = {
     STATE_EXECUTING: "\u25b6\ufe0f",  # ▶️
     STATE_RERUNNING: "🔄",
@@ -255,12 +269,12 @@ def format_glyph_prefix(
     has_failure: bool = False,
     has_question: bool = False,
 ) -> str:
-    """Build the glyph prefix for ``state``, combining ``❓`` (pending question) and ``⚠️`` (failure)."""
+    """Build the glyph prefix for ``state``, combining ``❓`` (when waiting/stopped) and ``⚠️`` (failure)."""
     glyph = STATE_GLYPHS.get(state, "")
     parts: list[str] = []
     if glyph:
         parts.append(glyph)
-    if has_question and glyph != QUESTION_BADGE:
+    if has_question and state in QUESTION_BADGE_STATES and glyph != QUESTION_BADGE:
         parts.append(QUESTION_BADGE)
     if has_failure:
         parts.append(FAILURE_BADGE)

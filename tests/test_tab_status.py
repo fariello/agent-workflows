@@ -283,8 +283,8 @@ def test_needs_attention_predicate_covers_failures_blocked_partial_and_questions
     )
 
 
-def test_question_badge_uses_question_mark_and_clears_after_answers() -> None:
-    """Parked questions combine ❓ (not ⚠️), prompting shows ❓ (not ❓❓ or ❓⚠️), and answering clears to 🔄."""
+def test_question_badge_only_appears_when_waiting_or_stopped() -> None:
+    """Active states omit ❓ while working on other items; ❓ appears only when asking/paused/stopped."""
     panes = [
         {
             "id": 0,
@@ -313,7 +313,7 @@ def test_question_badge_uses_question_mark_and_clears_after_answers() -> None:
     )
     assert tab_list[0]["name"] == "\u25b6\ufe0f oc1"
 
-    # 2. Item parks awaiting-human -> combines ❓ (not ⚠️)
+    # 2. Earlier item parks awaiting-human while runner stays active -> NO ❓ (and no ⚠️) on active tab
     parked_state = {
         "queue": [
             {
@@ -325,14 +325,64 @@ def test_question_badge_uses_question_mark_and_clears_after_answers() -> None:
         ]
     }
     ctrl.refresh_failure(parked_state)
-    assert tab_list[0]["name"] == "\u25b6\ufe0f❓ oc1"
+    assert tab_list[0]["name"] == "\u25b6\ufe0f oc1"
 
-    # 3. Actively prompting human -> just ❓ (no duplicate ❓❓, no false ⚠️)
+    # Other active states (reviewing, planning, validating, integrating, waiting-deps/lock) also omit ❓
+    for active_st, expected_glyph in (
+        (tab_status.STATE_REVIEWING, "🔍"),
+        (tab_status.STATE_GRADUATING, "📝"),
+        (tab_status.STATE_VALIDATING, "🔬"),
+        (tab_status.STATE_WAITING_DEPS, "⏳"),
+        (tab_status.STATE_WAITING_LOCK, "🔒"),
+        (tab_status.STATE_INTEGRATING, "🧩"),
+        (tab_status.STATE_RERUNNING, "🔄"),
+    ):
+        ctrl.set_state(active_st, run_state=parked_state)
+        assert tab_list[0]["name"] == f"{expected_glyph} oc1"
+        assert (
+            tab_status.format_window_title(
+                active_st,
+                style="medium",
+                host="agy",
+                repo_name="pubrun",
+                has_question=True,
+            )
+            == f"{expected_glyph} aw pubrun"
+        )
+
+    # 3. Actively prompting human -> shows ❓ (no duplicate ❓❓, no false ⚠️) and returns cleanly to active glyph
+    ctrl.set_state(tab_status.STATE_EXECUTING, run_state=parked_state)
     with ctrl.temporary(tab_status.STATE_ASKING):
         assert tab_list[0]["name"] == "❓ oc1"
-    assert tab_list[0]["name"] == "\u25b6\ufe0f❓ oc1"
+    assert tab_list[0]["name"] == "\u25b6\ufe0f oc1"
 
-    # 4. All questions answered, item reruns attempt 2 -> clears to 🔄 oc1 (no ⚠️ or ❓)
+    # 4. Paused at drain with parked questions -> shows ⏸️❓; finished with open questions -> ✅❓
+    assert (
+        tab_status.format_tab_name("oc1", tab_status.STATE_PAUSED, has_question=True)
+        == "\u23f8\ufe0f❓ oc1"
+    )
+    assert (
+        tab_status.format_window_title(
+            tab_status.STATE_PAUSED,
+            style="medium",
+            host="agy",
+            repo_name="pubrun",
+            has_question=True,
+        )
+        == "\u23f8\ufe0f❓ aw pubrun"
+    )
+    ctrl.mark_finished(parked_state, paused=True)
+    assert tab_list[0]["name"] == "\u23f8\ufe0f❓ oc1"
+
+    # 5. All questions answered, rerun clears to 🔄 oc1 (no ⚠️ or ❓)
+    ctrl2 = tab_status.RunnerTabStatus(
+        host="oc",
+        repo=Path("/tmp/demo"),
+        title_style="medium",
+        stream=tty,
+        env=env,
+        zellij_runner=mock_run,
+    )
     resumed_state = {
         "queue": [
             {
@@ -345,11 +395,12 @@ def test_question_badge_uses_question_mark_and_clears_after_answers() -> None:
             }
         ]
     }
-    ctrl.set_state(tab_status.STATE_RERUNNING, run_state=resumed_state)
+    ctrl2.set_state(tab_status.STATE_RERUNNING, run_state=resumed_state)
     assert tab_list[0]["name"] == "🔄 oc1"
 
-    # 5. strip_runner_glyphs strips combined ❓ and ⚠️ cleanly
+    # 6. strip_runner_glyphs strips combined ❓ and ⚠️ cleanly
     assert tab_status.strip_runner_glyphs("🔄❓ oc1") == "oc1"
+    assert tab_status.strip_runner_glyphs("\u23f8\ufe0f❓ oc1") == "oc1"
     assert tab_status.strip_runner_glyphs("✅❓\u26a0\ufe0f oc1") == "oc1"
 
 
