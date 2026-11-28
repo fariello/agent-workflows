@@ -114,6 +114,7 @@ flowchart TD
 
 - Fixing the four verified production and documentation-patch defects (backlog items `ysg51c`, `xozued`, `tceuo7`, `do9t8w`): prerequisite Order 325 (`0lt393`).
   - Carrier: 0lt393
+  - Carrier-Evidence: .aw/records/plans/executed/20261128-metastore-325-0lt393-fix-cutover-code-patch-defects-in-artifact-meta-runner-share.ipd.md
 - Converting the remaining 11 missed core modules and 2 unconverted slow modules to reach 0 core failures (backlog item `dx2zh7`): follow-on Order 327 (`rvwuqc`).
   - Carrier: rvwuqc
 - Triaging the 234 unmarked failing modules across `make test-all` (backlog item `dx2zh7`): follow-on Order 328 (`goesob`).

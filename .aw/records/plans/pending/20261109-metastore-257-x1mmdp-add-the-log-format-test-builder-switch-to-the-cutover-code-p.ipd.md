@@ -164,6 +164,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261125-metastore-313-x3mig6-convert-test-batch-f-spec-review-gate-kind-through-writers-s.ipd.md
 - Fixing the four cutover defects discovered during `x1mmdp` attempt 1 (`ysg51c` mypy `no-redef` in `artifact_meta.py::append`, `xozued` log-aware `runner_shared.py::spec_impacts_for_queue`, `tceuo7` `doctor.py::_map_aw_to_legacy` mapping for `.aw/records/prompts/pending/`, `do9t8w` `placement_switch.py::retire_footprint` retiring unedited `.aw/AGENT_QUICKSTART.md` and `.aw/QUICKSTART.md`): split per maintainer Option 3 answer to `OQ-02`.
   - Carrier: 0lt393
+  - Carrier-Evidence: .aw/records/plans/executed/20261128-metastore-325-0lt393-fix-cutover-code-patch-defects-in-artifact-meta-runner-share.ipd.md
 - Converting the 15 missed core-tier modules (73 failures) and 2 unconverted slow-tier modules (6 failures) to reach 0 failures on bare `python3 -m pytest`, then triaging the 234 unmarked modules (`dx2zh7`) by failure class and authoring follow-on batches ahead of `x1mmdp`: split per maintainer Option 3 answer to `OQ-02`.
   - Carrier: pxg4li
   - Carrier: rvwuqc
