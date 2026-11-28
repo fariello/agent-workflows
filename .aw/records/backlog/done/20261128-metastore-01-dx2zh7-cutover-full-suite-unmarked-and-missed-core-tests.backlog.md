@@ -1,5 +1,5 @@
 - Id: dx2zh7
-- Status: graduated
+- Status: done
 - Graduated-To: metastore
 - Set: metastore
 - Work-Kind: followup
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-11-28 done (aw backlog): closed by aw agy run: IPD goesob executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261128-metastore-326-pxg4li-convert-missed-core-batch-g1-ipd-lint-followability-and-depe.ipd.md, .aw/records/plans/executed/20261128-metastore-327-rvwuqc-convert-missed-core-batch-g2-and-slow-fixtures-to-reach-zero.ipd.md, .aw/records/plans/executed/20261128-metastore-328-goesob-triage-unmarked-make-test-all-failures-by-failure-class-and.ipd.md); evidence .aw/records/plans/executed/20261128-metastore-326-pxg4li-convert-missed-core-batch-g1-ipd-lint-followability-and-depe.ipd.md
 - 2026-11-28 graduated (aw set): Graduated to Orders 326-328 child plans (pxg4li, rvwuqc, goesob) per maintainer Option 3 answer to x1mmdp OQ-02.
 - 2026-11-28 created (aw backlog): Convert remaining 15 missed core modules (73 failures), 234 unmarked modules (1387 failures), and 2 slow modules (6 failures) in the metastore cutover code patch for make test-all
 
