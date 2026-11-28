@@ -6,7 +6,7 @@
 - Scope: Work strictly inside an isolated scratch worktree `.aw/state/0lt393/scratch` with both cutover patches applied, sequenced after executed test-conversion plan `x3mig6` (Order 313) and ahead of missed-core batch plan `pxg4li` (Order 326). Fix all four defects inside `.aw/system/cutover/metastore-code.cutover.patch` while leaving `.aw/system/cutover/metastore-docs.cutover.patch` unchanged: (1) for backlog item `ysg51c`, declare `cur_abs: Optional[Path] = None` once before `if dry_run:` (or use a distinct local name in the `dry_run` branch) in `agent_workflows/artifact_meta.py::append`; (2) for backlog item `xozued`, make `agent_workflows/runner_shared.py::spec_impacts_for_queue` reuse `agent_workflows/runner_shared.py::_read_state_for_path` inside `artifact_meta.scan_once()` and `artifact_meta.ephemeral_if_uninitialized()` and extract `.spec.md` entries from `state.fields.get("scope_paths")` through `agent_workflows/runner_shared.py::declared_spec_paths` (accepting an optional `state` keyword argument) with legacy text fallback and fail-soft skipping on missing or unreadable items; (3) for backlog item `tceuo7`, add the exact-match entry `".aw/records/prompts/pending/": ".agents/prompts/pending/"` to `agent_workflows/doctor.py::_map_aw_to_legacy`; and (4) for backlog item `do9t8w`, extend `agent_workflows/placement_switch.py::retire_footprint` for `side == "target"` (before empty `.aw/` pruning) to check `.aw/AGENT_QUICKSTART.md` and `.aw/QUICKSTART.md` against their UTF-8 template bytes, honoring `preserve_set`, removing unedited copies via `engine._uninstall_remove` with `changed_out` and `actions` updates, and preserving user-edited copies with `PRESERVED` action messages. Add core behavioral regression tests in `tests/test_cutover_log_defects_four.py`, pass the five existing regression modules plus `mypy` and `ruff`, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-325-0lt393-fix-cutover-code-patch-defects-in-artifact-meta-runner-share.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:x3mig6
-- Status: reviewed
+- Status: approved
 - Review-Depth: complex
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,11 +19,13 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: 0lt393
+- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
 - 2026-11-28 to-review (aw set): Authored review-ready per maintainer Option 3 answer to x1mmdp OQ-02 (ysg51c, xozued, tceuo7, do9t8w)
