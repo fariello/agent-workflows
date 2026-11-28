@@ -1,5 +1,7 @@
 - Id: tceuo7
-- Status: open
+- Status: blocked
+- Gate-Kind: artifact
+- Gate-Ref: 0lt393
 - Set: metastore
 - Work-Kind: bug
 - Priority: high
@@ -10,6 +12,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-11-28 blocked (aw set): Covered by Order 325 child plan 0lt393 (single-valued From-Backlog carries ysg51c).
 - 2026-11-28 created (aw backlog): Map .aw/records/prompts/pending/ in doctor._map_aw_to_legacy or make prompts-README.md layout-neutral for legacy installs
 
 

@@ -1,5 +1,6 @@
 - Id: ysg51c
-- Status: open
+- Status: graduated
+- Graduated-To: metastore
 - Set: metastore
 - Work-Kind: bug
 - Priority: high
@@ -10,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-11-28 graduated (aw set): Graduated to Order 325 child plan 0lt393 per maintainer Option 3 answer to x1mmdp OQ-02.
 - 2026-11-28 created (aw backlog): Fix mypy no-redef error on cur_abs in agent_workflows/artifact_meta.py::append inside the metastore cutover code patch
 
 
