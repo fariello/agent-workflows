@@ -5,7 +5,7 @@
 - Concern: `cxxmyv` E-07 switched the shared test record builder and the field assertion helper to the log format inside the attended cutover turn. On `main` before the cutover that switch would make the suite test a format `main` does not use, so it belongs in the one cutover commit (spec `4sd62s` 5.2, C10a); it can be prepared as part of the inert cumulative code patch (round-3 split, research `nj8zdp`).
 - Scope: In an isolated scratch worktree `.aw/state/x1mmdp/scratch` with both cutover patches applied (after the split children `hdwqex`, `89mtbl`, the prerequisite production-fix children `fljn9b`, `szykgd`, `otin36`, `p109wy`, `q6fiws`, `j1f454`, `lec341`, `3e0vfy`, `6cltab`, `ztvubn`, `639g02`, `0lt393`, the test-conversion batch children `nv3upa`, `cugg3w`, `psm9ac`, `x8id25`, `e0g2gt`, `qi0kl6`, `x3mig6`, `pxg4li`, `rvwuqc`, and the unmarked-tier triage child `goesob` plus its follow-on batches have switched the builder, fixed production log-awareness and cutover defects, and converted the failing test modules), verify and settle every `setter-byte, exact spelling` row across `iog3cw` F-28, `rdg0qv` F-29, and `w13bkp` F-31, verify the literal-input legacy tests point at `m0001`, settle the `tests/fixtures/review-pilot/plans/` corpus and `tests/test_review_pilot.py`, pass the deferred slow integration suite `tests/test_record_builder_slow.py` (deferred from `89mtbl` OQ-01), run both the bare core gate and `make test-all` to assemble the authoritative final refusal list in F-03, and regenerate `.aw/system/cutover/metastore-code.cutover.patch`. The builder switch (former E-02) moved to `89mtbl`. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261109-metastore-257-x1mmdp-add-the-log-format-test-builder-switch-to-the-cutover-code-p.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
-- Item-Dependencies: executed:0lt393, executed:1ajqaa, executed:3e0vfy, executed:639g02, executed:6cltab, executed:87rvs2, executed:89mtbl, executed:90iqr1, executed:aqc3m6, executed:clors0, executed:cugg3w, executed:dcerjg, executed:e0g2gt, executed:fljn9b, executed:g45vyv, executed:g5hpbb, executed:goesob, executed:hdwqex, executed:iog3cw, executed:j1f454, executed:lec341, executed:nv3upa, executed:otin36, executed:p109wy, executed:psm9ac, executed:pxg4li, executed:q6fiws, executed:qi0kl6, executed:rdg0qv, executed:rvwuqc, executed:szykgd, executed:w13bkp, executed:x3mig6, executed:x8id25, executed:ya4ee4, executed:zgyna1, executed:ztvubn
+- Item-Dependencies: executed:0lt393, executed:0udx0g, executed:1ajqaa, executed:3e0vfy, executed:3ekfua, executed:5chdxb, executed:639g02, executed:6cltab, executed:73tx2x, executed:87rvs2, executed:89mtbl, executed:8ath4d, executed:90iqr1, executed:9zkk8s, executed:aqc3m6, executed:clors0, executed:cugg3w, executed:dcerjg, executed:e0g2gt, executed:fljn9b, executed:g1hcns, executed:g45vyv, executed:g5hpbb, executed:goesob, executed:hdwqex, executed:iog3cw, executed:j1f454, executed:jyadvf, executed:lec341, executed:m5z8h9, executed:nv3upa, executed:otin36, executed:p109wy, executed:psm9ac, executed:pxg4li, executed:q0vo0y, executed:q6fiws, executed:qh6a6q, executed:qi0kl6, executed:rdg0qv, executed:rvwuqc, executed:szykgd, executed:ucz8ng, executed:w13bkp, executed:x3mig6, executed:x8id25, executed:ya4ee4, executed:zgyna1, executed:ztvubn
 - Status: approved
 - Review-Depth: standard
 - Readiness: go-pending-approval
@@ -21,6 +21,7 @@
 - Approval: 2026-11-26, recorded via aw ipd set: status set to approved
 
 ## Workflow history
+- 2026-11-28 note (antigravity/gemini): goesob E-05 (research 6wh98r) authored follow-on Orders 329-340 ahead of x1mmdp: 3ekfua (H1: fix mquirg, vmkwi7, jxfxhu, 0dfbki, 1aoth6), m5z8h9 (H2: fix 876ozw, uxbs0h, 65mw7f), and unmarked conversion batches U01-U10 (ucz8ng, jyadvf, g1hcns, qh6a6q, 5chdxb, 73tx2x, 9zkk8s, q0vo0y, 0udx0g, 8ath4d) covering all 225 class-(b) modules (1,342 nodes); added executed:<id6> edges to x1mmdp and E-238..E-249 to 63ib9r.
 - 2026-11-28 note (antigravity/gemini): run run-20261128T034644Z-479405 attempt 2: per maintainer Option 3 answer to 06-x1mmdp-a1-x1mmdp-full-suite-unmarked-split, resolved OQ-02 and authored prerequisite Orders 325-328 ahead of x1mmdp: 0lt393 (fix ysg51c, xozued, tceuo7, do9t8w), pxg4li (missed core batch G1: 4 lint/dependency modules), rvwuqc (missed core batch G2: 11 remaining core modules + 2 slow modules for 0 core failures), and goesob (chunked unmarked failure-class triage and follow-on batch plan authoring); updated x1mmdp and 63ib9r dependencies; code patch unchanged.
 - 2026-11-28 note (antigravity/gemini): run run-20261128T034644Z-479405 attempt 1 performed E-01 (V-01 pass, base tree 135a42d3a9c62e399a9c409a69bce5e549ac22ac), audited E-03 (test_backlog.py and test_spec_id6_filenames.py passed 66/66; m0001 imports verified; 4 rdg0qv rows remain in test_plan_priority_required.py) and tests/test_record_builder_slow.py (7/7 pass), and blocked at E-04: three-tier census found 1482 real failures across 253 modules (73 core across 15 missed modules, 1387 unmarked across 234 never-censused modules, 22 slow/livecorpus across 10 modules including 11 live-repo refusals) plus 4 production/docs-patch defects (ysg51c, xozued, tceuo7, do9t8w) and follow-up dx2zh7; OQ-02 opened; code patch unchanged.
 - 2026-11-27 same-status (aw set): Add prerequisite Orders 323 (ztvubn) and 324 (639g02) ahead of x1mmdp
@@ -169,6 +170,20 @@ flowchart TD
   - Carrier: pxg4li
   - Carrier: rvwuqc
   - Carrier: goesob
+- Fixing the verified unmarked-tier production and cutover parity defects discovered in `goesob` (research `6wh98r`: `mquirg`, `vmkwi7`, `jxfxhu`, `0dfbki`, `1aoth6`, `876ozw`, `uxbs0h`, `65mw7f`): follow-on Orders 329 (`3ekfua`) and 330 (`m5z8h9`).
+  - Carrier: 3ekfua
+  - Carrier: m5z8h9
+- Converting the 225 unmarked test modules (1,342 class-(b) nodes in research `6wh98r`, backlog `dx2zh7`) across ten bounded batches U01 through U10 ahead of `x1mmdp`: follow-on Orders 331 through 340.
+  - Carrier: ucz8ng
+  - Carrier: jyadvf
+  - Carrier: g1hcns
+  - Carrier: qh6a6q
+  - Carrier: 5chdxb
+  - Carrier: 73tx2x
+  - Carrier: 9zkk8s
+  - Carrier: q0vo0y
+  - Carrier: 0udx0g
+  - Carrier: 8ath4d
 - Renaming legacy `Kind`-named CLI options with backward-compatible aliases and updating any F-07 documentation text tests: follows `x1mmdp`.
   - Carrier: 0zylig
 - Applying the patch and running both tiers on the real, switched tree: the cutover.
