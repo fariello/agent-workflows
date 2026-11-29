@@ -5,8 +5,9 @@
 - Concern: Follow-up backlog item `dx2zh7` tracks converting the unmarked tier of `make test-all` inside `.aw/system/cutover/metastore-code.cutover.patch` ahead of capstone plan `x1mmdp`. Unmarked-tier triage plan `goesob` (Order 328, research report `6wh98r`) classified all 1,370 unmarked failures across 233 modules and partitioned the 225 modules with class-(b) mechanical test-fixture failures (1,342 nodes) into ten bounded alphabetical batches U01 through U10 (Orders 331 through 340), sequenced after production-fix plans `3ekfua` (Order 329) and `m5z8h9` (Order 330). Batch U03 converts 25 test modules (110 class-(b) failures, `tests/test_check_engine_plan_date_filename.py` through `tests/test_explicit_dir_non_project.py`) under the shared conversion rules established by backlog item `ldfefd`.
 - Scope: Work strictly inside an isolated scratch worktree `.aw/state/g1hcns/scratch` with both cutover patches applied, sequenced after unmarked batch U02 (`jyadvf`, Order 332) and ahead of unmarked batch U04 (`qh6a6q`, Order 334). Convert the 25 unmarked test modules assigned to Batch U03 in research report `6wh98r` Sections 3 and 4 (`tests/test_check_engine_plan_date_filename.py` through `tests/test_explicit_dir_non_project.py`) to post-cutover log-format fixtures and assertions under the shared conversion rules: replace `text_only=True` disk writes and literal legacy fixtures with `RecordBuilder(repo)`, stamp schema 2 via `RecordBuilder`, update inline-bullet assertions to `assert_field`/`assert_no_field` or `artifact_meta.read`, keep literal legacy inputs only where legacy parsing or the `m0001` metadata migration is the subject, and retire removed pre-cutover behavior only with spec `4sd62s` clause citations in Findings row F-02. Preserve cross-module test helpers and table contracts imported by downstream test modules (notably `tests/test_executed_transition_gate_e2e.py` driven by `tests/test_subtest_row_verdicts.py` in Batch U10 `8ath4d`). No live-repository `REPO_ROOT` schema-1 refusals exist in this batch (`6wh98r` Section 1), so every test across all 25 modules must pass with 0 failures (exit 0) on the switched tree. Verify all 25 modules pass the unmarked tier (`-m 'not core and not slow and not livecorpus'`) with 0 failures and bare `python3 -m pytest --tb=line` passes with 0 core failures, then regenerate `.aw/system/cutover/metastore-code.cutover.patch`. If a genuinely new production log-awareness bug surfaces that reproduces on a minimal log-format fixture, do not weaken assertions or edit production code silently; stop and report it. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-333-g1hcns-convert-unmarked-test-batch-u03-25-modules-check-engine-plan.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
+- Scope-Exceeded: .aw/records/backlog/open/20261129-vzlk5x-01-vzlk5x-normalize-paths-via-finding-rel-path-in-check-engi.backlog.md (Filed on aw/lane/g1hcns during attempt 1 for adjacent path-leak defect vzlk5x)
 - Item-Dependencies: executed:jyadvf
-- Status: approved
+- Status: executed
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,12 +20,12 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: g1hcns
-- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-29 executed (antigravity/gemini): Converted all 25 Batch U03 unmarked test modules (319 passed, 0 failures; bare core gate 3005 passed, 1 skipped) and fixed all 4 verified production log-awareness bugs inside .aw/system/cutover/metastore-code.cutover.patch. [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261129-vzlk5x-01-vzlk5x-normalize-paths-via-finding-rel-path-in-check-engi.backlog.md: Filed on aw/lane/g1hcns during attempt 1 for adjacent path-leak defect vzlk5x]
 - 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002
