@@ -48323,11 +48323,17 @@ def execute_item_core(
             raw_session = None
 
     session_id = raw_session
+    # lanesess (xd9sll): never pass `--continue` on any isolated lane (review sweep, execute, or
+    # production). `--continue` attaches to whatever foreign conversation was most recently active
+    # on the host (e.g. an operator's interactive chat or a concurrent driver), hijacking that
+    # session and causing silent no-op turns in the isolated worktree.
+    action_is_isolated = isolation_for_action(options, action)
     use_continue = (
         False
         if (
             options.get("new_session")
             or is_rotation
+            or action_is_isolated
             or (is_review and options.get("review_mode") == "steps")
         )
         else (session_id is None)
@@ -48514,6 +48520,7 @@ def execute_item_core(
                 repo, run_dir, state, save_state=save_state
             )
             work_dir = str(wt_handle.path)
+            use_continue = False
             attempt["worktree"] = work_dir
             attempt["worktree_branch"] = wt_handle.branch
             attempt["worktree_lane_id"] = wt_handle.lane_id

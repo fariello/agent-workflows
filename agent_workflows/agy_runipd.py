@@ -2538,9 +2538,15 @@ def run_agy_turn(
     if options.get("effort"):
         argv.extend(["--effort", options["effort"]])
 
+    # lanesess (xd9sll): mirror oc_runipd.run_opencode. An isolated worktree turn must NEVER pass
+    # `--continue`, which attaches to whatever foreign conversation was most recently active on the
+    # host (such as the operator's interactive chat or a concurrent driver), hijacking that session
+    # and producing silent no-op turns in the isolated lane. Explicit `session_id` (e.g. a review
+    # sweep lane's own session or an answer-resume session) is still honored via `--conversation`.
+    isolated_turn = bool(work_dir)
     if session_id:
         argv.extend(["--conversation", session_id])
-    elif use_continue:
+    elif use_continue and not isolated_turn:
         argv.append("--continue")
 
     output_mode = options.get("output_mode", "clean")

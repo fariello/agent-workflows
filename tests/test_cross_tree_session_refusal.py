@@ -235,6 +235,202 @@ class CrossTreeSessionRefusalTests(unittest.TestCase):
             self.assertEqual(op_session, refusal_events[0].get("session_id"))
             self.assertEqual(str(sweep_lane), refusal_events[0].get("lane_tree"))
 
+    def test_agy_run_turn_blocks_continue_on_isolated_worktree(self) -> None:
+        """agy_runipd.run_agy_turn must never emit --continue when work_dir is set (xd9sll parity)."""
+        import subprocess as _subprocess
+
+        from agent_workflows import agy_runipd
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            repo = root / "repo"
+            repo.mkdir()
+            lane = root / "sweep_lane"
+            lane.mkdir()
+            run_dir = root / "run"
+            run_dir.mkdir()
+            prompt_path = root / "prompt.txt"
+            prompt_path.write_text("review prompt\n", encoding="utf-8")
+
+            state = {
+                "run_id": "test_run_agy_iso",
+                "repo": str(repo),
+                "options": {
+                    "agy_executable": "/bin/true",
+                    "model": "gemini-4-neon-high",
+                    "explicit_model": "gemini-4-neon-high",
+                    "timeout": "120s",
+                    "output_mode": "quiet",
+                },
+                "queue": [],
+            }
+            item = {
+                "id6": "v7s6i5",
+                "setid": "assess-bugs",
+                "action": "review",
+                "position": 1,
+            }
+
+            captured: list[list[str]] = []
+
+            class _FakeProc:
+                pid = 999991
+                stdout = iter([json.dumps({"conversation_id": "conv_fresh"}) + "\n"])
+
+                def poll(self) -> int:
+                    return 0
+
+                def wait(self) -> int:
+                    return 0
+
+            real_popen = _subprocess.Popen
+
+            def _fake_popen(argv, *args, **kwargs):
+                argv_list = list(argv)
+                if argv_list and argv_list[0] == "agy":
+                    captured.append(argv_list)
+                    return _FakeProc()
+                return real_popen(argv, *args, **kwargs)
+
+            with (
+                mock.patch.object(agy_runipd, "resolve_agy", return_value="agy"),
+                mock.patch.object(_subprocess, "Popen", side_effect=_fake_popen),
+            ):
+                # (1) Isolated worktree with use_continue=True and no session_id -> NO --continue
+                rc1, sid1, _, argv1 = agy_runipd.run_agy_turn(
+                    state,
+                    run_dir,
+                    item,
+                    prompt_path,
+                    attempt_no=1,
+                    session_id=None,
+                    use_continue=True,
+                    work_dir=str(lane),
+                )
+                self.assertEqual(rc1, 0)
+                self.assertEqual(sid1, "conv_fresh")
+                self.assertNotIn("--continue", argv1)
+                self.assertNotIn("--conversation", argv1)
+
+                # (2) Isolated worktree with explicit sweep session_id -> --conversation <id>, no --continue
+                rc2, _, _, argv2 = agy_runipd.run_agy_turn(
+                    state,
+                    run_dir,
+                    item,
+                    prompt_path,
+                    attempt_no=2,
+                    session_id="conv_sweep_own",
+                    use_continue=True,
+                    work_dir=str(lane),
+                )
+                self.assertEqual(rc2, 0)
+                self.assertNotIn("--continue", argv2)
+                self.assertIn("--conversation", argv2)
+                self.assertIn("conv_sweep_own", argv2)
+
+                # (3) Non-isolated turn with use_continue=True and no session_id -> --continue preserved
+                rc3, _, _, argv3 = agy_runipd.run_agy_turn(
+                    state,
+                    run_dir,
+                    item,
+                    prompt_path,
+                    attempt_no=3,
+                    session_id=None,
+                    use_continue=True,
+                    work_dir=None,
+                )
+                self.assertEqual(rc3, 0)
+                self.assertIn("--continue", argv3)
+                self.assertNotIn("--conversation", argv3)
+
+    def test_execute_item_core_isolated_review_sweep_sets_use_continue_false(
+        self,
+    ) -> None:
+        """Isolated review sweep turn 1 in runner_shared must pass use_continue=False to spawn_executor."""
+        import subprocess as _subprocess
+
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp) / "repo"
+            repo.mkdir()
+            _subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            _subprocess.run(
+                ["git", "config", "user.email", "t@example.com"], cwd=repo, check=True
+            )
+            _subprocess.run(
+                ["git", "config", "user.name", "Test"], cwd=repo, check=True
+            )
+            plan_path = RecordBuilder(repo).plan(
+                id6="v7s6i5", set_name="assess-bugs", status="to-review"
+            )
+            _subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            _subprocess.run(["git", "commit", "-q", "-m", "seed"], cwd=repo, check=True)
+
+            run_dir = repo / ".aw" / "records" / "runs" / "run-test-iso-rev"
+            run_dir.mkdir(parents=True, exist_ok=True)
+            item = {
+                "id6": "v7s6i5",
+                "setid": "assess-bugs",
+                "action": "review",
+                "status": "queued",
+                "position": 1,
+                "configured_file": str(plan_path.relative_to(repo)),
+                "attempts": [],
+            }
+            state = {
+                "run_id": "run-test-iso-rev",
+                "repo": str(repo),
+                "options": {
+                    "new_session": False,
+                    "isolate_worktree": True,
+                    "isolate_review": True,
+                    "review_mode": "single",
+                    "output_mode": "quiet",
+                },
+                "queue": [item],
+            }
+
+            seen_spawn: list[dict] = []
+
+            def _fake_spawn(
+                prompt_file,
+                work_dir,
+                tracker,
+                cur_plan,
+                attempt_no,
+                session_id,
+                use_continue,
+            ):
+                seen_spawn.append(
+                    {
+                        "session_id": session_id,
+                        "use_continue": use_continue,
+                        "work_dir": work_dir,
+                    }
+                )
+                return 0, "conv_new_sweep", run_dir / "log.txt", ["agy"]
+
+            with mock.patch.object(
+                runner_shared, "save_state", side_effect=lambda *a, **kw: None
+            ):
+                runner_shared.execute_item_core(
+                    run_dir,
+                    state,
+                    item,
+                    recovery=False,
+                    host_labels=runner_shared.AGY_HOST_LABELS,
+                    spawn_executor=_fake_spawn,
+                    spawn_verifier=lambda *a, **kw: (0, None, run_dir / "v.txt", []),
+                    raw_launcher=lambda *a, **kw: (0, None, run_dir / "r.txt", []),
+                    run_suite_check=lambda *a, **kw: None,
+                    process_backlog_close=lambda *a, **kw: None,
+                    driver_module=None,
+                )
+
+            self.assertEqual(len(seen_spawn), 1)
+            self.assertIsNone(seen_spawn[0]["session_id"])
+            self.assertIs(seen_spawn[0]["use_continue"], False)
+            self.assertTrue(bool(seen_spawn[0]["work_dir"]))
+
 
 if __name__ == "__main__":
     unittest.main()
