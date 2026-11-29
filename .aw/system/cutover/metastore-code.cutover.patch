@@ -226,7 +226,7 @@ index f3e75abc5..68c3b0666 100644
  
      THE MARKDOWN HARD-LINE-BREAK TRADEOFF IS DELIBERATE AND OWNED HERE. A per-line rstrip destroys
 diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
-index 0a9f6e65f..69bbd6cce 100644
+index 0a9f6e65f..9e9df7ecc 100644
 --- a/agent_workflows/artifact_meta.py
 +++ b/agent_workflows/artifact_meta.py
 @@ -26,12 +26,10 @@ import subprocess
@@ -242,7 +242,15 @@ index 0a9f6e65f..69bbd6cce 100644
      NamedTuple,
      Optional,
      Sequence,
-@@ -493,8 +491,8 @@ def validate_transition_edge(
+@@ -290,6 +288,7 @@ REGISTRY: Dict[str, Dict[str, FieldDef]] = {
+             "item_dependencies", "structured dependency list", "generic"
+         ),
+         "blocks_release": FieldDef("blocks_release", "reference", "generic"),
++        "graduated_to": FieldDef("graduated_to", "string list", "generic"),
+         "from_backlog": FieldDef("from_backlog", "reference", "generic"),
+         "from_spec": FieldDef("from_spec", "reference", "generic"),
+         "supersedes": FieldDef("supersedes", "reference", "generic"),
+@@ -493,8 +492,8 @@ def validate_transition_edge(
          return False, f"illegal research status {to_status!r}"
  
      elif artifact_type == "prompt":
@@ -253,7 +261,7 @@ index 0a9f6e65f..69bbd6cce 100644
              ("pending", "reusable", "executed", "archived", "draft")
          )
          if to_status in valid_prompt_statuses:
-@@ -1491,10 +1489,14 @@ def replay(
+@@ -1491,10 +1490,14 @@ def replay(
          to_approved = trans_ev is not None and trans_ev.get("to") == "approved"
          from_approved = trans_ev is not None and trans_ev.get("from") == "approved"
          to_executed = trans_ev is not None and trans_ev.get("to") == "executed"
@@ -272,7 +280,7 @@ index 0a9f6e65f..69bbd6cce 100644
          )
  
          for ev in app_evs:
-@@ -1859,18 +1861,37 @@ def replay(
+@@ -1859,18 +1862,37 @@ def replay(
      for rel_field in ("from_backlog", "from_spec", "from_plan", "supersedes"):
          rel_raw = current_fields.get(rel_field)
          if rel_raw:
@@ -322,7 +330,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
      # graduation_targets
      grad_to = parse_graduated_to(current_fields.get("graduated_to"))
-@@ -2116,9 +2137,12 @@ def parse_walkthrough_mirror(text: str) -> Dict[str, Any]:
+@@ -2116,9 +2138,12 @@ def parse_walkthrough_mirror(text: str) -> Dict[str, Any]:
      return {"id": id_val, "status": None}
  
  
@@ -336,7 +344,7 @@ index 0a9f6e65f..69bbd6cce 100644
      if not lines or lines[0].strip() != "---":
          raise ValueError("review must start with '---' front matter")
      closing_idx = -1
-@@ -2141,7 +2165,16 @@ def parse_review_mirror(text: str) -> Dict[str, Any]:
+@@ -2141,7 +2166,16 @@ def parse_review_mirror(text: str) -> Dict[str, Any]:
              raise ValueError(
                  f"mirror parse error: invalid review front matter line: {line!r}"
              )
@@ -354,7 +362,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
      if "subject" not in data or "subject_type" not in data:
          raise ValueError("review front matter requires 'subject' and 'subject_type'")
-@@ -2154,7 +2187,7 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
+@@ -2154,7 +2188,7 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
  
      <!-- aw-managed-prompt: id: <id> | status: <status> ... -->
      """
@@ -363,7 +371,7 @@ index 0a9f6e65f..69bbd6cce 100644
      if not lines:
          raise ValueError("empty prompt file")
      m = _MANAGED_PROMPT_COMMENT_RE.match(lines[0].strip())
-@@ -2169,9 +2202,9 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
+@@ -2169,9 +2203,9 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
          if ":" in part:
              k, v = part.split(":", 1)
              k = k.strip()
@@ -376,7 +384,7 @@ index 0a9f6e65f..69bbd6cce 100644
      if "id" not in result or "status" not in result:
          raise ValueError(f"managed prompt comment missing id or status: {lines[0]!r}")
      validate_id6(result["id"])
-@@ -2219,24 +2252,11 @@ def read_mirror_id6(text: str) -> Optional[str]:
+@@ -2219,24 +2253,11 @@ def read_mirror_id6(text: str) -> Optional[str]:
  
  LAYOUT_VERSION = "layout_v1"
  
@@ -406,7 +414,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
  # The 4.5a Table Set as listed in E-08: exactly 26 tables
  CACHE_TABLES_4_5A: Tuple[str, ...] = (
-@@ -2284,7 +2304,7 @@ def compute_schema_hash(
+@@ -2284,7 +2305,7 @@ def compute_schema_hash(
              field_items.append((f, fdef.value_type, fdef.ownership, vals))
          items.append((t, field_items))
      canon_bytes = json.dumps(
@@ -415,7 +423,7 @@ index 0a9f6e65f..69bbd6cce 100644
          sort_keys=True,
      ).encode("utf-8")
      return hashlib.sha256(canon_bytes).hexdigest()
-@@ -2816,11 +2836,23 @@ PROMPT_METADATA_TRAILER: str = (
+@@ -2816,11 +2837,23 @@ PROMPT_METADATA_TRAILER: str = (
  _AW_PROMPT_OPEN_RE = re.compile(r"\A<!--\s*aw-prompt:")
  
  
@@ -441,7 +449,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
  
  def inject_prompt_metadata_id6(
-@@ -2829,10 +2861,10 @@ def inject_prompt_metadata_id6(
+@@ -2829,10 +2862,10 @@ def inject_prompt_metadata_id6(
      """Return ``text`` with ``Id:`` (and optionally ``Set:``) written into its metadata comment.
  
      Idempotent: a comment that already declares a valid ``Id:`` is returned unchanged.
@@ -455,7 +463,7 @@ index 0a9f6e65f..69bbd6cce 100644
          return text
      lines = text.split("\n")
      first = lines[0]
-@@ -2867,10 +2899,10 @@ def update_prompt_metadata_status(text: str, status: str) -> str:
+@@ -2867,10 +2900,10 @@ def update_prompt_metadata_status(text: str, status: str) -> str:
      """Return ``text`` with ``Status: <status>`` updated or inserted in its metadata comment.
  
      Idempotent: if the comment already declares ``status``, returns ``text`` unchanged.
@@ -469,7 +477,7 @@ index 0a9f6e65f..69bbd6cce 100644
          return text
      lines = text.split("\n")
      first = lines[0]
-@@ -2924,21 +2956,38 @@ def _parse_metadata_comment(first_line: str) -> Dict[str, str]:
+@@ -2924,21 +2957,38 @@ def _parse_metadata_comment(first_line: str) -> Dict[str, str]:
      """Key/value pairs of a prompt's leading ``<!-- aw-managed-prompt: ... -->`` or
      ``<!-- aw-prompt: ... -->`` metadata comment, or ``{}`` when ``first_line`` carries neither.
  
@@ -514,7 +522,7 @@ index 0a9f6e65f..69bbd6cce 100644
      if split_aw is not None and split_aw[2]:
          inner = split_aw[1]
      else:
-@@ -3606,11 +3655,6 @@ def _parse_yaml_front_matter(text: str) -> Tuple[Dict[str, str], Optional[str]]:
+@@ -3606,11 +3656,6 @@ def _parse_yaml_front_matter(text: str) -> Tuple[Dict[str, str], Optional[str]]:
      return data, title
  
  
@@ -526,7 +534,7 @@ index 0a9f6e65f..69bbd6cce 100644
  def stored_path(
      abs_path: Union[str, Path],
      records_root: Union[str, Path],
-@@ -3677,128 +3721,14 @@ def _scan_repo_root(ctx: Any, records_root: Path) -> Optional[Path]:
+@@ -3677,128 +3722,14 @@ def _scan_repo_root(ctx: Any, records_root: Path) -> Optional[Path]:
      return _proj_ctx.record_git_root(records_root)
  
  
@@ -657,7 +665,7 @@ index 0a9f6e65f..69bbd6cce 100644
      if text is None:
          text = path.read_text(encoding="utf-8")
  
-@@ -3809,418 +3739,28 @@ def load_legacy_artifact(
+@@ -3809,418 +3740,28 @@ def load_legacy_artifact(
          else _scan_repo_root(None, records_root)
      )
      rel_path = stored_path(path, records_root, scan_repo)
@@ -1093,7 +1101,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
      validate_id6(subject_id)
  
-@@ -4229,28 +3769,27 @@ def load_legacy_review(
+@@ -4229,28 +3770,27 @@ def load_legacy_review(
      rounds = [int(r) for r in round_matches] if round_matches else [1]
      round_count = max(rounds) if rounds else 1
  
@@ -1136,7 +1144,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
      review_file_row = {
          "path": rel_path,
-@@ -4260,6 +3799,13 @@ def load_legacy_review(
+@@ -4260,6 +3800,13 @@ def load_legacy_review(
          "parse_ok": parse_ok,
      }
  
@@ -1150,7 +1158,7 @@ index 0a9f6e65f..69bbd6cce 100644
      # One row per round. Verdict, Reviewer, Reviewed-At on LAST round only (K5a)
      reviews_list: List[Dict[str, Any]] = []
      verdict_raw = bullets.get("Verdict")
-@@ -4322,109 +3868,7 @@ def _delete_artifact_projection(conn: sqlite3.Connection, id6: str) -> None:
+@@ -4322,109 +3869,7 @@ def _delete_artifact_projection(conn: sqlite3.Connection, id6: str) -> None:
      conn.execute("DELETE FROM gates WHERE id6 = ?", (id6,))
      conn.execute("DELETE FROM events WHERE id6 = ?", (id6,))
      conn.execute("DELETE FROM field_changes WHERE id6 = ?", (id6,))
@@ -1261,7 +1269,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
  
  def _load_sources(
-@@ -4454,54 +3898,6 @@ def _load_sources(
+@@ -4454,54 +3899,6 @@ def _load_sources(
          dig_i = hashlib.sha256(raw_b).hexdigest()
          pre_reads[p_s] = (st_i, dig_i, raw_b)
  
@@ -1316,7 +1324,7 @@ index 0a9f6e65f..69bbd6cce 100644
      # Track (id6 <-> path) in memory across this batch so legacy loading does not run an
      # O(N^2) `SELECT id6 FROM artifacts WHERE path != ?` full table scan on every file.
      _art_id_by_path: Dict[str, str] = {}
-@@ -4602,10 +3998,19 @@ def _load_sources(
+@@ -4602,10 +3999,19 @@ def _load_sources(
                          (path_str,),
                      ).fetchone()
                      if rf is not None:
@@ -1339,7 +1347,7 @@ index 0a9f6e65f..69bbd6cce 100644
                      conn.execute("DELETE FROM review_files WHERE path = ?", (path_str,))
                  continue
  
-@@ -4808,6 +4213,28 @@ def _load_sources(
+@@ -4808,6 +4214,28 @@ def _load_sources(
                                  fc["unset"],
                              ),
                          )
@@ -1368,7 +1376,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
                      conn.execute(
                          """INSERT OR REPLACE INTO files (
-@@ -4851,51 +4278,68 @@ def _load_sources(
+@@ -4851,51 +4279,68 @@ def _load_sources(
  
              elif role == "review":
                  try:
@@ -1465,7 +1473,7 @@ index 0a9f6e65f..69bbd6cce 100644
                      conn.execute(
                          """INSERT OR REPLACE INTO files (
                              path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
-@@ -4929,124 +4373,45 @@ def _load_sources(
+@@ -4929,124 +4374,45 @@ def _load_sources(
                      )
  
              elif role in ("artifact", "walkthrough"):
@@ -1628,7 +1636,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
  
  def _require_schema(project_context: Any, records_root: Path) -> None:
-@@ -5072,6 +4437,8 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
+@@ -5072,6 +4438,8 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
      config_project = (
          physical.get("config_project") if isinstance(physical, dict) else None
      )
@@ -1637,7 +1645,7 @@ index 0a9f6e65f..69bbd6cce 100644
      _chain.require_current_schema(
          repo,
          config_project=config_project,
-@@ -5082,8 +4449,14 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
+@@ -5082,8 +4450,14 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
  def _detect_file_role(
      fname: str, *, is_meta: bool = False
  ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
@@ -1654,7 +1662,7 @@ index 0a9f6e65f..69bbd6cce 100644
      if fname.endswith(".review.md"):
          return "review", None, None
      if fname.endswith(".walkthrough.md"):
-@@ -5238,11 +4611,7 @@ def check_freshness(
+@@ -5238,11 +4612,7 @@ def check_freshness(
                      ):
                          subdirs.append((entry.path, f"{rel_prefix}{fname}"))
                      continue
@@ -1667,7 +1675,7 @@ index 0a9f6e65f..69bbd6cce 100644
                      continue
                  rel_f = f"{rel_prefix}{fname}"
                  current_files_set.add(rel_f)
-@@ -5305,12 +4674,7 @@ def check_freshness(
+@@ -5305,12 +4675,7 @@ def check_freshness(
                      dirty_dirs.append((dir_stored, current_mtime))
  
                  for fname in files:
@@ -1681,7 +1689,45 @@ index 0a9f6e65f..69bbd6cce 100644
                          continue
                      fpath = root_p / fname
                      try:
-@@ -5572,6 +4936,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
+@@ -5475,6 +4840,9 @@ _SCAN_ONCE_CONNS: contextvars.ContextVar[
+ _EPHEMERAL_IF_ABSENT: contextvars.ContextVar[bool] = contextvars.ContextVar(
+     "_EPHEMERAL_IF_ABSENT", default=False
+ )
++_FORCE_IN_MEMORY: contextvars.ContextVar[bool] = contextvars.ContextVar(
++    "_FORCE_IN_MEMORY", default=False
++)
+ 
+ 
+ @contextlib.contextmanager
+@@ -5487,6 +4855,16 @@ def ephemeral_if_uninitialized() -> Any:
+         _EPHEMERAL_IF_ABSENT.reset(token)
+ 
+ 
++@contextlib.contextmanager
++def force_in_memory_cache() -> Any:
++    """Force an in-memory SQLite cache so strictly read-only callers never touch index.db."""
++    token = _FORCE_IN_MEMORY.set(True)
++    try:
++        yield
++    finally:
++        _FORCE_IN_MEMORY.reset(token)
++
++
+ @contextlib.contextmanager
+ def scan_once() -> Any:
+     """Coalesce repeated freshness scans across `read`/`query`/`resolve` within a call."""
+@@ -5522,7 +4900,9 @@ def _open_for_read(
+     conns_map = _SCAN_ONCE_CONNS.get()
+     if conns_map is not None and key in conns_map:
+         return conns_map[key], False
+-    use_mem = _EPHEMERAL_IF_ABSENT.get() and not (state_root / "index.db").exists()
++    use_mem = _FORCE_IN_MEMORY.get() or (
++        _EPHEMERAL_IF_ABSENT.get() and not (state_root / "index.db").exists()
++    )
+     conn = open_cache(records_root, state_root, in_memory=use_mem)
+     if conns_map is not None:
+         conns_map[key] = conn
+@@ -5572,6 +4952,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
      if not text:
          return State(id6="", type=art_type)
  
@@ -1689,7 +1735,7 @@ index 0a9f6e65f..69bbd6cce 100644
      lines = text.splitlines()
      _yaml_probe: Dict[str, str] = {}
      yaml_title: Optional[str] = None
-@@ -5843,9 +5208,17 @@ def read_multiline_bullets(text: str, keys: Sequence[str]) -> List[str]:
+@@ -5843,9 +5224,17 @@ def read_multiline_bullets(text: str, keys: Sequence[str]) -> List[str]:
  
  
  def read_review_subject_id(text: str) -> Optional[str]:
@@ -1708,7 +1754,7 @@ index 0a9f6e65f..69bbd6cce 100644
      raw = str(read_text(metadata_region(text)).fields.get("subject_id") or "").strip()
      return raw if _core.ID6_RE.fullmatch(raw) else None
  
-@@ -6020,24 +5393,17 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
+@@ -6020,24 +5409,17 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
                      )
              return res
  
@@ -1736,7 +1782,7 @@ index 0a9f6e65f..69bbd6cce 100644
          # (4.1a), appended after the history lines in file order, with no inferred ordering.
          for rv in conn.execute(
              """SELECT r.seq, r.round, r.review_kind, r.verdict, r.legacy_verdict, r.observed_day,
-@@ -6558,65 +5924,35 @@ def resolve_id_at(
+@@ -6558,65 +5940,35 @@ def resolve_id_at(
      return declared
  
  
@@ -1822,7 +1868,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
  
  def read_path_at(
-@@ -6650,27 +5986,18 @@ def read_path_at(
+@@ -6650,27 +6002,18 @@ def read_path_at(
                  kind="invalid-revision", error=f"invalid revision {rev!r}"
              )
  
@@ -1856,7 +1902,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
  
  def read_at(
-@@ -6772,121 +6099,8 @@ def read_at(
+@@ -6772,121 +6115,8 @@ def read_at(
              except Exception as exc:
                  return ReadAtResult(kind="corrupt", error=str(exc))
  
@@ -1980,7 +2026,7 @@ index 0a9f6e65f..69bbd6cce 100644
          return ReadAtResult(
              kind="absent", error=f"record {id6} not found in revision {rev}"
          )
-@@ -7139,58 +6353,6 @@ def _journal_dir(state_root: Path) -> Path:
+@@ -7139,58 +6369,6 @@ def _journal_dir(state_root: Path) -> Path:
      return d
  
  
@@ -2039,7 +2085,7 @@ index 0a9f6e65f..69bbd6cce 100644
  @dataclasses.dataclass
  class WritePreview:
      """What a write WOULD do: the rendered text, its destination and whether anything changes."""
-@@ -7200,25 +6362,9 @@ class WritePreview:
+@@ -7200,25 +6378,9 @@ class WritePreview:
      source: Path
      changed: bool
      events: List[Dict[str, Any]]
@@ -2068,7 +2114,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
  
  #: `status_set` plural record types -> registry types (walkthroughs/roadmaps/other have no registry
-@@ -7235,86 +6381,10 @@ _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
+@@ -7235,86 +6397,10 @@ _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
  
  _TYPE_TO_PLURAL: Dict[str, str] = {v: k for k, v in _LEGACY_PLURAL_TO_TYPE.items()}
  
@@ -2155,7 +2201,7 @@ index 0a9f6e65f..69bbd6cce 100644
  def metadata_region(text: str) -> str:
      """Return the leading METADATA REGION of a record: where it DECLARES its own identity."""
  
-@@ -7375,20 +6445,6 @@ def _normalize_legacy_types(
+@@ -7375,20 +6461,6 @@ def _normalize_legacy_types(
      return "ipd", "plans"
  
  
@@ -2176,7 +2222,7 @@ index 0a9f6e65f..69bbd6cce 100644
  def legacy_context(repo_root: Union[str, Path]) -> Any:
      """The `project_context` a phase-B setter passes for ``repo_root``: the records root every record
      verb reads (`project_context.project_records_dir`) and the repository's own `.aw/state`.
-@@ -7444,10 +6500,6 @@ def _storage_format(records_root: Path, target: Any) -> str:
+@@ -7444,10 +6516,6 @@ def _storage_format(records_root: Path, target: Any) -> str:
      return "legacy"
  
  
@@ -2187,7 +2233,7 @@ index 0a9f6e65f..69bbd6cce 100644
  def _check_owned_fields(
      record_type: str, events: List[Dict[str, Any]], from_status: Optional[str]
  ) -> None:
-@@ -7522,504 +6574,6 @@ def _check_owned_fields(
+@@ -7522,504 +6590,6 @@ def _check_owned_fields(
          )
  
  
@@ -2692,7 +2738,7 @@ index 0a9f6e65f..69bbd6cce 100644
  def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]]:
      """Return `(prefix, fields_part, trailer_part, suffix)` for an `<!-- aw-prompt: ... -->` line."""
      m = re.match(r"^(<!--\s*aw-prompt:\s*)(.*?)(\s*-->)\s*$", first_line)
-@@ -8041,1021 +6595,19 @@ def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]
+@@ -8041,871 +6611,6 @@ def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]
      return prefix, inner, "", suffix
  
  
@@ -3561,21 +3607,13 @@ index 0a9f6e65f..69bbd6cce 100644
 -    return prepared
 -
 -
--def validate_actor_string(
--    field_name: str,
--    value: str,
--    *,
--    repo_root: Path,
--    ruleset: Optional["_leak.Ruleset"] = None,
--) -> "_leak.Ruleset":
--    """Validate a raw actor or display attribution string against safety, path, and leak rules."""
--    _check_string_safety(field_name, value, prose=False, migration_import=False)
--    _check_no_absolute_paths_in_text(field_name, value)
--    resolved_ruleset = ruleset if ruleset is not None else _writer_ruleset(repo_root)
--    _check_leak_sanitizer(value, field_name, resolved_ruleset)
--    return resolved_ruleset
--
--
+ def validate_actor_string(
+     field_name: str,
+     value: str,
+@@ -8921,143 +6626,6 @@ def validate_actor_string(
+     return resolved_ruleset
+ 
+ 
 -def _validate_legacy_render(render: LegacyRender, *, repo_root: Path) -> None:
 -    """Validate LegacyRender actor attribution fields before rendering or writing."""
 -    ruleset: Optional["_leak.Ruleset"] = None
@@ -3711,23 +3749,12 @@ index 0a9f6e65f..69bbd6cce 100644
 -    if (current_text or "").endswith("\n") and not result.endswith("\n"):
 -        result += "\n"
 -    return result
-+def validate_actor_string(
-+    field_name: str,
-+    value: str,
-+    *,
-+    repo_root: Path,
-+    ruleset: Optional["_leak.Ruleset"] = None,
-+) -> "_leak.Ruleset":
-+    """Validate a raw actor or display attribution string against safety, path, and leak rules."""
-+    _check_string_safety(field_name, value, prose=False, migration_import=False)
-+    _check_no_absolute_paths_in_text(field_name, value)
-+    resolved_ruleset = ruleset if ruleset is not None else _writer_ruleset(repo_root)
-+    _check_leak_sanitizer(value, field_name, resolved_ruleset)
-+    return resolved_ruleset
- 
- 
+-
+-
  def _git_target_root(path: Path, repo_root: Path) -> Path:
-@@ -9071,202 +6623,28 @@ def _git_target_root(path: Path, repo_root: Path) -> Path:
+     """The git root a move is staged in: the companion records repository when it owns the record."""
+     owner = _proj_ctx.record_owner_root(path)
+@@ -9071,202 +6639,28 @@ def _git_target_root(path: Path, repo_root: Path) -> Path:
      return repo_root
  
  
@@ -3845,7 +3872,7 @@ index 0a9f6e65f..69bbd6cce 100644
 -    )
 -    if dry_run:
 -        return preview
- 
+-
 -    lock_path = state_root / "locks" / f"meta-{ltarget.key}.lock"
 -    lock_path.parent.mkdir(parents=True, exist_ok=True)
 -    with _lock.held(lock_path):
@@ -3885,7 +3912,7 @@ index 0a9f6e65f..69bbd6cce 100644
 -        # on this repository) in a fresh checkout or lane, where most setter calls run.
 -    return preview
 -
--
+ 
 -def append_legacy(
 -    target: LegacyTarget,
 -    events: List[Dict[str, Any]],
@@ -3947,7 +3974,7 @@ index 0a9f6e65f..69bbd6cce 100644
      events: List[Dict[str, Any]],
      *,
      expect_seq: Optional[int] = None,
-@@ -9278,64 +6656,14 @@ def append(
+@@ -9278,64 +6672,14 @@ def append(
      overrides: Optional[List[str]] = None,
      migration_import: bool = False,
      _from_create: bool = False,
@@ -4020,7 +4047,7 @@ index 0a9f6e65f..69bbd6cce 100644
      validate_id6(id6)
      ctx = project_context or _proj_ctx.resolve_project_context()
      records_root = Path(ctx.logical_roots["records"])
-@@ -9363,6 +6691,11 @@ def append(
+@@ -9363,6 +6707,11 @@ def append(
              if existing_lines:
                  last_ev = decode_line(existing_lines[-1])
                  current_seq = last_ev["seq"]
@@ -4032,7 +4059,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
          if expect_seq is not None and current_seq != expect_seq:
              raise ValueError(
-@@ -9419,10 +6752,46 @@ def append(
+@@ -9419,10 +6768,46 @@ def append(
              records_root=records_root,
              migration_import=migration_import,
          )
@@ -4080,7 +4107,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
          # Step 1: Write log via temp file, fsync, os.replace (THE COMMIT POINT)
          log_content = "".join(all_lines)
-@@ -9433,17 +6802,30 @@ def append(
+@@ -9433,17 +6818,30 @@ def append(
  
          # After step 1: Change is recorded. Subsequent steps are best effort/recovery
          try:
@@ -4121,7 +4148,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
              # Step 4: Cache update
              conn = open_cache(records_root, state_root)
-@@ -9464,7 +6846,12 @@ def append(
+@@ -9464,7 +6862,12 @@ def append(
              finally:
                  conn.close()
  
@@ -4135,7 +4162,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
          except Exception as step_exc:
              return {
-@@ -9483,70 +6870,17 @@ def create(
+@@ -9483,70 +6886,17 @@ def create(
      dry_run: bool = False,
      project_context: Any = None,
      actor: Optional[Dict[str, Any]] = None,
@@ -4215,7 +4242,7 @@ index 0a9f6e65f..69bbd6cce 100644
      ctx = project_context or _proj_ctx.resolve_project_context()
      records_root = Path(ctx.logical_roots["records"])
      state_root = Path(ctx.logical_roots["state"])
-@@ -9564,6 +6898,35 @@ def create(
+@@ -9564,6 +6914,35 @@ def create(
              )
          except (OSError, ValueError):
              pass
@@ -4251,7 +4278,7 @@ index 0a9f6e65f..69bbd6cce 100644
  
      # Retain operation journal before step 1
      j_dir = _journal_dir(state_root)
-@@ -9578,35 +6941,29 @@ def create(
+@@ -9578,35 +6957,29 @@ def create(
      j_file.write_text(json.dumps(journal_data, indent=2), encoding="utf-8")
  
      try:
@@ -7875,7 +7902,7 @@ index 9b09c151c..ecce9afcb 100644
              continue
  
 diff --git a/agent_workflows/cli.py b/agent_workflows/cli.py
-index 9c4f141b9..714c507ca 100644
+index 9c4f141b9..040749d60 100644
 --- a/agent_workflows/cli.py
 +++ b/agent_workflows/cli.py
 @@ -600,9 +600,9 @@ _DESCRIPTIONS = {
@@ -7986,7 +8013,21 @@ index 9c4f141b9..714c507ca 100644
          records_root = Path(ctx.logical_roots["records"])
          scan_repo = _meta._scan_repo_root(ctx, records_root)
  
-@@ -17793,6 +17764,10 @@ def _run_search(
+@@ -16429,8 +16400,11 @@ def _find_type_records(
+                 )
+             rel = _core.repo_relative_posix(p, repo_root)
+             raw_id: Optional[str] = None if st.id_derived else (st.id6 or None)
+-            if artifact_type == "prompts" and raw_id is None:
+-                raw_id = sel_mod.filename_slot_id6(p)
++            if artifact_type == "prompts":
++                if raw_id is not None and not _core.ID6_RE.fullmatch(raw_id):
++                    raw_id = None
++                if raw_id is None:
++                    raw_id = sel_mod.filename_slot_id6(p)
+             if explicit_id and raw_id != explicit_id:
+                 continue
+ 
+@@ -17793,6 +17767,10 @@ def _run_search(
  
      search_ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
      search_records_root = Path(search_ctx.logical_roots["records"])
@@ -7997,7 +8038,7 @@ index 9c4f141b9..714c507ca 100644
      search_scan_repo = _meta._scan_repo_root(search_ctx, search_records_root)
      search_has_tree = search_records_root.is_dir() or (
          search_scan_repo is not None
-@@ -17802,9 +17777,9 @@ def _run_search(
+@@ -17802,9 +17780,9 @@ def _run_search(
          )
      )
      cached_by_path: Dict[Path, _meta.State] = {}
@@ -8009,7 +8050,7 @@ index 9c4f141b9..714c507ca 100644
          for st_row in _qrows:
              if not st_row.path:
                  continue
-@@ -17817,6 +17792,37 @@ def _run_search(
+@@ -17817,6 +17795,37 @@ def _run_search(
              except Exception:
                  continue
  
@@ -8047,7 +8088,7 @@ index 9c4f141b9..714c507ca 100644
      def _artifact_status(p: Path, text: str) -> str:
          st_row = cached_by_path.get(p.resolve())
          if st_row is None:
-@@ -17932,7 +17938,10 @@ def _run_search(
+@@ -17932,7 +17941,10 @@ def _run_search(
                              end_offset = m_close.end()
                              line_count = text[:end_offset].count("\n") + 1
                              post_fence = text[end_offset:]
@@ -8059,7 +8100,7 @@ index 9c4f141b9..714c507ca 100644
                              if m_h1 is not None:
                                  line_count += text[
                                      end_offset : end_offset + m_h1.end()
-@@ -17957,6 +17966,22 @@ def _run_search(
+@@ -17957,6 +17969,22 @@ def _run_search(
                              {"path": str(p), "line": i, "text": line.strip()}
                          )
  
@@ -8082,7 +8123,7 @@ index 9c4f141b9..714c507ca 100644
                  if filename_matched and not file_matches:
                      hits += 1
                      file_matches.append((0, p.name))
-@@ -18210,6 +18235,7 @@ def _run_check(
+@@ -18210,6 +18238,7 @@ def _run_check(
      from agent_workflows import artifact_core as core
      from agent_workflows import artifact_types as at
      from agent_workflows.artifact_types import EXIT_CANNOT_RUN
@@ -8090,7 +8131,7 @@ index 9c4f141b9..714c507ca 100644
      from agent_workflows.project_context import (
          nonsurveyable_root_refusal,
          resolve_verb_repo_root,
-@@ -18357,7 +18383,7 @@ def _run_check(
+@@ -18357,7 +18386,7 @@ def _run_check(
              evidence=evidence,
              data={
                  "target": "source-citations",
@@ -8099,7 +8140,7 @@ index 9c4f141b9..714c507ca 100644
                  "human_rendered": human_rendered,
                  "skipped_test_files": skipped_tests,
                  "scanned_files": scanned_count,
-@@ -18457,7 +18483,7 @@ def _run_check(
+@@ -18457,7 +18486,7 @@ def _run_check(
              evidence=evidence,
              data={
                  "target": "source-anchors",
@@ -8108,7 +8149,7 @@ index 9c4f141b9..714c507ca 100644
                  "human_rendered": human_rendered,
                  "findings_count": len(findings),
              },
-@@ -18561,7 +18587,7 @@ def _run_check(
+@@ -18561,7 +18590,7 @@ def _run_check(
              evidence=evidence,
              data={
                  "target": "source-offsets",
@@ -8117,7 +8158,7 @@ index 9c4f141b9..714c507ca 100644
                  "human_rendered": human_rendered,
                  "findings_count": len(findings),
              },
-@@ -18579,13 +18605,32 @@ def _run_check(
+@@ -18579,13 +18608,32 @@ def _run_check(
              repo_root=repo_root,
          )
  
@@ -8154,7 +8195,7 @@ index 9c4f141b9..714c507ca 100644
      else:
          try:
              norm = at.normalize_type(raw_type)
-@@ -18597,7 +18642,7 @@ def _run_check(
+@@ -18597,7 +18645,7 @@ def _run_check(
                  exit_code=2,
                  summary=err_msg,
                  next_actions=[NextAction(command="aw check --help")],
@@ -8163,7 +8204,7 @@ index 9c4f141b9..714c507ca 100644
                  verified=True,
                  complete=True,
              )
-@@ -18617,6 +18662,8 @@ def _run_check(
+@@ -18617,6 +18665,8 @@ def _run_check(
                  strict_setid_length=bool(getattr(args, "strict_setid_length", False)),
                  grandfathered=bool(getattr(args, "grandfathered", False)),
              )
@@ -8172,7 +8213,7 @@ index 9c4f141b9..714c507ca 100644
          except Exception:
              fn = at.resolve_backend(norm, "check")
              if fn is None:
-@@ -18626,7 +18673,7 @@ def _run_check(
+@@ -18626,7 +18676,7 @@ def _run_check(
                      exit_code=2,
                      summary=f"'check' is not supported for {norm}.",
                      next_actions=[NextAction(command="aw check --help")],
@@ -60428,7 +60469,7 @@ index 9e976277c..f04ec4926 100644
          self.coll_bkl.write_text(
              RecordBuilder().backlog(
 diff --git a/tests/test_find_prompts_lane_status.py b/tests/test_find_prompts_lane_status.py
-index 874ec455f..b5df05df7 100644
+index 874ec455f..75c86577e 100644
 --- a/tests/test_find_prompts_lane_status.py
 +++ b/tests/test_find_prompts_lane_status.py
 @@ -33,7 +33,16 @@ def _make_args(
@@ -60448,7 +60489,7 @@ index 874ec455f..b5df05df7 100644
      prompts_dir = repo / ".aw" / "records" / "prompts"
      walkthroughs_dir = repo / ".aw" / "records" / "walkthroughs"
  
-@@ -42,50 +51,50 @@ def tmp_repo(tmp_path: Path) -> Path:
+@@ -42,50 +51,51 @@ def tmp_repo(tmp_path: Path) -> Path:
          lane_dir = prompts_dir / lane
          lane_dir.mkdir(parents=True, exist_ok=True)
          id6 = f"pr{lane[:4]}"
@@ -60533,11 +60574,12 @@ index 874ec455f..b5df05df7 100644
 -            body="# No Lane Prompt\n\nPrompt sitting directly in prompts root.",
 -            text_only=True,
 -        ),
++        "<!-- aw-managed-prompt: id: prmnol | kind: research -->\n"
 +        "# No Lane Prompt\n\nPrompt sitting directly in prompts root.\n",
          encoding="utf-8",
      )
  
-@@ -303,22 +312,30 @@ def test_prompt_id6_resolution_paths_and_filters(tmp_path: Path) -> None:
+@@ -303,22 +313,30 @@ def test_prompt_id6_resolution_paths_and_filters(tmp_path: Path) -> None:
      (c) no metadata comment, id6 in filename slot only (pr0003, digit-bearing)
      (d) comment Id (pr0004) and Set (set004) whose body quotes - Id: bogus1 and - Set: bogus2
      """
@@ -60579,7 +60621,7 @@ index 874ec455f..b5df05df7 100644
      )
  
      # (b) comment Id and legacy YYYYMMDD-HHMM-NN-<slug> filename (no id6 slot)
-@@ -343,19 +360,35 @@ def test_prompt_id6_resolution_paths_and_filters(tmp_path: Path) -> None:
+@@ -343,19 +361,35 @@ def test_prompt_id6_resolution_paths_and_filters(tmp_path: Path) -> None:
      )
  
      # (d) comment Id and Set, body quotes - Id: and - Set: bullets above first ## heading
@@ -94691,3 +94733,250 @@ index d659c2880..8230e814c 100755
  
      # Every registry field maps directly from its hyphen/space-normalized label.
      for reg_name in allowed:
+diff --git a/tools/gate_drop_audit.py b/tools/gate_drop_audit.py
+index 15304e822..d44dab3d3 100755
+--- a/tools/gate_drop_audit.py
++++ b/tools/gate_drop_audit.py
+@@ -104,6 +104,59 @@ def extract_close_info(text: str) -> Tuple[Optional[str], Optional[str], Optiona
+     return (None, None, None)
+ 
+ 
++def extract_close_info_from_events(
++    events: List[Dict[str, Any]],
++) -> Tuple[Optional[str], Optional[str], Optional[str]]:
++    """Extract (close_date, close_actor, close_message) from schema-2 metadata log events.
++
++    Recognizes:
++      - structured `transition` events with `to == "done"`, and
++      - `note` / legacy history events whose line matches `done (...)` or `set (aw backlog)`.
++
++    Excludes `create` and `graduated` events (creating or graduating is not closing).
++    Returns (None, None, None) if no datable close event is found.
++    """
++    candidates: List[Tuple[str, int, int, Optional[str], Optional[str]]] = []
++    for idx, ev in enumerate(events):
++        op = str(ev.get("op") or "").strip()
++        if op == "transition":
++            if str(ev.get("to") or "").strip() != "done":
++                continue
++            day = str(ev.get("observed_day") or "").strip()
++            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
++                raw_at = str(ev.get("at") or "").strip()[:10]
++                day = raw_at if re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_at) else ""
++            if not day:
++                continue
++            actor = str(ev.get("actor") or "").strip() or None
++            msg = str(ev.get("message") or "").strip()
++            candidates.append((day, 1, idx, actor, msg))
++            continue
++
++        raw_line = ev.get("line")
++        if raw_line is None and op == "note":
++            raw_line = ev.get("message")
++        if not isinstance(raw_line, str) or not raw_line.strip():
++            continue
++        norm = raw_line.strip()
++        if not norm.startswith("- "):
++            norm = f"- {norm}"
++        m = _HIST_RECORD_RE.match(norm)
++        if not m:
++            continue
++        date_str = m.group("date")
++        label = m.group("label")
++        actor = m.group("actor")
++        msg = m.group("msg").strip()
++        if label == "done" or (label == "set" and actor == "aw backlog"):
++            candidates.append((date_str, 0, -idx, actor, msg))
++
++    if not candidates:
++        return (None, None, None)
++    best = max(candidates, key=lambda c: (c[0], c[1], c[2]))
++    return (best[0], best[3], best[4])
++
++
+ def classify_reason(
+     repo_root: Path,
+     item_id6: Optional[str],
+@@ -141,79 +194,112 @@ def census(repo_root: Path, *, naive: bool = False) -> Dict[str, Any]:
+     """
+     repo_root = Path(repo_root).resolve()
+ 
+-    # 1. Iterate candidates: must be under done/ directory AND have - Status: done metadata
+-    candidates: List[Tuple[Path, str]] = []
+-    for item_path in backlog._iter_items(repo_root):
+-        if "done" not in item_path.parts:
+-            continue
+-        try:
+-            item_text = item_path.read_text(encoding="utf-8")
+-        except OSError:
+-            continue
+-        if artifact_meta.read_text(item_text, record_type="backlog").status != "done":
+-            continue
+-        if not check_engine._read_blocks_release(item_text):
+-            continue
+-        candidates.append((item_path, item_text))
+-
+-    # 2. Build carrier index once (unless naive mode requested)
+-    carrier_idx: Optional[Dict[str, List[Tuple[Path, Optional[str]]]]] = None
+-    if not naive:
+-        carrier_idx = check_engine._from_backlog_carrier_index(repo_root)
+-
+-    # 3. Evaluate each candidate using evaluate_blocking_close as single authority
+-    findings: List[Dict[str, Any]] = []
+-    release_cache: Dict[str, Optional[Path]] = {}
+-
+-    for item_path, item_text in candidates:
+-        verdict = check_engine.evaluate_blocking_close(
+-            repo_root,
+-            item_path,
+-            "done",
+-            item_text=item_text,
+-            carrier_index=carrier_idx,
+-        )
+-        if not verdict.legitimate and verdict.severity == "error":
+-            item_id6 = check_engine._read_item_id(item_text)
+-            gate = check_engine._read_blocks_release(item_text) or ""
+-            reason_class = classify_reason(
+-                repo_root, item_id6, gate, carrier_idx, release_cache
++    with artifact_meta.scan_once(), artifact_meta.force_in_memory_cache():
++        ctx = check_engine._meta_context_for_repo(repo_root)
++
++        # 1. Iterate candidates: must be under done/ directory AND have status == done and a release gate
++        candidates: List[Tuple[Path, Any]] = []
++        for item_path in backlog._iter_items(repo_root):
++            if "done" not in item_path.parts:
++                continue
++            st = check_engine._meta_state_for_path(
++                repo_root, item_path, meta_type="backlog"
+             )
+-            close_date, close_actor, close_msg = extract_close_info(item_text)
+-
+-            if close_date is None:
+-                partition = "undated"
+-            elif close_date < PREDICATE_SHIP_DATE:
+-                partition = "pre-predicate"
+-            else:
+-                partition = "post-predicate"
+-
+-            work_kind = (
+-                artifact_meta.read_text(item_text, record_type="backlog").fields.get(
+-                    "work_kind"
+-                )
+-                or "unknown"
++            if st is None:
++                try:
++                    item_text = item_path.read_text(encoding="utf-8")
++                except OSError:
++                    continue
++                st = artifact_meta.read_text(item_text, record_type="backlog")
++            if st.status != "done":
++                continue
++            if not check_engine._meta_single_token(
++                (st.fields or {}).get("blocks_release")
++            ):
++                continue
++            candidates.append((item_path, st))
++
++        # 2. Build carrier index once (unless naive mode requested)
++        carrier_idx: Optional[Dict[str, List[Tuple[Path, Optional[str]]]]] = None
++        if not naive:
++            carrier_idx = check_engine._from_backlog_carrier_index(repo_root)
++
++        # 3. Evaluate each candidate using evaluate_blocking_close as single authority
++        findings: List[Dict[str, Any]] = []
++        release_cache: Dict[str, Optional[Path]] = {}
++
++        for item_path, st in candidates:
++            verdict = check_engine.evaluate_blocking_close(
++                repo_root,
++                item_path,
++                "done",
++                item_state=st,
++                carrier_index=carrier_idx,
+             )
++            if not verdict.legitimate and verdict.severity == "error":
++                item_id6 = check_engine._meta_declared_id6(st)
++                gate = (
++                    check_engine._meta_single_token(
++                        (st.fields or {}).get("blocks_release")
++                    )
++                    or ""
++                )
++                reason_class = classify_reason(
++                    repo_root, item_id6, gate, carrier_idx, release_cache
++                )
++                close_date: Optional[str] = None
++                close_actor: Optional[str] = None
++                close_msg: Optional[str] = None
++                if item_id6:
++                    try:
++                        events = artifact_meta.history(item_id6, project_context=ctx)
++                    except Exception:
++                        events = []
++                    close_date, close_actor, close_msg = extract_close_info_from_events(
++                        events
++                    )
++                if close_date is None:
++                    try:
++                        item_text = item_path.read_text(encoding="utf-8")
++                    except OSError:
++                        item_text = ""
++                    if item_text:
++                        close_date, close_actor, close_msg = extract_close_info(
++                            item_text
++                        )
++
++                if close_date is None:
++                    partition = "undated"
++                elif close_date < PREDICATE_SHIP_DATE:
++                    partition = "pre-predicate"
++                else:
++                    partition = "post-predicate"
++
++                work_kind = (
++                    str((st.fields or {}).get("work_kind") or "").strip() or "unknown"
++                )
+ 
+-            try:
+-                rel_filename = str(item_path.relative_to(repo_root)).replace("\\", "/")
+-            except ValueError:
+-                rel_filename = str(item_path).replace("\\", "/")
+-
+-            findings.append(
+-                {
+-                    "id6": item_id6 or "",
+-                    "filename": rel_filename,
+-                    "work_kind": work_kind,
+-                    "gate": gate,
+-                    "reason": verdict.reason,
+-                    "reason_class": reason_class,
+-                    "close_date": close_date,
+-                    "close_actor": close_actor,
+-                    "close_message": close_msg,
+-                    "partition": partition,
+-                }
+-            )
++                try:
++                    rel_filename = str(item_path.relative_to(repo_root)).replace(
++                        "\\", "/"
++                    )
++                except ValueError:
++                    rel_filename = str(item_path).replace("\\", "/")
++
++                findings.append(
++                    {
++                        "id6": item_id6 or "",
++                        "filename": rel_filename,
++                        "work_kind": work_kind,
++                        "gate": gate,
++                        "reason": verdict.reason,
++                        "reason_class": reason_class,
++                        "close_date": close_date,
++                        "close_actor": close_actor,
++                        "close_message": close_msg,
++                        "partition": partition,
++                    }
++                )
+ 
+     # Deterministic sort: by id6
+     findings.sort(key=lambda r: r["id6"])
