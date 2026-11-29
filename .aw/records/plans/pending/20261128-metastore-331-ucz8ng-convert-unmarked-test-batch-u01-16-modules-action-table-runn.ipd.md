@@ -60,6 +60,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: E-01
   - Expected outcome: all non-live-repo unmarked tests in these 8 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
   - Execution state: blocked
+  - Execution note: 7 of 8 modules converted and passing (153 passed in 31.59s); tests/test_action_table_runner_parity.py (4 failures) blocked by verified production bug 3odgzn (F-06).
 
 - [ ] E-03 Convert the remaining 8 modules of Batch U01 inside `.aw/state/ucz8ng/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; keep the 2 allowed `REPO_ROOT` schema-1 refusal nodes from `6wh98r` Section 1 unmodified: `tests/test_attention.py::NameGrammarAgreesWithTheNamingAuthorityTests::test_name_grammar_agrees_with_naming_authority` and `tests/test_attention_blind_spot.py::AttentionExemptionsAndNonRegressionsTests::test_live_repository_no_tree_drift`):
   1. `tests/test_attempt_lane_facts.py` (3 class-(b) failures at baseline; total 3)
@@ -73,6 +74,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: E-02
   - Expected outcome: all non-live-repo unmarked tests in these 8 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`, with at most the 2 exact allowed `REPO_ROOT` schema-1 refusal nodes failing), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
   - Execution state: blocked
+  - Execution note: 7 of 8 modules at 0 non-live-repo failures (139 passed, 2 allowed REPO_ROOT failures) and tests/test_backlog_already_complete.py at 12/13 passing; test_case_g_gated_item_no_gate_on_carrier blocked by verified production bug wzkdha (F-07).
 
 - [ ] E-04 Run two verification commands inside `.aw/state/ucz8ng/scratch`:
   1. Combined unmarked run across all 16 modules in Batch U01: `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line tests/test_action_table_runner_parity.py tests/test_agent_commit_identity.py tests/test_agy_runipd_cli.py tests/test_agy_skip_permissions_default.py tests/test_artifact_adopt.py tests/test_artifact_group.py tests/test_artifact_refs_rewrite.py tests/test_artifact_rename.py tests/test_attempt_lane_facts.py tests/test_attempt_model_identity.py tests/test_attention.py tests/test_attention_blind_spot.py tests/test_attention_degraded_item.py tests/test_attention_excluded_tree_selector.py tests/test_attention_output_safety.py tests/test_backlog_already_complete.py` (0 non-live-repo failures; the only allowed failures are the 2 `REPO_ROOT` schema-1 refusal nodes listed in `6wh98r` Section 1 and recorded in F-03: `tests/test_attention.py::NameGrammarAgreesWithTheNamingAuthorityTests::test_name_grammar_agrees_with_naming_authority` and `tests/test_attention_blind_spot.py::AttentionExemptionsAndNonRegressionsTests::test_live_repository_no_tree_drift`).
@@ -81,6 +83,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: E-03
   - Expected outcome: Batch U01 reaches 0 non-live-repo unmarked failures and bare `python3 -m pytest --tb=line` remains at 0 core failures; F-02 and F-03 are populated.
   - Execution state: blocked
+  - Execution note: bare core gate passed (3005 passed, 1 skipped, 0 failed); combined 16-module unmarked run reached 309 passed, 7 failed (2 allowed REPO_ROOT + 4 blocked by 3odgzn + 1 blocked by wzkdha).
 
 ### Task group 3: package
 
@@ -88,6 +91,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: E-04
   - Expected outcome: `.aw/system/cutover/metastore-code.cutover.patch` holds all earlier changes plus Batch U01; guard tests pass; scratch worktree is removed; no live files outside `- Scope-Paths:` are modified; one path-scoped commit is created.
   - Execution state: blocked
+  - Execution note: partial work (15 converted modules) packaged into .aw/system/cutover/metastore-code.cutover.patch, scratch worktree removed, and guard test passed (3 passed in 1.03s), preserved on aw/lane/ucz8ng; final Batch U01 packaging awaits fixes for 3odgzn and wzkdha.
 
 ## Project conventions discovered (Step 0)
 
