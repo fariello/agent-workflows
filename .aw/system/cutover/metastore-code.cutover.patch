@@ -226,7 +226,7 @@ index f3e75abc5..68c3b0666 100644
  
      THE MARKDOWN HARD-LINE-BREAK TRADEOFF IS DELIBERATE AND OWNED HERE. A per-line rstrip destroys
 diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
-index 0a9f6e65f..3570883f4 100644
+index 0a9f6e65f..69bbd6cce 100644
 --- a/agent_workflows/artifact_meta.py
 +++ b/agent_workflows/artifact_meta.py
 @@ -26,12 +26,10 @@ import subprocess
@@ -1628,7 +1628,16 @@ index 0a9f6e65f..3570883f4 100644
  
  
  def _require_schema(project_context: Any, records_root: Path) -> None:
-@@ -5082,8 +4447,14 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
+@@ -5072,6 +4437,8 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
+     config_project = (
+         physical.get("config_project") if isinstance(physical, dict) else None
+     )
++    if config_project is not None and not Path(config_project).exists():
++        config_project = None
+     _chain.require_current_schema(
+         repo,
+         config_project=config_project,
+@@ -5082,8 +4449,14 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
  def _detect_file_role(
      fname: str, *, is_meta: bool = False
  ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
@@ -1645,7 +1654,7 @@ index 0a9f6e65f..3570883f4 100644
      if fname.endswith(".review.md"):
          return "review", None, None
      if fname.endswith(".walkthrough.md"):
-@@ -5238,11 +4609,7 @@ def check_freshness(
+@@ -5238,11 +4611,7 @@ def check_freshness(
                      ):
                          subdirs.append((entry.path, f"{rel_prefix}{fname}"))
                      continue
@@ -1658,7 +1667,7 @@ index 0a9f6e65f..3570883f4 100644
                      continue
                  rel_f = f"{rel_prefix}{fname}"
                  current_files_set.add(rel_f)
-@@ -5305,12 +4672,7 @@ def check_freshness(
+@@ -5305,12 +4674,7 @@ def check_freshness(
                      dirty_dirs.append((dir_stored, current_mtime))
  
                  for fname in files:
@@ -1672,7 +1681,7 @@ index 0a9f6e65f..3570883f4 100644
                          continue
                      fpath = root_p / fname
                      try:
-@@ -5572,6 +4934,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
+@@ -5572,6 +4936,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
      if not text:
          return State(id6="", type=art_type)
  
@@ -1680,7 +1689,7 @@ index 0a9f6e65f..3570883f4 100644
      lines = text.splitlines()
      _yaml_probe: Dict[str, str] = {}
      yaml_title: Optional[str] = None
-@@ -5843,9 +5206,17 @@ def read_multiline_bullets(text: str, keys: Sequence[str]) -> List[str]:
+@@ -5843,9 +5208,17 @@ def read_multiline_bullets(text: str, keys: Sequence[str]) -> List[str]:
  
  
  def read_review_subject_id(text: str) -> Optional[str]:
@@ -1699,7 +1708,7 @@ index 0a9f6e65f..3570883f4 100644
      raw = str(read_text(metadata_region(text)).fields.get("subject_id") or "").strip()
      return raw if _core.ID6_RE.fullmatch(raw) else None
  
-@@ -6020,24 +5391,17 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
+@@ -6020,24 +5393,17 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
                      )
              return res
  
@@ -1727,7 +1736,7 @@ index 0a9f6e65f..3570883f4 100644
          # (4.1a), appended after the history lines in file order, with no inferred ordering.
          for rv in conn.execute(
              """SELECT r.seq, r.round, r.review_kind, r.verdict, r.legacy_verdict, r.observed_day,
-@@ -6558,65 +5922,35 @@ def resolve_id_at(
+@@ -6558,65 +5924,35 @@ def resolve_id_at(
      return declared
  
  
@@ -1813,7 +1822,7 @@ index 0a9f6e65f..3570883f4 100644
  
  
  def read_path_at(
-@@ -6650,27 +5984,18 @@ def read_path_at(
+@@ -6650,27 +5986,18 @@ def read_path_at(
                  kind="invalid-revision", error=f"invalid revision {rev!r}"
              )
  
@@ -1847,7 +1856,7 @@ index 0a9f6e65f..3570883f4 100644
  
  
  def read_at(
-@@ -6772,121 +6097,8 @@ def read_at(
+@@ -6772,121 +6099,8 @@ def read_at(
              except Exception as exc:
                  return ReadAtResult(kind="corrupt", error=str(exc))
  
@@ -1971,7 +1980,7 @@ index 0a9f6e65f..3570883f4 100644
          return ReadAtResult(
              kind="absent", error=f"record {id6} not found in revision {rev}"
          )
-@@ -7139,58 +6351,6 @@ def _journal_dir(state_root: Path) -> Path:
+@@ -7139,58 +6353,6 @@ def _journal_dir(state_root: Path) -> Path:
      return d
  
  
@@ -2030,7 +2039,7 @@ index 0a9f6e65f..3570883f4 100644
  @dataclasses.dataclass
  class WritePreview:
      """What a write WOULD do: the rendered text, its destination and whether anything changes."""
-@@ -7200,25 +6360,9 @@ class WritePreview:
+@@ -7200,25 +6362,9 @@ class WritePreview:
      source: Path
      changed: bool
      events: List[Dict[str, Any]]
@@ -2059,7 +2068,7 @@ index 0a9f6e65f..3570883f4 100644
  
  
  #: `status_set` plural record types -> registry types (walkthroughs/roadmaps/other have no registry
-@@ -7235,86 +6379,10 @@ _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
+@@ -7235,86 +6381,10 @@ _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
  
  _TYPE_TO_PLURAL: Dict[str, str] = {v: k for k, v in _LEGACY_PLURAL_TO_TYPE.items()}
  
@@ -2146,7 +2155,7 @@ index 0a9f6e65f..3570883f4 100644
  def metadata_region(text: str) -> str:
      """Return the leading METADATA REGION of a record: where it DECLARES its own identity."""
  
-@@ -7375,20 +6443,6 @@ def _normalize_legacy_types(
+@@ -7375,20 +6445,6 @@ def _normalize_legacy_types(
      return "ipd", "plans"
  
  
@@ -2167,7 +2176,7 @@ index 0a9f6e65f..3570883f4 100644
  def legacy_context(repo_root: Union[str, Path]) -> Any:
      """The `project_context` a phase-B setter passes for ``repo_root``: the records root every record
      verb reads (`project_context.project_records_dir`) and the repository's own `.aw/state`.
-@@ -7444,10 +6498,6 @@ def _storage_format(records_root: Path, target: Any) -> str:
+@@ -7444,10 +6500,6 @@ def _storage_format(records_root: Path, target: Any) -> str:
      return "legacy"
  
  
@@ -2178,7 +2187,7 @@ index 0a9f6e65f..3570883f4 100644
  def _check_owned_fields(
      record_type: str, events: List[Dict[str, Any]], from_status: Optional[str]
  ) -> None:
-@@ -7522,504 +6572,6 @@ def _check_owned_fields(
+@@ -7522,504 +6574,6 @@ def _check_owned_fields(
          )
  
  
@@ -2683,7 +2692,7 @@ index 0a9f6e65f..3570883f4 100644
  def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]]:
      """Return `(prefix, fields_part, trailer_part, suffix)` for an `<!-- aw-prompt: ... -->` line."""
      m = re.match(r"^(<!--\s*aw-prompt:\s*)(.*?)(\s*-->)\s*$", first_line)
-@@ -8041,1021 +6593,19 @@ def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]
+@@ -8041,1021 +6595,19 @@ def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]
      return prefix, inner, "", suffix
  
  
@@ -3718,7 +3727,7 @@ index 0a9f6e65f..3570883f4 100644
  
  
  def _git_target_root(path: Path, repo_root: Path) -> Path:
-@@ -9071,202 +6621,28 @@ def _git_target_root(path: Path, repo_root: Path) -> Path:
+@@ -9071,202 +6623,28 @@ def _git_target_root(path: Path, repo_root: Path) -> Path:
      return repo_root
  
  
@@ -3938,7 +3947,7 @@ index 0a9f6e65f..3570883f4 100644
      events: List[Dict[str, Any]],
      *,
      expect_seq: Optional[int] = None,
-@@ -9278,64 +6654,14 @@ def append(
+@@ -9278,64 +6656,14 @@ def append(
      overrides: Optional[List[str]] = None,
      migration_import: bool = False,
      _from_create: bool = False,
@@ -4011,7 +4020,7 @@ index 0a9f6e65f..3570883f4 100644
      validate_id6(id6)
      ctx = project_context or _proj_ctx.resolve_project_context()
      records_root = Path(ctx.logical_roots["records"])
-@@ -9363,6 +6689,11 @@ def append(
+@@ -9363,6 +6691,11 @@ def append(
              if existing_lines:
                  last_ev = decode_line(existing_lines[-1])
                  current_seq = last_ev["seq"]
@@ -4023,7 +4032,7 @@ index 0a9f6e65f..3570883f4 100644
  
          if expect_seq is not None and current_seq != expect_seq:
              raise ValueError(
-@@ -9419,10 +6750,46 @@ def append(
+@@ -9419,10 +6752,46 @@ def append(
              records_root=records_root,
              migration_import=migration_import,
          )
@@ -4071,7 +4080,7 @@ index 0a9f6e65f..3570883f4 100644
  
          # Step 1: Write log via temp file, fsync, os.replace (THE COMMIT POINT)
          log_content = "".join(all_lines)
-@@ -9433,17 +6800,30 @@ def append(
+@@ -9433,17 +6802,30 @@ def append(
  
          # After step 1: Change is recorded. Subsequent steps are best effort/recovery
          try:
@@ -4112,7 +4121,7 @@ index 0a9f6e65f..3570883f4 100644
  
              # Step 4: Cache update
              conn = open_cache(records_root, state_root)
-@@ -9464,7 +6844,12 @@ def append(
+@@ -9464,7 +6846,12 @@ def append(
              finally:
                  conn.close()
  
@@ -4126,7 +4135,7 @@ index 0a9f6e65f..3570883f4 100644
  
          except Exception as step_exc:
              return {
-@@ -9483,70 +6868,17 @@ def create(
+@@ -9483,70 +6870,17 @@ def create(
      dry_run: bool = False,
      project_context: Any = None,
      actor: Optional[Dict[str, Any]] = None,
@@ -4206,7 +4215,7 @@ index 0a9f6e65f..3570883f4 100644
      ctx = project_context or _proj_ctx.resolve_project_context()
      records_root = Path(ctx.logical_roots["records"])
      state_root = Path(ctx.logical_roots["state"])
-@@ -9564,6 +6896,35 @@ def create(
+@@ -9564,6 +6898,35 @@ def create(
              )
          except (OSError, ValueError):
              pass
@@ -4242,7 +4251,7 @@ index 0a9f6e65f..3570883f4 100644
  
      # Retain operation journal before step 1
      j_dir = _journal_dir(state_root)
-@@ -9578,35 +6939,29 @@ def create(
+@@ -9578,35 +6941,29 @@ def create(
      j_file.write_text(json.dumps(journal_data, indent=2), encoding="utf-8")
  
      try:
@@ -6028,7 +6037,7 @@ index 5395ccb00..30e193203 100644
      ctx = select_output(args)
      # rolswj/akhwp7: ONE count expression read by the human AND machine branches.
 diff --git a/agent_workflows/check_engine.py b/agent_workflows/check_engine.py
-index 9b09c151c..f726f3087 100644
+index 9b09c151c..ecce9afcb 100644
 --- a/agent_workflows/check_engine.py
 +++ b/agent_workflows/check_engine.py
 @@ -1610,23 +1610,27 @@ def check_content(
@@ -6689,7 +6698,10 @@ index 9b09c151c..f726f3087 100644
 +        if not m:
 +            return None
 +        import ast
-+
+ 
+-    def _record_at(
+-        target: Dict[str, Tuple[str, str | None]], rev: str, rel_path: str
+-    ) -> None:
 +        try:
 +            frm = ast.literal_eval(m.group("frm").strip())
 +            to = ast.literal_eval(m.group("to").strip())
@@ -6698,10 +6710,7 @@ index 9b09c151c..f726f3087 100644
 +        if isinstance(frm, str) and isinstance(to, str):
 +            return (frm, to)
 +        return None
- 
--    def _record_at(
--        target: Dict[str, Tuple[str, str | None]], rev: str, rel_path: str
--    ) -> None:
++
 +    def _resolve_staged_item_id(
 +        rel_path: str, rev: str, ctx: Any
 +    ) -> Optional[str]:
@@ -6730,7 +6739,8 @@ index 9b09c151c..f726f3087 100644
 +            project_context=ctx,
 +            path_hint=None if is_meta else rel_path,
 +        )
-+        if res.kind == "ok" and res.state is not None:
+         if res.kind == "ok" and res.state is not None:
+-            target[item_id] = (rel_path, res.state.status)
 +            is_backlog = (
 +                not is_meta
 +                or res.state.type == "backlog"
@@ -6754,8 +6764,7 @@ index 9b09c151c..f726f3087 100644
 +            project_context=ctx,
 +            path_hint=None if is_meta else rel_path,
 +        )
-         if res.kind == "ok" and res.state is not None:
--            target[item_id] = (rel_path, res.state.status)
++        if res.kind == "ok" and res.state is not None:
 +            prev = staged_items.get(item_id)
 +            chosen_path = _prefer_path(prev[0], rel_path) if prev else rel_path
 +            staged_items[item_id] = (chosen_path, res.state.status, None)
@@ -6809,9 +6818,7 @@ index 9b09c151c..f726f3087 100644
 +        # (4) Skip when HEAD status is outside backlog.STATUSES.
 +        if head_status not in _backlog.STATUSES:
 +            continue
- 
--        # (5) Skip when - Status: is unreadable or absent on either side.
--        if head_status is None or staged_status is None:
++
 +        if corrupt_edge is not None:
 +            err_from, err_to = corrupt_edge
 +            # (4) Skip when either status is outside backlog.STATUSES so unknown vocabulary
@@ -6838,7 +6845,9 @@ index 9b09c151c..f726f3087 100644
 +                    )
 +                )
 +            continue
-+
+ 
+-        # (5) Skip when - Status: is unreadable or absent on either side.
+-        if head_status is None or staged_status is None:
 +        # (5) Skip when staged status is unreadable or absent.
 +        if staged_status is None:
              continue
@@ -6935,7 +6944,52 @@ index 9b09c151c..f726f3087 100644
      records_root = Path(ctx.logical_roots["records"])
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
-@@ -5794,14 +6095,13 @@ def _meta_state_for_path(
+@@ -5755,7 +6056,43 @@ def _meta_records_with_fields(
+                         rel_rec = sp.resolve().relative_to(staged_root_res).as_posix()
+                     except (OSError, ValueError):
+                         continue
+-                    st = _meta.read_text(raw_text, record_type=meta_type)
++                    st = None
++                    _cand_id6 = _meta.read_mirror_id6(raw_text)
++                    if not _cand_id6:
++                        from agent_workflows import artifact_naming as _an_st
++
++                        _sp_parts = _an_st.identity_parts(sp.name)
++                        _cand_id6 = (
++                            _sp_parts[3] if (_sp_parts and _sp_parts[3]) else None
++                        )
++                    if (
++                        _cand_id6
++                        and (staged_root_res / "meta" / f"{_cand_id6}.jsonl").is_file()
++                    ):
++                        _staged_ctx = type(
++                            "_StagedFieldCtx",
++                            (),
++                            {
++                                "logical_roots": {
++                                    **ctx.logical_roots,
++                                    "records": str(staged_root_res),
++                                },
++                                "physical_classes": getattr(
++                                    ctx, "physical_classes", {}
++                                ),
++                                "repo_root": getattr(
++                                    ctx, "repo_root", repo_root.resolve()
++                                ),
++                                "target_repo": getattr(ctx, "target_repo", None),
++                            },
++                        )()
++                        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
++                            try:
++                                st = _meta.read(_cand_id6, project_context=_staged_ctx)
++                            except Exception:
++                                st = None
++                    if st is None:
++                        st = _meta.read_text(raw_text, record_type=meta_type)
+                     staged_rels.add(rel_rec)
+                     if st.id6 and not getattr(st, "id_derived", False):
+                         staged_ids.add(str(st.id6).lower())
+@@ -5794,15 +6131,36 @@ def _meta_state_for_path(
  ) -> Optional[Any]:
      """Return `artifact_meta.read` State for an on-disk record path, or None if uncached."""
      from agent_workflows import artifact_meta as _meta
@@ -6949,9 +7003,32 @@ index 9b09c151c..f726f3087 100644
 -    ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
 +    ctx = _meta_context_for_repo(repo_root)
      records_root = Path(ctx.logical_roots["records"])
++    from agent_workflows import lane_containment as _lc
++
++    staged_root = _lc.companion_staged_records_root(repo_root)
++    if staged_root is not None:
++        staged_res = staged_root.resolve()
++        if staged_res != records_root.resolve() and target_res.is_relative_to(
++            staged_res
++        ):
++            ctx = type(
++                "_StagedCheckPathCtx",
++                (),
++                {
++                    "logical_roots": {
++                        **ctx.logical_roots,
++                        "records": str(staged_res),
++                    },
++                    "physical_classes": getattr(ctx, "physical_classes", {}),
++                    "repo_root": getattr(ctx, "repo_root", repo_root.resolve()),
++                    "target_repo": getattr(ctx, "target_repo", None),
++                },
++            )()
++            records_root = staged_res
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
-@@ -5852,7 +6152,6 @@ def _meta_state_map(
+         scan_repo is not None
+@@ -5852,7 +6210,6 @@ def _meta_state_map(
  ) -> Dict[Path, Any]:
      """Return resolved-path -> `artifact_meta` State map for `meta_type` in one cache scan."""
      from agent_workflows import artifact_meta as _meta
@@ -6959,7 +7036,7 @@ index 9b09c151c..f726f3087 100644
      from agent_workflows import selectors as _selectors
  
      repo_root = Path(repo_root)
-@@ -5871,7 +6170,7 @@ def _meta_state_map(
+@@ -5871,7 +6228,7 @@ def _meta_state_map(
          except OSError:
              cache_key = None
  
@@ -6968,7 +7045,48 @@ index 9b09c151c..f726f3087 100644
      records_root = Path(ctx.logical_roots["records"])
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
-@@ -5944,6 +6243,33 @@ def _meta_state_for_cached_path(
+@@ -5916,6 +6273,40 @@ def _meta_state_map(
+             except Exception:
+                 continue
+             out[resolved_p] = st
++        from agent_workflows import lane_containment as _lc
++
++        staged_root = _lc.companion_staged_records_root(repo_root)
++        if staged_root is not None:
++            staged_res = staged_root.resolve()
++            if staged_res != records_root_res and (staged_res / "meta").is_dir():
++                staged_ctx = type(
++                    "_StagedCheckMapCtx",
++                    (),
++                    {
++                        "logical_roots": {
++                            **ctx.logical_roots,
++                            "records": str(staged_res),
++                        },
++                        "physical_classes": getattr(ctx, "physical_classes", {}),
++                        "repo_root": getattr(ctx, "repo_root", repo_root.resolve()),
++                        "target_repo": getattr(ctx, "target_repo", None),
++                    },
++                )()
++                staged_res_q = _meta.query(
++                    type=meta_type,
++                    project_context=staged_ctx,
++                    include_fields=load_fields,
++                )
++                for st in staged_res_q.rows:
++                    if not st.path or not st.id6:
++                        continue
++                    try:
++                        cand = _meta.source_path(
++                            st.path, staged_res, repo_root.resolve()
++                        ).resolve()
++                    except Exception:
++                        continue
++                    out[cand] = st
+     if scan_cache is not None and cache_key is not None:
+         scan_cache[cache_key] = out
+     return out
+@@ -5944,6 +6335,33 @@ def _meta_state_for_cached_path(
      return _meta.read_text(text, record_type=record_type), text
  
  
@@ -7002,7 +7120,7 @@ index 9b09c151c..f726f3087 100644
  def _from_backlog_value(text: str) -> Optional[str]:
      """Return the captured `- From-Backlog:` value, or None if absent, sentinel, or malformed (plan okp2o4)."""
      from agent_workflows import artifact_meta as _meta
-@@ -6416,10 +6742,9 @@ def build_graduation_reverse_index(
+@@ -6416,10 +6834,9 @@ def build_graduation_reverse_index(
      rather than order.
      """
      from agent_workflows import artifact_meta as _meta
@@ -7014,7 +7132,7 @@ index 9b09c151c..f726f3087 100644
      records_root = Path(ctx.logical_roots["records"])
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
-@@ -6552,7 +6877,7 @@ def build_plan_setid_index(
+@@ -6552,7 +6969,7 @@ def build_plan_setid_index(
              or _core.is_ignored_path(path, repo_root, ignored_dirs)
          ):
              continue
@@ -7023,7 +7141,7 @@ index 9b09c151c..f726f3087 100644
          if not setid:
              continue
          declared_id = _meta_declared_id6(st_obj) or ""
-@@ -6605,6 +6930,18 @@ def read_source_graduated_to(
+@@ -6605,6 +7022,18 @@ def read_source_graduated_to(
      for t in types:
          res = _selectors.resolve(repo_root, t, source_id6)
          if res.kind == "id6" and res.paths:
@@ -7042,7 +7160,7 @@ index 9b09c151c..f726f3087 100644
              try:
                  text = res.paths[0].read_text(encoding="utf-8")
              except OSError:
-@@ -7308,11 +7645,11 @@ def _item_close_date(
+@@ -7308,11 +7737,11 @@ def _item_close_date(
      """
      if repo_root is not None and item_id6 is not None:
          from agent_workflows import artifact_meta as _meta
@@ -7057,7 +7175,7 @@ index 9b09c151c..f726f3087 100644
          except Exception:
              events = []
          dates: List[str] = []
-@@ -7629,14 +7966,15 @@ def _item_graduated_date(
+@@ -7629,14 +8058,15 @@ def _item_graduated_date(
      """
      if repo_root is not None and item_id6 is not None:
          from agent_workflows import artifact_meta as _meta
@@ -7076,7 +7194,7 @@ index 9b09c151c..f726f3087 100644
          for ev in events:
              line = ev.get("line")
              if line is not None:
-@@ -7656,7 +7994,22 @@ def _item_graduated_date(
+@@ -7656,7 +8086,22 @@ def _item_graduated_date(
                      compact = str(day).replace("-", "").strip()
                      if len(compact) >= 8 and compact[:8].isdigit():
                          dates.append(compact[:8])
@@ -7100,7 +7218,7 @@ index 9b09c151c..f726f3087 100644
  
      if not item_text:
          return None
-@@ -7691,14 +8044,15 @@ def _spec_implementing_date(
+@@ -7691,14 +8136,15 @@ def _spec_implementing_date(
      """
      if repo_root is not None and spec_id6 is not None:
          from agent_workflows import artifact_meta as _meta
@@ -7119,7 +7237,7 @@ index 9b09c151c..f726f3087 100644
          for ev in events:
              line = ev.get("line")
              if line is not None:
-@@ -7718,7 +8072,22 @@ def _spec_implementing_date(
+@@ -7718,7 +8164,22 @@ def _spec_implementing_date(
                      compact = str(day).replace("-", "").strip()
                      if len(compact) >= 8 and compact[:8].isdigit():
                          dates.append(compact[:8])
@@ -7143,7 +7261,7 @@ index 9b09c151c..f726f3087 100644
  
      if not spec_text:
          return None
-@@ -8681,6 +9050,19 @@ def evaluate_ipd_dependencies(
+@@ -8681,6 +9142,19 @@ def evaluate_ipd_dependencies(
          )
  
  
@@ -7163,7 +7281,7 @@ index 9b09c151c..f726f3087 100644
  def _evaluate_ipd_dependencies_impl(
      repo_root: Path,
      *,
-@@ -8767,8 +9149,7 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8767,8 +9241,7 @@ def _evaluate_ipd_dependencies_impl(
              mid_declared = _meta_declared_id6(st_obj)
              if mid_declared:
                  own_id[ps] = mid_declared
@@ -7173,7 +7291,7 @@ index 9b09c151c..f726f3087 100644
  
          # Build the IPD->IPD edge graph (by owner id6) from ALL plans for cycle detection.
          edges_by_plan: Dict[str, List[str]] = {}
-@@ -8812,32 +9193,56 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8812,32 +9285,56 @@ def _evaluate_ipd_dependencies_impl(
              else [pt for pt in all_plans if not is_retired(pt[0])]
          )
      )
@@ -7245,7 +7363,7 @@ index 9b09c151c..f726f3087 100644
                  drift.append(
                      _core.Drift(
                          ps,
-@@ -8924,7 +9329,6 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8924,7 +9421,6 @@ def _evaluate_ipd_dependencies_impl(
                          )
  
      # (6) cycles - report once per cycle, located at the (sorted-first) member's path if known.
@@ -7253,7 +7371,7 @@ index 9b09c151c..f726f3087 100644
      for cyc in cycles:
          # When evaluating a subset (lint of one plan), only report a cycle that involves a target.
          if plans is not None and not (set(cyc) & target_ids):
-@@ -8945,16 +9349,26 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8945,16 +9441,26 @@ def _evaluate_ipd_dependencies_impl(
  
  
  def _is_grandfathered_plan(
@@ -7282,7 +7400,7 @@ index 9b09c151c..f726f3087 100644
      if not pdate:
          return True
      return pdate < cutover_date
-@@ -9168,7 +9582,7 @@ def check_plan_priority_required(
+@@ -9168,7 +9674,7 @@ def check_plan_priority_required(
      from agent_workflows import ipd_schema as _schema
  
      drift: List[_core.Drift] = []
@@ -7291,7 +7409,7 @@ index 9b09c151c..f726f3087 100644
      for p in _iter_type_files(
          repo_root,
          "plans",
-@@ -9180,19 +9594,25 @@ def check_plan_priority_required(
+@@ -9180,19 +9686,25 @@ def check_plan_priority_required(
          except OSError:
              continue
          try:
@@ -7324,7 +7442,7 @@ index 9b09c151c..f726f3087 100644
          id6 = _meta_declared_id6(st_obj) or p.stem
          for b in blocking_prio:
              drift.append(
-@@ -9305,11 +9725,23 @@ def check_review_dangling(repo_root: Path) -> List[_core.Drift]:
+@@ -9305,11 +9817,23 @@ def check_review_dangling(repo_root: Path) -> List[_core.Drift]:
              text = path.read_text(encoding="utf-8")
          except OSError:
              continue
@@ -7351,7 +7469,7 @@ index 9b09c151c..f726f3087 100644
          subject_type = raw_stype.lower() if raw_stype else ""
          known = known_by_type.get(subject_type)
          if known is None:
-@@ -9923,13 +10355,74 @@ _PLAN_SPEC_LINK_MISSING_RULE = "check.plan-spec-link-missing"
+@@ -9923,13 +10447,74 @@ _PLAN_SPEC_LINK_MISSING_RULE = "check.plan-spec-link-missing"
  PLAN_SPEC_LINK_NO_SOURCE_SENTINELS: FrozenSet[str] = frozenset({"-", "none"})
  
  
@@ -7414,17 +7532,17 @@ index 9b09c151c..f726f3087 100644
 +        chunks.append("\n".join(current))
 +    return chunks
 +
-+
-+def parse_cited_spec_ids(
-+    plan_text: str, known_spec_ids: Iterable[str], *, state: Any = None
-+) -> List[str]:
-+    """Return ordered, deduplicated spec id6s cited in Concern/Scope/Scope-Paths bullets,
-+    ``## Concern``/``## Scope`` body sections, and log-stored ``scope_paths``.
  
 -    Pure function (IPD 0ykozn E-03 / PR-502).
 -    Consumes each target bullet as its header line plus all following continuation lines
 -    until the next `- ` bullet, the next heading, or a blank line via
 -    `artifact_meta.read_multiline_bullets`.
++def parse_cited_spec_ids(
++    plan_text: str, known_spec_ids: Iterable[str], *, state: Any = None
++) -> List[str]:
++    """Return ordered, deduplicated spec id6s cited in Concern/Scope/Scope-Paths bullets,
++    ``## Concern``/``## Scope`` body sections, and log-stored ``scope_paths``.
++
 +    Pure function (IPD 0ykozn E-03 / PR-502; extended in IPD szykgd for metadata-v2 plans).
 +    Consumes legacy bullets via ``artifact_meta.read_multiline_bullets``, scans ``## Concern`` and
 +    ``## Scope`` Markdown body sections while respecting fenced code blocks, and reads
@@ -7432,7 +7550,7 @@ index 9b09c151c..f726f3087 100644
      Filters candidate 6-character [0-9a-z]{6} tokens on word boundaries against `known_spec_ids`.
      """
      known = set(known_spec_ids)
-@@ -9938,9 +10431,18 @@ def parse_cited_spec_ids(plan_text: str, known_spec_ids: Iterable[str]) -> List[
+@@ -9938,9 +10523,18 @@ def parse_cited_spec_ids(plan_text: str, known_spec_ids: Iterable[str]) -> List[
  
      from agent_workflows import artifact_meta as _meta
  
@@ -7452,7 +7570,7 @@ index 9b09c151c..f726f3087 100644
      cited: List[str] = []
      for m in _CITED_SPEC_TOKEN_RE.finditer(joined):
          tok = m.group(1)
-@@ -9954,10 +10456,11 @@ def check_plan_spec_link_missing(
+@@ -9954,10 +10548,11 @@ def check_plan_spec_link_missing(
  ) -> List[_core.Drift]:
      """Pending-scoped advisory rule flagging a pending plan citing a known spec without From-Spec.
  
@@ -7468,7 +7586,7 @@ index 9b09c151c..f726f3087 100644
      Pending-scoping ensures historical records (executed/superseded) are never examined, while keeping
      the advisory nudge visible on `aw check plans` throughout the plan's authoring/review lifecycle.
      """
-@@ -9972,7 +10475,9 @@ def check_plan_spec_link_missing(
+@@ -9972,7 +10567,9 @@ def check_plan_spec_link_missing(
  
      spec_files_by_id6: Dict[str, Set[str]] = {}
      resolved_root = repo_root.resolve()
@@ -7479,7 +7597,7 @@ index 9b09c151c..f726f3087 100644
          sid = _meta_declared_id6(st)
          if sid:
              try:
-@@ -10006,14 +10511,26 @@ def check_plan_spec_link_missing(
+@@ -10006,14 +10603,26 @@ def check_plan_spec_link_missing(
              except OSError:
                  continue
  
@@ -7509,7 +7627,7 @@ index 9b09c151c..f726f3087 100644
              if parsed_paths:
                  scope_set = set(parsed_paths)
                  cited = [
-@@ -10318,7 +10835,9 @@ class StaleScopePath(NamedTuple):
+@@ -10318,7 +10927,9 @@ class StaleScopePath(NamedTuple):
      resolved: Tuple[str, ...] = ()
  
  
@@ -7520,7 +7638,7 @@ index 9b09c151c..f726f3087 100644
      """Flag missing literal Scope-Paths under .aw/records/ classified moved-terminal/moved/vanished.
  
      Pure-ish predicate (reads filesystem, no subprocess, no git).
-@@ -10328,8 +10847,13 @@ def stale_record_scope_paths(repo_root: Path, plan_text: str) -> List[StaleScope
+@@ -10328,8 +10939,13 @@ def stale_record_scope_paths(repo_root: Path, plan_text: str) -> List[StaleScope
      from agent_workflows import status_set as _status_set
  
      repo_root = Path(repo_root)
@@ -7535,7 +7653,7 @@ index 9b09c151c..f726f3087 100644
      except Exception:
          return []
      sp_value = doc.meta_fields.get("Scope-Paths")
-@@ -10433,10 +10957,15 @@ def check_scope_path_target_stale(repo_root: Path) -> List[_core.Drift]:
+@@ -10433,10 +11049,15 @@ def check_scope_path_target_stale(repo_root: Path) -> List[_core.Drift]:
      """
      repo_root = Path(repo_root)
      drift: List[_core.Drift] = []
@@ -7552,7 +7670,7 @@ index 9b09c151c..f726f3087 100644
              if stale.resolved:
                  resolved_str = ", ".join(stale.resolved)
                  detail = (
-@@ -10814,7 +11343,9 @@ def evaluate_review_finding_escalation(
+@@ -10814,7 +11435,9 @@ def evaluate_review_finding_escalation(
      if str(thr).strip().lower() in ("off", ""):
          return drift
  
@@ -7563,7 +7681,7 @@ index 9b09c151c..f726f3087 100644
      if plan_id6 is None:
          return drift  # no `- Id:` to join on; the metadata linter owns that complaint
  
-@@ -11010,7 +11541,9 @@ def evaluate_review_decision_escalation(
+@@ -11010,7 +11633,9 @@ def evaluate_review_decision_escalation(
      except Exception:
          return drift
  
@@ -7574,7 +7692,7 @@ index 9b09c151c..f726f3087 100644
      if plan_id6 is None:
          return drift  # no `- Id:` to join on; the metadata linter owns that complaint
  
-@@ -11308,15 +11841,10 @@ class CarriedObligation(NamedTuple):
+@@ -11308,15 +11933,10 @@ class CarriedObligation(NamedTuple):
      row_text: str
  
  
@@ -7592,7 +7710,7 @@ index 9b09c151c..f726f3087 100644
      if (
          len(parts) == 3
          and len(parts[0]) == 4
-@@ -11328,16 +11856,53 @@ def _plan_date_compact(text: str) -> Optional[str]:
+@@ -11328,16 +11948,53 @@ def _plan_date_compact(text: str) -> Optional[str]:
      return None
  
  
@@ -7649,7 +7767,7 @@ index 9b09c151c..f726f3087 100644
      if date is None:
          return _CARRIER_LEGACY_SEVERITY
      cutover = None
-@@ -11587,7 +12152,8 @@ def find_obligations_carried_by(
+@@ -11587,7 +12244,8 @@ def find_obligations_carried_by(
                  from agent_workflows import artifact_meta as _meta
  
                  plan_id6 = (
@@ -7659,7 +7777,7 @@ index 9b09c151c..f726f3087 100644
                      or p.name[:6]
                  )
  
-@@ -12008,7 +12574,9 @@ def evaluate_durable_carrier(
+@@ -12008,7 +12666,9 @@ def evaluate_durable_carrier(
                  )
              )
          else:
@@ -7670,7 +7788,7 @@ index 9b09c151c..f726f3087 100644
              drift.append(
                  enrich_drift(
                      _core.Drift(str(plan_path), rule, detail, severity=severity),
-@@ -12072,6 +12640,7 @@ def evaluate_carrier_ungated(
+@@ -12072,6 +12732,7 @@ def evaluate_carrier_ungated(
      plan_path: Path,
      plan_text: str,
      open_questions=None,
@@ -7678,7 +7796,7 @@ index 9b09c151c..f726f3087 100644
  ) -> List[_core.Drift]:
      """The pure per-plan evaluator for `check.ipd-carrier-ungated` (carriergate rpw4sb E-02).
  
-@@ -12087,16 +12656,21 @@ def evaluate_carrier_ungated(
+@@ -12087,16 +12748,21 @@ def evaluate_carrier_ungated(
          from agent_workflows import ipd_lint as _lint
          from agent_workflows import ipd_schema as _ipd_schema
  
@@ -7702,7 +7820,7 @@ index 9b09c151c..f726f3087 100644
  
          meta_fields = getattr(parsed, "meta_fields", None) or {}
          raw_deps = (meta_fields.get(_ipd_schema.META_ITEM_DEPENDENCIES) or "").strip()
-@@ -12173,6 +12747,7 @@ def check_carrier_ungated(
+@@ -12173,6 +12839,7 @@ def check_carrier_ungated(
      drift: List[_core.Drift] = []
      try:
          repo_root = Path(repo_root)
@@ -7710,7 +7828,7 @@ index 9b09c151c..f726f3087 100644
          for p in _iter_type_files(
              repo_root, "plans", include_untracked=include_untracked
          ):
-@@ -12182,11 +12757,16 @@ def check_carrier_ungated(
+@@ -12182,11 +12849,16 @@ def check_carrier_ungated(
                  text = p.read_text(encoding="utf-8")
              except OSError:
                  continue
@@ -7727,7 +7845,7 @@ index 9b09c151c..f726f3087 100644
                  )
              )
      except Exception:
-@@ -12379,8 +12959,7 @@ def check_ipd_lint_reach(
+@@ -12379,8 +13051,7 @@ def check_ipd_lint_reach(
              except OSError:
                  st_cached = None
          if st_cached is not None:
@@ -7737,7 +7855,7 @@ index 9b09c151c..f726f3087 100644
              if cached_date is not None:
                  if not _lint._m105_terminal_date_applies(cached_date):
                      continue
-@@ -12396,12 +12975,15 @@ def check_ipd_lint_reach(
+@@ -12396,12 +13067,15 @@ def check_ipd_lint_reach(
              continue
  
          st_date = _meta.read_text(text, record_type="ipd")
@@ -8955,7 +9073,7 @@ index 248703373..270a517ec 100644
  
  def _count_record_files(root: Path) -> int:
 diff --git a/agent_workflows/ipd_authoring.py b/agent_workflows/ipd_authoring.py
-index 6b02552f7..b94cf34a2 100644
+index 6b02552f7..d5125d84b 100644
 --- a/agent_workflows/ipd_authoring.py
 +++ b/agent_workflows/ipd_authoring.py
 @@ -21,7 +21,7 @@ import re
@@ -9192,7 +9310,7 @@ index 6b02552f7..b94cf34a2 100644
          "plan_role": kind,
          "set": set_name,
          "order": order,
-@@ -686,11 +664,6 @@ def run_scaffold(args: argparse.Namespace) -> int:
+@@ -686,14 +664,31 @@ def run_scaffold(args: argparse.Namespace) -> int:
      if short_description:
          fields["short_description"] = short_description
  
@@ -9202,9 +9320,35 @@ index 6b02552f7..b94cf34a2 100644
 -        actor_label=author,
 -    )
      meta_ctx = _meta.legacy_context(repo_root)
-     records_root = Path(meta_ctx.logical_roots["records"]).resolve()
+-    records_root = Path(meta_ctx.logical_roots["records"]).resolve()
++    from agent_workflows import lane_containment as _lc_scaf
++
++    _staged_rec = _lc_scaf.companion_staged_records_root(repo_root)
      resolved_path = path.resolve()
-@@ -714,47 +687,30 @@ def run_scaffold(args: argparse.Namespace) -> int:
++    if _staged_rec is not None:
++        _staged_res = _staged_rec.resolve()
++        try:
++            resolved_path.relative_to(_staged_res)
++            meta_ctx = type(
++                "_StagedScaffoldCtx",
++                (),
++                {
++                    "logical_roots": {
++                        **meta_ctx.logical_roots,
++                        "records": str(_staged_res),
++                    },
++                    "physical_classes": getattr(meta_ctx, "physical_classes", {}),
++                    "repo_root": getattr(meta_ctx, "repo_root", repo_root.resolve()),
++                    "target_repo": getattr(meta_ctx, "target_repo", None),
++                },
++            )()
++        except ValueError:
++            pass
++    records_root = Path(meta_ctx.logical_roots["records"]).resolve()
+     rel_dest: Optional[str] = None
+     try:
+         rel_candidate = resolved_path.relative_to(records_root)
+@@ -714,47 +709,30 @@ def run_scaffold(args: argparse.Namespace) -> int:
          print(f"error: scaffold write failed: {exc}")
          return 2
  
@@ -9276,7 +9420,7 @@ index 6b02552f7..b94cf34a2 100644
  
      if not apply:
          if ctx.is_agent or ctx.is_json:
-@@ -812,13 +768,18 @@ class SyncResult:
+@@ -812,13 +790,18 @@ class SyncResult:
          self.new_watermark: Optional[str] = None
  
  
@@ -9297,7 +9441,7 @@ index 6b02552f7..b94cf34a2 100644
      status = doc.meta_fields.get("Status", "")
      # Refuse structural change once execution has begun or approval is granted (Section 6.1).
      if status in ("approved", "auto-approved"):
-@@ -1054,7 +1015,7 @@ def _run_bulk_id_backfill(args: argparse.Namespace, targets: List[str]) -> int:
+@@ -1054,7 +1037,7 @@ def _run_bulk_id_backfill(args: argparse.Namespace, targets: List[str]) -> int:
          paths = sorted(
              p
              for p in plans_root.rglob("*.md")
@@ -9306,7 +9450,7 @@ index 6b02552f7..b94cf34a2 100644
          )
      for t in targets:
          p = Path(t)
-@@ -1161,6 +1122,9 @@ def run_sync(args: argparse.Namespace) -> int:
+@@ -1161,6 +1144,9 @@ def run_sync(args: argparse.Namespace) -> int:
          print(f"error: not a file: {target}")
          return 2
      id_only_notes: List[str] = []
@@ -9316,7 +9460,7 @@ index 6b02552f7..b94cf34a2 100644
      try:
          text = path.read_text(encoding="utf-8")
          # Backfill a missing stable `Id` first (plans-adopter Order 02), then sync E/V leaves.
-@@ -1170,7 +1134,10 @@ def run_sync(args: argparse.Namespace) -> int:
+@@ -1170,7 +1156,10 @@ def run_sync(args: argparse.Namespace) -> int:
              text,
              _existing_plan_ids(path) | _core.global_id6s(_core.repo_root_of(path)),
          )
@@ -9328,7 +9472,7 @@ index 6b02552f7..b94cf34a2 100644
          # AN ID BACKFILL IS NOT A STRUCTURAL CHANGE. compute_sync refuses on an approved or
          # in-flight plan because assigning E/V ids would rewrite the reviewed contract. A missing
          # `- Id:` is different: it is the plan's identity handle, which every lifecycle verb
-@@ -1188,22 +1155,24 @@ def run_sync(args: argparse.Namespace) -> int:
+@@ -1188,22 +1177,24 @@ def run_sync(args: argparse.Namespace) -> int:
              from agent_workflows import artifact_meta as _meta
  
              sync_repo_root = _core.repo_root_of(path.parent)
@@ -9369,7 +9513,7 @@ index 6b02552f7..b94cf34a2 100644
              )
      except Exception as exc:
          print(f"error: sync failed to run: {exc}")
-@@ -1287,6 +1256,15 @@ def run_sync(args: argparse.Namespace) -> int:
+@@ -1287,6 +1278,15 @@ def run_sync(args: argparse.Namespace) -> int:
  
      try:
          _atomic_write(path, res.new_text)
@@ -10204,7 +10348,7 @@ index 1b3bbf323..72b8a4808 100644
              add_paths = [p for p in owned_paths if (coord.path / p).exists()]
              if add_paths:
 diff --git a/agent_workflows/ipd_lint.py b/agent_workflows/ipd_lint.py
-index 533fb76bf..e38a30b34 100644
+index 533fb76bf..0fb600dd9 100644
 --- a/agent_workflows/ipd_lint.py
 +++ b/agent_workflows/ipd_lint.py
 @@ -220,6 +220,7 @@ class ParsedDoc(NamedTuple):
@@ -10478,39 +10622,53 @@ index 533fb76bf..e38a30b34 100644
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
          scan_repo is not None
-@@ -702,6 +870,31 @@ def _lookup_tracked_state(path: Path) -> Tuple[Optional[Any], Optional[Any]]:
+@@ -702,6 +870,45 @@ def _lookup_tracked_state(path: Path) -> Tuple[Optional[Any], Optional[Any]]:
          st = state_map.get(resolved)
          if st is not None:
              return st, ctx
-+        in_tree_records = repo_root / ".aw" / "records"
-+        if in_tree_records.is_dir():
-+            in_tree_res = in_tree_records.resolve()
-+            ctx_rec_res = (
-+                Path(ctx.logical_roots["records"]).resolve() if ctx is not None else None
-+            )
-+            if ctx_rec_res != in_tree_res and resolved.is_relative_to(in_tree_res):
++        ctx_rec_res = (
++            Path(ctx.logical_roots["records"]).resolve() if ctx is not None else None
++        )
++        for alt_records in (repo_root / ".aw" / "records", repo_root / "records"):
++            if not alt_records.is_dir():
++                continue
++            alt_res = alt_records.resolve()
++            if ctx_rec_res != alt_res and resolved.is_relative_to(alt_res):
 +                from agent_workflows import artifact_meta as _meta
 +
 +                leg_ctx = _meta.legacy_context(repo_root)
++                alt_ctx = type(
++                    "_AltRecordsPlanCtx",
++                    (),
++                    {
++                        "logical_roots": {
++                            **leg_ctx.logical_roots,
++                            "records": str(alt_res),
++                        },
++                        "physical_classes": getattr(leg_ctx, "physical_classes", {}),
++                        "repo_root": getattr(leg_ctx, "repo_root", repo_root.resolve()),
++                        "target_repo": getattr(leg_ctx, "target_repo", None),
++                    },
++                )()
 +                with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
 +                    res = _meta.query(
-+                        type="ipd", project_context=leg_ctx, include_fields=True
++                        type="ipd", project_context=alt_ctx, include_fields=True
 +                    )
 +                    for cand_st in res.rows:
 +                        if not cand_st.path or not cand_st.id6:
 +                            continue
 +                        try:
 +                            cand_p = _meta.source_path(
-+                                cand_st.path, in_tree_res, repo_root.resolve()
++                                cand_st.path, alt_res, repo_root.resolve()
 +                            ).resolve()
 +                        except Exception:
 +                            continue
 +                        if cand_p == resolved:
-+                            return cand_st, leg_ctx
++                            return cand_st, alt_ctx
      except Exception:
          return None, None
      return None, None
-@@ -759,6 +952,7 @@ def parse(
+@@ -759,6 +966,7 @@ def parse(
      *,
      state: Optional[Any] = None,
      _state_from_read_text: bool = False,
@@ -10518,7 +10676,7 @@ index 533fb76bf..e38a30b34 100644
  ) -> ParsedDoc:
      """Parse an IPD into its structural pieces, fence-aware. Never raises on ordinary content."""
      src = text or ""
-@@ -780,11 +974,31 @@ def parse(
+@@ -780,11 +988,31 @@ def parse(
          if raw.startswith("## ") and _H2_RE.match(raw):
              break
          meta_slice.append(raw)
@@ -10552,7 +10710,7 @@ index 533fb76bf..e38a30b34 100644
  
      # Walk leaves within the execution + validation sections (identified by H2 title).
      exec_title = S.H_EXECUTION
-@@ -971,6 +1185,7 @@ def parse(
+@@ -971,6 +1199,7 @@ def parse(
          size_assessment=size_assessment,
          history_lines=history_lines,
          gate_lines=gate_lines,
@@ -10560,7 +10718,7 @@ index 533fb76bf..e38a30b34 100644
      )
  
  
-@@ -1093,7 +1308,11 @@ def check_metadata(doc: ParsedDoc, directory: Optional[str]) -> List[Diagnostic]
+@@ -1093,7 +1322,11 @@ def check_metadata(doc: ParsedDoc, directory: Optional[str]) -> List[Diagnostic]
              else (C_META_UNKNOWN if me.message == "unknown field" else C_META_FIELD)
          )
          diags.append(Diagnostic(0, 0, code, f"{me.field}: {me.message}"))
@@ -10573,7 +10731,7 @@ index 533fb76bf..e38a30b34 100644
          code = (
              C_META_MISSING
              if "missing" in me.message
-@@ -1588,14 +1807,21 @@ CITATION_ANCHOR_PROXIMITY_WINDOW = 80
+@@ -1588,14 +1821,21 @@ CITATION_ANCHOR_PROXIMITY_WINDOW = 80
  CITATION_ANCHOR_WINDOW = CITATION_ANCHOR_PROXIMITY_WINDOW
  
  
@@ -10597,7 +10755,7 @@ index 533fb76bf..e38a30b34 100644
      if not raw:
          return False
      m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", str(raw).strip())
-@@ -1704,6 +1930,7 @@ def check_citation_anchors(
+@@ -1704,6 +1944,7 @@ def check_citation_anchors(
      *,
      include_pre_cutover: bool = False,
      state: Optional[Any] = None,
@@ -10605,7 +10763,7 @@ index 533fb76bf..e38a30b34 100644
  ) -> List[Diagnostic]:
      """Advisory: a code citation with no durable anchor beside it (spec Section 10.2, `IPD-C801`).
  
-@@ -1719,7 +1946,9 @@ def check_citation_anchors(
+@@ -1719,7 +1960,9 @@ def check_citation_anchors(
      ``_group_logical_units``) within a proximity window (``CITATION_ANCHOR_PROXIMITY_WINDOW``),
      curing continuation-line false positives while ensuring candidate anchors accompany the citation.
      """
@@ -10616,7 +10774,7 @@ index 533fb76bf..e38a30b34 100644
          return []
      if ":" not in text or "." not in text or not _CITATION_QUICK_RE.search(text):
          return []
-@@ -1936,13 +2165,19 @@ def check_coverage_record(
+@@ -1936,13 +2179,19 @@ def check_coverage_record(
      )
      remedy_msg = f"Fix it with `aw ipd coverage {id6}`."
  
@@ -10638,7 +10796,7 @@ index 533fb76bf..e38a30b34 100644
              missing.append(S.META_COVERAGE_CHECKED)
          return [
              Diagnostic(
-@@ -1978,7 +2213,6 @@ def check_coverage_record(
+@@ -1978,7 +2227,6 @@ def check_coverage_record(
  
      fp_clean = str(fp).strip()
      prefix = fp_clean[:12] if len(fp_clean) >= 12 else fp_clean
@@ -10646,7 +10804,7 @@ index 533fb76bf..e38a30b34 100644
  
      matched = False
      for ev in events:
-@@ -2240,8 +2474,33 @@ def _scope_paths_gate_applies(checkpoint: str, status: str) -> bool:
+@@ -2240,8 +2488,33 @@ def _scope_paths_gate_applies(checkpoint: str, status: str) -> bool:
      return checkpoint == "pre-execution" or status in S.READY_TO_EXECUTE
  
  
@@ -10681,7 +10839,7 @@ index 533fb76bf..e38a30b34 100644
  ) -> Tuple[List[Diagnostic], List[Diagnostic]]:
      """Conditional Scope-Paths enforcement (Order oorry1). Returns (blocking, advisory).
  
-@@ -2253,10 +2512,13 @@ def check_scope_paths(
+@@ -2253,10 +2526,13 @@ def check_scope_paths(
      """
      blocking: List[Diagnostic] = []
      advisory: List[Diagnostic] = []
@@ -10697,7 +10855,7 @@ index 533fb76bf..e38a30b34 100644
          blocking.append(
              Diagnostic(
                  0,
-@@ -2267,7 +2529,6 @@ def check_scope_paths(
+@@ -2267,7 +2543,6 @@ def check_scope_paths(
              )
          )
          return blocking, advisory
@@ -10705,7 +10863,7 @@ index 533fb76bf..e38a30b34 100644
      _paths, is_grandfathered, errors = S.parse_scope_paths(value)
      if is_grandfathered:
          advisory.append(
-@@ -2286,7 +2547,12 @@ def check_scope_paths(
+@@ -2286,7 +2561,12 @@ def check_scope_paths(
  
  
  def check_plan_priority(
@@ -10719,7 +10877,7 @@ index 533fb76bf..e38a30b34 100644
  ) -> Tuple[List[Diagnostic], List[Diagnostic]]:
      """Conditional Priority enforcement at ready-to-execute gate (planprio lkexaw E-03).
  
-@@ -2298,10 +2564,13 @@ def check_plan_priority(
+@@ -2298,10 +2578,13 @@ def check_plan_priority(
      """
      blocking: List[Diagnostic] = []
      advisory: List[Diagnostic] = []
@@ -10735,7 +10893,7 @@ index 533fb76bf..e38a30b34 100644
          blocking.append(
              Diagnostic(
                  0,
-@@ -2312,7 +2581,6 @@ def check_plan_priority(
+@@ -2312,7 +2595,6 @@ def check_plan_priority(
              )
          )
          return blocking, advisory
@@ -10743,7 +10901,7 @@ index 533fb76bf..e38a30b34 100644
      _prio, is_grandfathered, err = S.parse_plan_priority(value)
      if is_grandfathered:
          advisory.append(
-@@ -2331,7 +2599,12 @@ def check_plan_priority(
+@@ -2331,7 +2613,12 @@ def check_plan_priority(
  
  
  def check_plan_work_kind(
@@ -10757,7 +10915,7 @@ index 533fb76bf..e38a30b34 100644
  ) -> Tuple[List[Diagnostic], List[Diagnostic]]:
      """Conditional Work-Kind enforcement at ready-to-execute gate (planprio lkexaw E-03).
  
-@@ -2343,10 +2616,13 @@ def check_plan_work_kind(
+@@ -2343,10 +2630,13 @@ def check_plan_work_kind(
      """
      blocking: List[Diagnostic] = []
      advisory: List[Diagnostic] = []
@@ -10773,7 +10931,7 @@ index 533fb76bf..e38a30b34 100644
          blocking.append(
              Diagnostic(
                  0,
-@@ -2357,7 +2633,6 @@ def check_plan_work_kind(
+@@ -2357,7 +2647,6 @@ def check_plan_work_kind(
              )
          )
          return blocking, advisory
@@ -10781,7 +10939,7 @@ index 533fb76bf..e38a30b34 100644
      _wk, is_grandfathered, err = S.parse_plan_work_kind(value)
      if is_grandfathered:
          advisory.append(
-@@ -2386,7 +2661,12 @@ _DEP_BLOCKING_CHECKPOINTS = frozenset(
+@@ -2386,7 +2675,12 @@ _DEP_BLOCKING_CHECKPOINTS = frozenset(
  
  
  def check_item_dependencies(
@@ -10795,7 +10953,7 @@ index 533fb76bf..e38a30b34 100644
  ) -> Tuple[List[Diagnostic], List[Diagnostic]]:
      """Pure SYNTAX-level Item-Dependencies enforcement. Returns (blocking, advisory).
  
-@@ -2398,7 +2678,13 @@ def check_item_dependencies(
+@@ -2398,7 +2692,13 @@ def check_item_dependencies(
      blocking: List[Diagnostic] = []
      advisory: List[Diagnostic] = []
      is_blocking_phase = checkpoint in _DEP_BLOCKING_CHECKPOINTS
@@ -10810,7 +10968,7 @@ index 533fb76bf..e38a30b34 100644
      if raw is None:
          # MISSING-statement mandatoriness is CUTOVER-conditional (spec 2.11) and lint_text is PURE
          # (no repo -> cannot know the cutover). Emitting a finding here would either mass-fail /
-@@ -2854,9 +3140,16 @@ def _m105_terminal_date_applies(raw_date: Optional[str]) -> bool:
+@@ -2854,9 +3154,16 @@ def _m105_terminal_date_applies(raw_date: Optional[str]) -> bool:
      return "{0}{1}{2}".format(*m.groups()) >= M105_TERMINAL_CUTOVER_DATE
  
  
@@ -10829,7 +10987,7 @@ index 533fb76bf..e38a30b34 100644
      return _m105_terminal_date_applies(str(raw) if raw is not None else None)
  
  
-@@ -2893,11 +3186,16 @@ def lint_text(
+@@ -2893,11 +3200,16 @@ def lint_text(
          state = _meta.read_text(text, record_type="ipd")
          state_from_read_text = True
      if doc is None:
@@ -10848,7 +11006,7 @@ index 533fb76bf..e38a30b34 100644
              status = _plans._status_from_state(state)
              if status is None and getattr(state, "status", None):
                  status = _plans.normalize_status(state.status)
-@@ -2947,13 +3245,21 @@ def lint_text(
+@@ -2947,13 +3259,21 @@ def lint_text(
          _fence_guard=state_from_read_text,
      )
      diags += check_orchestrator_rows(doc, text, checkpoint)
@@ -10874,7 +11032,7 @@ index 533fb76bf..e38a30b34 100644
      diags += dep_blocking
      disposition = S.DISPOSITION_CONFORMING if not diags else S.DISPOSITION_ERROR
      advisories = (
-@@ -2961,14 +3267,14 @@ def lint_text(
+@@ -2961,14 +3281,14 @@ def lint_text(
      )
      # research `nj8zdp` / spec 8.2: followability guidance, ADVISORY-ONLY (maintainer 2026-11-08).
      advisories += check_followability(doc)
@@ -10891,7 +11049,7 @@ index 533fb76bf..e38a30b34 100644
      )
      advisories += check_prose_dashes(text)
      return LintResult(disposition, diags, advisories)
-@@ -2981,7 +3287,9 @@ C_DRAFT_READY = "check.ipd-draft-ready-to-review"
+@@ -2981,7 +3301,9 @@ C_DRAFT_READY = "check.ipd-draft-ready-to-review"
  C_REVIEW_STALE = "check.ipd-review-may-be-stale"
  
  
@@ -10902,7 +11060,7 @@ index 533fb76bf..e38a30b34 100644
      if checkpoint != "author":
          return []
      status = (doc.meta_fields.get("Status") or "").strip().lower()
-@@ -2990,7 +3298,7 @@ def _draft_ready_advisory(doc, text: str, checkpoint: str) -> List[Diagnostic]:
+@@ -2990,7 +3312,7 @@ def _draft_ready_advisory(doc, text: str, checkpoint: str) -> List[Diagnostic]:
      try:
          from agent_workflows import ipd_authoring as _authoring
  
@@ -10911,7 +11069,26 @@ index 533fb76bf..e38a30b34 100644
              return []
      except Exception:
          return []
-@@ -3182,7 +3490,7 @@ def _lint_file_impl(
+@@ -3028,10 +3350,18 @@ def _plan_repo_root(path: Path) -> Path:
+         result = owner
+     else:
+         result = resolved.parent
++        found = False
+         for anc in resolved.parents:
+             if (anc / ".aw").is_dir() or (anc / ".agents").is_dir():
+                 result = anc
++                found = True
+                 break
++        if not found:
++            for anc in resolved.parents:
++                comp_rec = anc / "records"
++                if comp_rec.is_dir() and resolved.is_relative_to(comp_rec):
++                    result = anc
++                    break
+ 
+     if scan_cache is not None and parent_key is not None:
+         scan_cache[parent_key] = result
+@@ -3182,7 +3512,7 @@ def _lint_file_impl(
      # Parse ONCE and share the parse with the pure linter below, so the repo-aware checks that follow
      # consume the already-parsed document instead of re-parsing the same text.
      tracked_state, tracked_ctx = _lookup_tracked_state(path)
@@ -11012,10 +11189,57 @@ index 0050efae9..3f7fcdbeb 100644
              errors.append(
                  MetaError(
 diff --git a/agent_workflows/lane_containment.py b/agent_workflows/lane_containment.py
-index cf7c12910..81ca5324b 100644
+index cf7c12910..7b17066f8 100644
 --- a/agent_workflows/lane_containment.py
 +++ b/agent_workflows/lane_containment.py
-@@ -4026,6 +4026,10 @@ def inventory_lane(
+@@ -704,6 +704,46 @@ def stage_companion_lane_artifact(
+ 
+     baseline = read_companion_staged_baseline(lane_root_res)
+     baseline[rel.as_posix()] = _sha256_file(dest_res_target)
++
++    # Stage companion `meta/<id6>.jsonl` alongside v2 mirror artifacts so in-lane lint,
++    # status transitions, and finalize operate on the lane copy without mutating the live
++    # companion repo prior to integration.
++    meta_id6: str | None = None
++    try:
++        from agent_workflows import artifact_meta as _am
++
++        meta_id6 = _am.read_mirror_id6(payload.decode("utf-8", errors="replace"))
++    except Exception:
++        meta_id6 = None
++    if not meta_id6:
++        try:
++            from agent_workflows import artifact_naming as _an
++
++            parts = _an.identity_parts(source_res.name)
++            if parts:
++                meta_id6 = parts[3]
++        except Exception:
++            meta_id6 = None
++    if meta_id6:
++        meta_rel = Path("meta") / f"{meta_id6}.jsonl"
++        meta_src = records_root_res / meta_rel
++        if meta_src.is_file() and not meta_src.is_symlink():
++            try:
++                meta_src_res = meta_src.resolve()
++                meta_src_res.relative_to(records_root_res)
++            except (OSError, ValueError):
++                meta_src_res = None
++            if meta_src_res is not None and meta_src_res.is_file():
++                _assert_no_symlink_components(
++                    lane_root_res, Path(".aw") / "records" / meta_rel
++                )
++                meta_dest = dest_records_root / meta_rel
++                meta_dest.parent.mkdir(parents=True, exist_ok=True)
++                if not meta_dest.is_symlink():
++                    _atomic_write_bytes(meta_dest, meta_src_res.read_bytes())
++                    os.chmod(meta_dest, 0o644)
++                    baseline[meta_rel.as_posix()] = _sha256_file(meta_dest)
++
+     write_companion_staged_baseline(lane_root_res, baseline)
+ 
+     return lane_root_path / ".aw" / "records" / rel
+@@ -4026,6 +4066,10 @@ def inventory_lane(
              # SCOPED NARROWLY AND ON PURPOSE: exactly this one relative path, taken from
              # `record_history.SIDECAR_RELPATH` rather than pattern-matched, so no other `.jsonl` and no
              # other file under the records tree is swept in by accident.
@@ -11140,7 +11364,7 @@ index b5148eef9..8a363349e 100644
          Change(kind=c.kind, path=c.path, applied=True) for c in change_objs
      ]
 diff --git a/agent_workflows/migrations/chain.py b/agent_workflows/migrations/chain.py
-index d4be00e56..f90faf0dd 100644
+index d4be00e56..ec586e141 100644
 --- a/agent_workflows/migrations/chain.py
 +++ b/agent_workflows/migrations/chain.py
 @@ -67,10 +67,10 @@ class Migration:
@@ -11156,6 +11380,33 @@ index d4be00e56..f90faf0dd 100644
  # Non-record subdirectories under legacy `.agents/` (host skill packages installed by `aw install`,
  # legacy system workflows, inbox, run records, and runtime state).
  _AGENTS_NON_RECORD_TOP_DIRS = frozenset({"workflows", "inbox", "runs", "state"})
+@@ -261,6 +261,7 @@ def repo_has_legacy_records(
+     skills_top_dir = _agents_skills_top_dir()
+ 
+     for root_dir, is_agents in candidate_roots:
++        root_dir_res = root_dir.resolve()
+         for cur_dir, dirs, files in os.walk(root_dir):
+             cur_path = Path(cur_dir)
+             is_root_level = cur_path == root_dir
+@@ -294,9 +295,17 @@ def repo_has_legacy_records(
+                     and fname in _AGENTS_NON_RECORD_TOP_FILES
+                 ):
+                     continue
++                fpath = cur_path / fname
++                if fpath.is_symlink():
++                    try:
++                        resolved_target = fpath.resolve(strict=True)
++                    except OSError:
++                        continue
++                    if not resolved_target.is_relative_to(root_dir_res):
++                        continue
+                 if is_agents:
+                     return True
+-                text = (cur_path / fname).read_text(encoding="utf-8", errors="replace")
++                text = fpath.read_text(encoding="utf-8", errors="replace")
+                 if _meta.split_history_section(text)[2]:
+                     return True
+                 rel_path = (cur_path / fname).relative_to(root_dir).as_posix()
 diff --git a/agent_workflows/migrations/m0001_convert.py b/agent_workflows/migrations/m0001_convert.py
 index 4f3998e8a..f8edf079e 100644
 --- a/agent_workflows/migrations/m0001_convert.py
@@ -13414,10 +13665,103 @@ index d19c789b3..3b5861d3b 100644
              touched.append(src_rel)
              touched.append(dst_rel)
 diff --git a/agent_workflows/production_checks.py b/agent_workflows/production_checks.py
-index 5f2610b9b..040b2277b 100644
+index 5f2610b9b..28e458a70 100644
 --- a/agent_workflows/production_checks.py
 +++ b/agent_workflows/production_checks.py
-@@ -1621,20 +1621,25 @@ def backlog_graduate_legitimacy(
+@@ -157,9 +157,59 @@ def _set_from_state(st: Any) -> str | None:
+     return None
+ 
+ 
++def _read_staged_state(
++    repo: Path,
++    staged_root: Path,
++    path: Path,
++    *,
++    record_type: str,
++    raw_text: str | None = None,
++) -> Any:
++    """Read metadata for a companion-staged lane artifact from ``<staged_root>/meta/<id6>.jsonl``."""
++    text = raw_text if raw_text is not None else path.read_text(encoding="utf-8")
++    cand_id6 = _am.read_mirror_id6(text)
++    if not cand_id6:
++        parts = _an.identity_parts(path.name)
++        cand_id6 = parts[3] if (parts and parts[3]) else None
++    if cand_id6 and _core.is_valid_id6(cand_id6):
++        staged_res = staged_root.resolve()
++        if (staged_res / "meta" / f"{cand_id6}.jsonl").is_file():
++            base_ctx = _am.legacy_context(repo)
++            staged_ctx = type(
++                "_StagedProdMetaCtx",
++                (),
++                {
++                    "logical_roots": {
++                        **base_ctx.logical_roots,
++                        "records": str(staged_res),
++                    },
++                    "physical_classes": getattr(base_ctx, "physical_classes", {}),
++                    "repo_root": getattr(base_ctx, "repo_root", Path(repo).resolve()),
++                    "target_repo": getattr(base_ctx, "target_repo", None),
++                },
++            )()
++            with _am.scan_once(), _am.ephemeral_if_uninitialized():
++                try:
++                    return _am.read(cand_id6, project_context=staged_ctx)
++                except Exception:
++                    pass
++    return _am.read_text(text, record_type=record_type)
++
++
+ def _read_plan_state(repo: Path, path: Path, text: str | None = None) -> Any:
+     """Read plan metadata via ``artifact_meta.resolve``/``read``, falling back to ``read_text``."""
++    from agent_workflows import lane_containment as _lc
++
+     resolved = path.resolve()
++    staged_root = _lc.companion_staged_records_root(repo)
++    if staged_root is not None:
++        try:
++            resolved.relative_to(staged_root.resolve())
++            return _read_staged_state(
++                repo, staged_root, resolved, record_type="ipd", raw_text=text
++            )
++        except ValueError:
++            pass
+     ctx, records_root, scan_repo = _meta_context(repo)
+     try:
+         stored = _am.stored_path(resolved, records_root, scan_repo)
+@@ -272,7 +322,9 @@ def _iter_cached_plans(repo: Path) -> list[tuple[Path, Any]]:
+                     rel_rec = sp.resolve().relative_to(staged_root_res).as_posix()
+                 except (OSError, ValueError):
+                     continue
+-                st = _am.read_text(raw_text, record_type="ipd")
++                st = _read_staged_state(
++                    repo, staged_root, sp, record_type="ipd", raw_text=raw_text
++                )
+                 staged_rels.add(rel_rec)
+                 staged_ids.add(_plan_id_from_state(st, sp).lower())
+                 staged_entries.append((sp, st))
+@@ -371,9 +423,7 @@ def _find_spec_state_and_path(
+                 ):
+                     continue
+                 try:
+-                    st = _am.read_text(
+-                        sp.read_text(encoding="utf-8"), record_type="spec"
+-                    )
++                    st = _read_staged_state(repo, staged_root, sp, record_type="spec")
+                 except OSError:
+                     continue
+                 if (
+@@ -1180,8 +1230,8 @@ def _find_backlog_state_and_path(
+                 ):
+                     continue
+                 try:
+-                    st = _am.read_text(
+-                        sp.read_text(encoding="utf-8"), record_type="backlog"
++                    st = _read_staged_state(
++                        repo, staged_root, sp, record_type="backlog"
+                     )
+                 except OSError:
+                     continue
+@@ -1621,20 +1671,25 @@ def backlog_graduate_legitimacy(
          except (OSError, ValueError):
              in_staged_lane = False
  
@@ -13453,7 +13797,7 @@ index 5f2610b9b..040b2277b 100644
      history_rows = [row for row in raw_history if row.get("op") != "review"]
      if not history_rows:
          return [("BACKLOG-GRADUATE-LEGITIMACY", item_id6, msg)]
-@@ -1646,14 +1651,31 @@ def backlog_graduate_legitimacy(
+@@ -1646,14 +1701,31 @@ def backlog_graduate_legitimacy(
          if not re.search(r"[a-z0-9]{6}|run-[0-9a-zA-Z]+", newest):
              return [("BACKLOG-GRADUATE-LEGITIMACY", item_id6, msg)]
      else:
@@ -16712,7 +17056,7 @@ index 6306a7c02..704fb813c 100644
      return {
          "kind": kind,
 diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
-index 6b769331a..8b1a2c827 100644
+index 6b769331a..97462dfdd 100644
 --- a/agent_workflows/runner_shared.py
 +++ b/agent_workflows/runner_shared.py
 @@ -592,16 +592,22 @@ def _run_git(
@@ -16808,7 +17152,30 @@ index 6b769331a..8b1a2c827 100644
      return impacts
  
  
-@@ -4792,6 +4808,36 @@ def commit_review_shared_output(
+@@ -3102,6 +3118,22 @@ def _short_description_for_lane(
+                 pass
+         for cand in candidates:
+             if cand.is_file():
++                meta_roots: list[Path] = []
++                if wt_str and Path(wt_str).is_dir():
++                    meta_roots.append(Path(wt_str))
++                meta_roots.append(repo)
++                for mroot in meta_roots:
++                    try:
++                        st, _ = _read_state_for_path(
++                            mroot, cand, record_type="ipd", id6=id6 or None
++                        )
++                    except Exception:
++                        st = None
++                    if st is not None:
++                        fields = getattr(st, "fields", None) or {}
++                        meta_desc = str(fields.get("short_description") or "").strip()
++                        if meta_desc:
++                            return meta_desc
+                 try:
+                     text = cand.read_text(encoding="utf-8", errors="replace")
+                 except OSError:
+@@ -4792,6 +4824,36 @@ def commit_review_shared_output(
      return (sha.strip() if rc == 0 else None), tuple(paths)
  
  
@@ -16845,7 +17212,7 @@ index 6b769331a..8b1a2c827 100644
  def commit_spec_production_output(
      target_dir: Path,
      spec_id6: str,
-@@ -4801,12 +4847,13 @@ def commit_spec_production_output(
+@@ -4801,12 +4863,13 @@ def commit_spec_production_output(
      run_id: str | None = None,
      continued_plan_ids: set[str] | None = None,
  ) -> tuple[str | None, tuple[str, ...], tuple[str, ...]]:
@@ -16862,7 +17229,7 @@ index 6b769331a..8b1a2c827 100644
      Any other changed or untracked file is classified as out_of_scope.
      """
      from agent_workflows import production_checks
-@@ -4847,18 +4894,14 @@ def commit_spec_production_output(
+@@ -4847,18 +4910,14 @@ def commit_spec_production_output(
      status_paths = sorted({p for p in status_paths if p})
  
      allowed: list[str] = []
@@ -16886,7 +17253,7 @@ index 6b769331a..8b1a2c827 100644
              continue
          if is_companion and _is_target_records_path(norm_p):
              continue
-@@ -4876,6 +4919,7 @@ def commit_spec_production_output(
+@@ -4876,6 +4935,7 @@ def commit_spec_production_output(
              if p_id:
                  if p_id not in baseline_plan_ids:
                      allowed.append(p_str)
@@ -16894,7 +17261,7 @@ index 6b769331a..8b1a2c827 100644
                      continue
                  if (
                      continued_plan_ids
-@@ -4885,9 +4929,26 @@ def commit_spec_production_output(
+@@ -4885,9 +4945,26 @@ def commit_spec_production_output(
                      and p_str not in renamed_paths
                  ):
                      allowed.append(p_str)
@@ -16921,7 +17288,7 @@ index 6b769331a..8b1a2c827 100644
      if is_companion or not allowed:
          return None, (), tuple(out_of_scope)
  
-@@ -4938,7 +4999,7 @@ def commit_spec_transition_output(
+@@ -4938,7 +5015,7 @@ def commit_spec_transition_output(
      is_note: bool = False,
      host_label: str | None = None,
  ) -> tuple[str | None, tuple[str, ...]]:
@@ -16930,7 +17297,7 @@ index 6b769331a..8b1a2c827 100644
      wt = Path(target_dir)
      if _is_companion_records_context(_resolve_companion_context(wt)):
          return None, ()
-@@ -4957,15 +5018,20 @@ def commit_spec_transition_output(
+@@ -4957,15 +5034,20 @@ def commit_spec_transition_output(
              status_paths.append(entry.strip().strip('"'))
      status_paths = sorted({p for p in status_paths if p})
  
@@ -16960,7 +17327,7 @@ index 6b769331a..8b1a2c827 100644
      if not allowed:
          return None, ()
  
-@@ -5030,12 +5096,13 @@ def commit_backlog_production_output(
+@@ -5030,12 +5112,13 @@ def commit_backlog_production_output(
      run_id: str | None = None,
      continued_plan_ids: set[str] | None = None,
  ) -> tuple[str | None, tuple[str, ...], tuple[str, ...]]:
@@ -16977,7 +17344,7 @@ index 6b769331a..8b1a2c827 100644
      Any other changed or untracked file is classified as out_of_scope.
      """
      from agent_workflows import production_checks
-@@ -5076,18 +5143,14 @@ def commit_backlog_production_output(
+@@ -5076,18 +5159,14 @@ def commit_backlog_production_output(
      status_paths = sorted({p for p in status_paths if p})
  
      allowed: list[str] = []
@@ -17001,7 +17368,7 @@ index 6b769331a..8b1a2c827 100644
              continue
          if is_companion and _is_target_records_path(norm_p):
              continue
-@@ -5105,6 +5168,7 @@ def commit_backlog_production_output(
+@@ -5105,6 +5184,7 @@ def commit_backlog_production_output(
              if p_id:
                  if p_id not in baseline_plan_ids:
                      allowed.append(p_str)
@@ -17009,7 +17376,7 @@ index 6b769331a..8b1a2c827 100644
                      continue
                  if (
                      continued_plan_ids
-@@ -5114,9 +5178,26 @@ def commit_backlog_production_output(
+@@ -5114,9 +5194,26 @@ def commit_backlog_production_output(
                      and p_str not in renamed_paths
                  ):
                      allowed.append(p_str)
@@ -17036,7 +17403,7 @@ index 6b769331a..8b1a2c827 100644
      if is_companion or not allowed:
          return None, (), tuple(out_of_scope)
  
-@@ -5166,7 +5247,7 @@ def commit_backlog_transition_output(
+@@ -5166,7 +5263,7 @@ def commit_backlog_transition_output(
      run_id: str | None = None,
      host_label: str | None = None,
  ) -> tuple[str | None, tuple[str, ...]]:
@@ -17045,7 +17412,7 @@ index 6b769331a..8b1a2c827 100644
      wt = Path(target_dir)
      if _is_companion_records_context(_resolve_companion_context(wt)):
          return None, ()
-@@ -5185,7 +5266,15 @@ def commit_backlog_transition_output(
+@@ -5185,7 +5282,15 @@ def commit_backlog_transition_output(
              status_paths.append(entry.strip().strip('"'))
      status_paths = sorted({p for p in status_paths if p})
  
@@ -17062,7 +17429,7 @@ index 6b769331a..8b1a2c827 100644
      if not allowed:
          return None, ()
  
-@@ -6290,7 +6379,7 @@ def apply_records_only_rederivation(
+@@ -6290,7 +6395,7 @@ def apply_records_only_rederivation(
      against an old snapshot, so applying it as a patch would reintroduce the very staleness this
      function exists to remove. What is extracted is the KEY/VALUE pairs (already carried on the
      verdict) and the history bullet(s); what is written is those keys onto the CURRENT target (stage 2)
@@ -17071,7 +17438,7 @@ index 6b769331a..8b1a2c827 100644
  
      THE WRITER'S OWN ALLOW-LIST IS CHECKED FOR EVERY VERDICT BEFORE ANY STAGE IS READ. The classifier
      accepts an injected allow-list so a test can prove that control is load-bearing; this function
-@@ -6318,9 +6407,6 @@ def apply_records_only_rederivation(
+@@ -6318,9 +6423,6 @@ def apply_records_only_rederivation(
                      f"(allow-list: {sorted(REDERIVABLE_FRONT_MATTER_KEYS)})",
                  )
  
@@ -17081,7 +17448,7 @@ index 6b769331a..8b1a2c827 100644
      key_map = {
          "Work-Kind": "work_kind",
          "Priority": "priority",
-@@ -6353,18 +6439,14 @@ def apply_records_only_rederivation(
+@@ -6353,18 +6455,14 @@ def apply_records_only_rederivation(
          if not events:
              prepared.append((verdict.path, target_text))
              continue
@@ -17107,7 +17474,7 @@ index 6b769331a..8b1a2c827 100644
  
      for path, text in prepared:
          dest = repo / path
-@@ -8960,7 +9042,7 @@ def _filter_lifecycle_record_paths(paths: Iterable[str]) -> list[str]:
+@@ -8960,7 +9058,7 @@ def _filter_lifecycle_record_paths(paths: Iterable[str]) -> list[str]:
      out non-record furniture is THIS CALLER'S OBLIGATION.
  
      Applies the same exclusions as :func:`check_engine._iter_type_files`:
@@ -17116,7 +17483,7 @@ index 6b769331a..8b1a2c827 100644
      2. Requires the file to sit under a recognized lifecycle bucket of a supported type
         (:data:`lifecycle_dirs.LIFECYCLE_SUBDIRS`).
      3. Requires the type's own facet suffix (:data:`artifact_naming.TYPE_FACET`, e.g. ``.ipd.md`` for
-@@ -9134,13 +9216,113 @@ def check_review_lane_artifacts(
+@@ -9134,13 +9232,134 @@ def check_review_lane_artifacts(
  
                  doc = None
                  try:
@@ -17139,6 +17506,27 @@ index 6b769331a..8b1a2c827 100644
 +                            tracked_state, tracked_ctx = (
 +                                ipd_lint._lookup_tracked_state(plan_abs)
 +                            )
++                            if tracked_state is None:
++                                _cand_id6 = _meta.read_mirror_id6(content)
++                                if _cand_id6:
++                                    from agent_workflows import (
++                                        project_context as _proj_ctx,
++                                    )
++
++                                    for _fb_root in (eval_root, repo):
++                                        try:
++                                            _fb_ctx = _meta_context_for_repo(
++                                                _fb_root, _meta, _proj_ctx
++                                            )
++                                            _fb_st = _meta.read(
++                                                _cand_id6, project_context=_fb_ctx
++                                            )
++                                            if _fb_st is not None:
++                                                tracked_state = _fb_st
++                                                tracked_ctx = _fb_ctx
++                                                break
++                                        except Exception:
++                                            continue
 +                            if tracked_state is not None and getattr(
 +                                tracked_state, "id6", None
 +                            ):
@@ -17236,7 +17624,7 @@ index 6b769331a..8b1a2c827 100644
                      if not lint_res.passing:
                          blocking = [
                              d
-@@ -9174,12 +9356,75 @@ def check_review_lane_artifacts(
+@@ -9174,12 +9393,75 @@ def check_review_lane_artifacts(
  
          # 3. Specs (.spec.md)
          elif norm_p.endswith(".spec.md"):
@@ -17315,7 +17703,36 @@ index 6b769331a..8b1a2c827 100644
                          return (
                              False,
                              f"spec '{norm_p}' contract violation ({drift.rule}): {drift.detail}",
-@@ -17162,19 +17407,35 @@ def parse_plan_file(path: Path, repo: Path) -> PlanRecord | None:
+@@ -16896,6 +17178,28 @@ def _read_state_for_path(
+     try:
+         ctx = _meta_context_for_repo(repo, _meta, _proj_ctx)
+         records_root = Path(ctx.logical_roots["records"])
++        from agent_workflows import lane_containment as _lc_rsp
++
++        staged_root = _lc_rsp.companion_staged_records_root(repo)
++        if staged_root is not None:
++            staged_res = staged_root.resolve()
++            if staged_res != records_root.resolve() and resolved.is_relative_to(
++                staged_res
++            ):
++                ctx = type(
++                    "_StagedRunnerPathCtx",
++                    (),
++                    {
++                        "logical_roots": {
++                            **ctx.logical_roots,
++                            "records": str(staged_res),
++                        },
++                        "physical_classes": getattr(ctx, "physical_classes", {}),
++                        "repo_root": getattr(ctx, "repo_root", Path(repo).resolve()),
++                        "target_repo": getattr(ctx, "target_repo", None),
++                    },
++                )()
++                records_root = staged_res
+         state_root = Path(ctx.logical_roots["state"])
+         scan_repo = _meta._scan_repo_root(ctx, records_root)
+         records_root_res = records_root.resolve()
+@@ -17162,19 +17466,35 @@ def parse_plan_file(path: Path, repo: Path) -> PlanRecord | None:
  
  
  def plan_kind_from_file(path: Path) -> str | None:
@@ -17357,7 +17774,7 @@ index 6b769331a..8b1a2c827 100644
  
  
  def resolve_manifest_kind(
-@@ -17433,7 +17694,7 @@ def discover_plans(
+@@ -17433,7 +17753,7 @@ def discover_plans(
                  root == resolved or root in resolved.parents for root in plans_roots
              ):
                  continue
@@ -17366,7 +17783,7 @@ index 6b769331a..8b1a2c827 100644
                  continue
              if resolved in seen or not resolved.is_file():
                  continue
-@@ -17542,7 +17803,7 @@ def discover_specs(repo: Path) -> dict[str, SpecRecord]:
+@@ -17542,7 +17862,7 @@ def discover_specs(repo: Path) -> dict[str, SpecRecord]:
                      sr == resolved or sr in resolved.parents for sr in spec_roots
                  ):
                      continue
@@ -17375,7 +17792,7 @@ index 6b769331a..8b1a2c827 100644
                      continue
                  if not resolved.is_file():
                      continue
-@@ -17932,8 +18193,8 @@ def resolve_plan_path(repo: Path, configured: str, id6: str) -> Path:
+@@ -17932,8 +18252,8 @@ def resolve_plan_path(repo: Path, configured: str, id6: str) -> Path:
                  raise DriverError(
                      f"Refusing {configured!r} for IPD {id6}: it is {what}, not an IPD plan"
                  )
@@ -17386,7 +17803,7 @@ index 6b769331a..8b1a2c827 100644
                  raise DriverError(
                      f"Refusing {configured!r} for IPD {id6}: it is {what}, not an IPD plan"
                  )
-@@ -18836,9 +19097,11 @@ def plan_authoring_complete(repo: Path | None, rel_or_abs_file: str) -> bool | N
+@@ -18836,9 +19156,11 @@ def plan_authoring_complete(repo: Path | None, rel_or_abs_file: str) -> bool | N
          path = Path(rel_or_abs_file)
          if not path.is_absolute():
              path = Path(repo) / path
@@ -17400,7 +17817,7 @@ index 6b769331a..8b1a2c827 100644
      except (OSError, UnicodeDecodeError):
          return None
  
-@@ -24604,8 +24867,8 @@ def probe_orchestrator(
+@@ -24604,8 +24926,8 @@ def probe_orchestrator(
  
      options = state.get("options") or {}
      model = options.get("model") or ""
@@ -17411,7 +17828,7 @@ index 6b769331a..8b1a2c827 100644
          ans = (
              PROBE_ANSWER_NO_EXECUTIONS
              if rec.verdict == coverage_record.COVERAGE_PASS
-@@ -25396,14 +25659,21 @@ def enforce_freeze_time_refusal(
+@@ -25396,14 +25718,21 @@ def enforce_freeze_time_refusal(
              try:
                  content_bytes = abs_path.read_bytes()
                  digest = hashlib.sha256(content_bytes).hexdigest()
@@ -17438,7 +17855,7 @@ index 6b769331a..8b1a2c827 100644
                      _FREEZE_GATE_CACHE[cache_key] = drifts
                  for d in drifts:
                      if getattr(d, "severity", "") != "info":
-@@ -25423,14 +25693,21 @@ def enforce_freeze_time_refusal(
+@@ -25423,14 +25752,21 @@ def enforce_freeze_time_refusal(
              try:
                  content_bytes = abs_path.read_bytes()
                  digest = hashlib.sha256(content_bytes).hexdigest()
@@ -17465,7 +17882,7 @@ index 6b769331a..8b1a2c827 100644
                      _FREEZE_GATE_CACHE[cache_key] = drifts
                  for d in drifts:
                      if getattr(d, "severity", "") != "info":
-@@ -27864,13 +28141,31 @@ def hold_attended_plan(
+@@ -27864,13 +28200,31 @@ def hold_attended_plan(
      """
      if q_entry.get("action") != "execute" or plan_path is None:
          return False
@@ -17501,7 +17918,7 @@ index 6b769331a..8b1a2c827 100644
          return False
      if interactive:
          q_entry[ATTENDED_KEY] = True
-@@ -34471,6 +34766,7 @@ def run_review_sequence(
+@@ -34471,6 +34825,7 @@ def run_review_sequence(
      attempt: MutableMapping[str, Any],
      seq: int = 1,
      total: int = 1,
@@ -17509,7 +17926,7 @@ index 6b769331a..8b1a2c827 100644
  ) -> tuple[int, str | None, Path, list[str]]:
      """Execute a plan review as a tiered sequence of prompts (spec k3yx72, Set revsteps, IPD uiyoax)."""
      import hashlib
-@@ -34497,17 +34793,53 @@ def run_review_sequence(
+@@ -34497,17 +34852,53 @@ def run_review_sequence(
              else (target_root / item.get("configured_file", ""))
          )
  
@@ -17567,7 +17984,7 @@ index 6b769331a..8b1a2c827 100644
      facts_md = review_tier.render_tier_facts(tf)
  
      _rc_h, head_out, _ = _run_git(target_root, ["rev-parse", "HEAD"])
-@@ -34626,7 +34958,10 @@ def run_review_sequence(
+@@ -34626,7 +35017,10 @@ def run_review_sequence(
          return 0, cur_session, run_dir / f"{log_suffix}.jsonl", []
  
      def _check_verdict_guard(cur_text: str) -> bool:
@@ -17579,7 +17996,7 @@ index 6b769331a..8b1a2c827 100644
          if cur_verdicts != baseline_verdicts:
              return True
          if baseline_head:
-@@ -34656,7 +34991,7 @@ def run_review_sequence(
+@@ -34656,7 +35050,7 @@ def run_review_sequence(
      snap_dir = run_dir / "snapshots"
      snap_dir.mkdir(parents=True, exist_ok=True)
  
@@ -17588,7 +18005,7 @@ index 6b769331a..8b1a2c827 100644
          all_attempts = [
              a for a in item.get("attempts", []) if isinstance(a, MutableMapping)
          ]
-@@ -34682,8 +35017,9 @@ def run_review_sequence(
+@@ -34682,8 +35076,9 @@ def run_review_sequence(
      limit_reached = False
      limit_instruction = ""
      after_r_text: str | None = None
@@ -17599,7 +18016,7 @@ index 6b769331a..8b1a2c827 100644
          last_step = review_steps[-1]
          last_sha = last_step.get("plan_sha256")
          step_session = last_step.get("session_id")
-@@ -34754,26 +35090,24 @@ def run_review_sequence(
+@@ -34754,26 +35149,24 @@ def run_review_sequence(
          else:
              plan_file.write_text(plan_text_initial, encoding="utf-8")
          cur = plan_file.read_text(encoding="utf-8")
@@ -17643,7 +18060,7 @@ index 6b769331a..8b1a2c827 100644
              )
          save_state(run_dir, state)
          return 1, s_id, last_log, last_argv
-@@ -34854,8 +35188,12 @@ def run_review_sequence(
+@@ -34854,8 +35247,12 @@ def run_review_sequence(
  
          # Check structural diff on P
          if "P" in p1_checks:
@@ -17657,7 +18074,7 @@ index 6b769331a..8b1a2c827 100644
              )
              if refused_diff:
                  plan_file.write_text(plan_text_initial, encoding="utf-8")
-@@ -34874,8 +35212,12 @@ def run_review_sequence(
+@@ -34874,8 +35271,12 @@ def run_review_sequence(
                  plan_text_after = plan_file.read_text(encoding="utf-8")
                  reply_text = _get_reply_text(log_path)
                  review_text = _get_review_text()
@@ -17671,7 +18088,7 @@ index 6b769331a..8b1a2c827 100644
                  )
                  if refused_diff2:
                      return _fail_incomplete(
-@@ -34978,6 +35320,7 @@ def run_review_sequence(
+@@ -34978,6 +35379,7 @@ def run_review_sequence(
  
          if any(c in ("R2", "R4") for c in p1_checks):
              after_r_text = plan_text_after
@@ -17679,7 +18096,7 @@ index 6b769331a..8b1a2c827 100644
          p1_sha = hashlib.sha256(plan_text_after.encode("utf-8")).hexdigest()
          (snap_dir / f"{p1_sha}.plan.md").write_text(plan_text_after, encoding="utf-8")
          step_1_rec = {
-@@ -35031,6 +35374,7 @@ def run_review_sequence(
+@@ -35031,6 +35433,7 @@ def run_review_sequence(
              p_text = p_text + "\n\n" + limit_instruction
  
          plan_text_before = plan_file.read_text(encoding="utf-8")
@@ -17687,7 +18104,7 @@ index 6b769331a..8b1a2c827 100644
  
          if not (resumed_rereview and k == s6_idx):
              p_path = write_prompt(
-@@ -35049,12 +35393,19 @@ def run_review_sequence(
+@@ -35049,12 +35452,19 @@ def run_review_sequence(
              ):
                  raise
              except Exception as disp_err:
@@ -17711,7 +18128,7 @@ index 6b769331a..8b1a2c827 100644
                      plan_file.write_text(plan_text_initial, encoding="utf-8")
                      return run_review_sequence(
                          prompt_path,
-@@ -35077,6 +35428,7 @@ def run_review_sequence(
+@@ -35077,6 +35487,7 @@ def run_review_sequence(
                          attempt=attempt,
                          seq=seq,
                          total=total,
@@ -17719,7 +18136,7 @@ index 6b769331a..8b1a2c827 100644
                      )
                  return _fail_incomplete(
                      f"step {k} dispatch failed: {disp_err}",
-@@ -35086,10 +35438,12 @@ def run_review_sequence(
+@@ -35086,10 +35497,12 @@ def run_review_sequence(
                  )
  
              plan_text_after = plan_file.read_text(encoding="utf-8")
@@ -17732,7 +18149,7 @@ index 6b769331a..8b1a2c827 100644
              reply_text = ""
              review_text = _get_review_text()
  
-@@ -35126,6 +35480,7 @@ def run_review_sequence(
+@@ -35126,6 +35539,7 @@ def run_review_sequence(
                      reply_text,
                      repo_root=target_root,
                      plan_path=plan_file,
@@ -17740,7 +18157,7 @@ index 6b769331a..8b1a2c827 100644
                  )
                  if err:
                      failed_check, failed_reason = "S5", err
-@@ -35146,7 +35501,14 @@ def run_review_sequence(
+@@ -35146,7 +35560,14 @@ def run_review_sequence(
  
              if failed_check is None and "S7" in group_checks:
                  err = review_sequence.check_S7(
@@ -17756,7 +18173,7 @@ index 6b769331a..8b1a2c827 100644
                  )
                  if err:
                      failed_check, failed_reason = "S7", err
-@@ -35154,7 +35516,9 @@ def run_review_sequence(
+@@ -35154,7 +35575,9 @@ def run_review_sequence(
                      from agent_workflows import review_rereview
  
                      err_lim = review_rereview.check_limit_s7(
@@ -17767,7 +18184,7 @@ index 6b769331a..8b1a2c827 100644
                      )
                      if err_lim:
                          failed_check, failed_reason = "S7", err_lim
-@@ -35185,6 +35549,7 @@ def run_review_sequence(
+@@ -35185,6 +35608,7 @@ def run_review_sequence(
                      reask_p, k, f"{lbl}-reask", session_id
                  )
                  plan_text_after = plan_file.read_text(encoding="utf-8")
@@ -17775,7 +18192,7 @@ index 6b769331a..8b1a2c827 100644
                  reply_text = _get_reply_text(step_log_path)
                  review_text = _get_review_text()
  
-@@ -35202,6 +35567,7 @@ def run_review_sequence(
+@@ -35202,6 +35626,7 @@ def run_review_sequence(
                          reply_text,
                          repo_root=target_root,
                          plan_path=plan_file,
@@ -17783,7 +18200,7 @@ index 6b769331a..8b1a2c827 100644
                      )
                  elif failed_check == "S6":
                      err2 = review_sequence.check_S6(
-@@ -35209,13 +35575,22 @@ def run_review_sequence(
+@@ -35209,13 +35634,22 @@ def run_review_sequence(
                      )
                  elif failed_check == "S7":
                      err2 = review_sequence.check_S7(
@@ -17808,7 +18225,7 @@ index 6b769331a..8b1a2c827 100644
                          )
                  else:
                      err2 = review_sequence.check_steps(
-@@ -35335,6 +35710,7 @@ def run_review_sequence(
+@@ -35335,6 +35769,7 @@ def run_review_sequence(
  
              if any(c in ("R2", "R4") for c in group_checks):
                  after_r_text = plan_text_after
@@ -17816,7 +18233,7 @@ index 6b769331a..8b1a2c827 100644
  
          # Delegate S6 if review_rereview is present
          if "S6" in group_checks:
-@@ -35398,6 +35774,7 @@ def run_review_sequence(
+@@ -35398,6 +35833,7 @@ def run_review_sequence(
                      )
                      last_rereview_log = Path(r_log_path)
                      plan_text_a = plan_file.read_text(encoding="utf-8")
@@ -17824,7 +18241,7 @@ index 6b769331a..8b1a2c827 100644
                      r_reply = _get_reply_text(r_log_path)
                      r_review = _get_review_text()
  
-@@ -35420,6 +35797,7 @@ def run_review_sequence(
+@@ -35420,6 +35856,7 @@ def run_review_sequence(
                                  r_reply,
                                  repo_root=target_root,
                                  plan_path=plan_file,
@@ -17832,7 +18249,7 @@ index 6b769331a..8b1a2c827 100644
                              )
                              if err:
                                  failed_chk, failed_rsn = "S5", err
-@@ -35445,6 +35823,7 @@ def run_review_sequence(
+@@ -35445,6 +35882,7 @@ def run_review_sequence(
                              )
                              last_rereview_log = Path(r_log_path)
                              plan_text_a = plan_file.read_text(encoding="utf-8")
@@ -17840,7 +18257,7 @@ index 6b769331a..8b1a2c827 100644
                              r_reply = _get_reply_text(r_log_path)
                              r_review = _get_review_text()
                              if failed_chk == "S5":
-@@ -35455,6 +35834,7 @@ def run_review_sequence(
+@@ -35455,6 +35893,7 @@ def run_review_sequence(
                                      r_reply,
                                      repo_root=target_root,
                                      plan_path=plan_file,
@@ -17848,7 +18265,7 @@ index 6b769331a..8b1a2c827 100644
                                  )
                              else:
                                  err2 = review_sequence.check_steps(
-@@ -35566,7 +35946,12 @@ def run_review_sequence(
+@@ -35566,7 +36005,12 @@ def run_review_sequence(
                  try:
                      s6_arg = "" if resumed_rereview else reply_text
                      rereview_res = review_rereview.run_rereview_loop(
@@ -17862,7 +18279,7 @@ index 6b769331a..8b1a2c827 100644
                      )
                  except (
                      KeyboardInterrupt,
-@@ -35576,12 +35961,19 @@ def run_review_sequence(
+@@ -35576,12 +36020,19 @@ def run_review_sequence(
                  ):
                      raise
                  except Exception as r_err:
@@ -17886,7 +18303,7 @@ index 6b769331a..8b1a2c827 100644
                          plan_file.write_text(plan_text_initial, encoding="utf-8")
                          return run_review_sequence(
                              prompt_path,
-@@ -35604,6 +35996,7 @@ def run_review_sequence(
+@@ -35604,6 +36055,7 @@ def run_review_sequence(
                              attempt=attempt,
                              seq=seq,
                              total=total,
@@ -17894,7 +18311,7 @@ index 6b769331a..8b1a2c827 100644
                          )
                      return _fail_incomplete(
                          f"re-review loop failed: {r_err}",
-@@ -46794,11 +47187,26 @@ def record_item_spec_edits(
+@@ -46794,11 +47246,26 @@ def record_item_spec_edits(
                      refused = True
              except Exception:
                  refused = True
@@ -17921,7 +18338,7 @@ index 6b769331a..8b1a2c827 100644
      )
      item["spec_edits"] = record
      return record
-@@ -47316,15 +47724,40 @@ def _close_already_complete_backlog_item(
+@@ -47316,15 +47783,40 @@ def _close_already_complete_backlog_item(
      try:
          from agent_workflows import check_engine as _ce
  
@@ -17969,7 +18386,7 @@ index 6b769331a..8b1a2c827 100644
              if not _ce._same_release(repo, carrier_gate, item_gate):
                  evidence = ""
      except Exception:
-@@ -56968,35 +57401,126 @@ def _collect_lane_added_open_backlogs(
+@@ -56968,35 +57460,126 @@ def _collect_lane_added_open_backlogs(
      return candidates, skipped
  
  
@@ -18111,7 +18528,7 @@ index 6b769331a..8b1a2c827 100644
  
  
  _PROPOSAL_SUMMARY_STRIP_CHARS = " .,;:!?-_/([{'\""
-@@ -57166,7 +57690,6 @@ def perform_coordinator_proposal_file(
+@@ -57166,7 +57749,6 @@ def perform_coordinator_proposal_file(
          skipped_backlog_reasons: tuple[tuple[str, str], ...] = (),
      ) -> ProposalFilingResult:
          from agent_workflows import artifact_core as _core
@@ -18119,7 +18536,7 @@ index 6b769331a..8b1a2c827 100644
  
          proposals_dir = run_dir / "proposals"
          proposals_dir.mkdir(parents=True, exist_ok=True)
-@@ -57185,23 +57708,16 @@ def perform_coordinator_proposal_file(
+@@ -57185,23 +57767,16 @@ def perform_coordinator_proposal_file(
                  f"- Id: {item_id6}\n\n"
                  f"{body_text}\n"
              )
@@ -18153,7 +18570,7 @@ index 6b769331a..8b1a2c827 100644
              )
          else:
              base_content = (
-@@ -57211,26 +57727,14 @@ def perform_coordinator_proposal_file(
+@@ -57211,26 +57786,14 @@ def perform_coordinator_proposal_file(
                  f"- Summary: Proposal from {item_id6}: {clean_summary}\n\n"
                  f"{body_text}\n"
              )
@@ -18188,7 +18605,7 @@ index 6b769331a..8b1a2c827 100644
              )
          _core.atomic_write(fallback_file, fallback_content)
          rel_path = str(fallback_file)
-@@ -57256,12 +57760,18 @@ def perform_coordinator_proposal_file(
+@@ -57256,12 +57819,18 @@ def perform_coordinator_proposal_file(
          *,
          records_dir_override: Path | None = None,
          commit_root_override: Path | None = None,
@@ -18210,7 +18627,7 @@ index 6b769331a..8b1a2c827 100644
  
          from agent_workflows import (
              artifact_core as _core,
-@@ -57294,21 +57804,76 @@ def perform_coordinator_proposal_file(
+@@ -57294,21 +57863,76 @@ def perform_coordinator_proposal_file(
                  skipped.append((rel_path, "invalid-utf8"))
                  continue
  
@@ -18294,7 +18711,7 @@ index 6b769331a..8b1a2c827 100644
                  )
                  else None
              )
-@@ -57358,6 +57923,23 @@ def perform_coordinator_proposal_file(
+@@ -57358,6 +57982,23 @@ def perform_coordinator_proposal_file(
  
              target_path.parent.mkdir(parents=True, exist_ok=True)
              _core.atomic_write(target_path, text)
@@ -18318,7 +18735,7 @@ index 6b769331a..8b1a2c827 100644
              if parsed_id:
                  existing_ids.add(parsed_id)
              if commit_root_override is not None:
-@@ -57375,7 +57957,7 @@ def perform_coordinator_proposal_file(
+@@ -57375,7 +58016,7 @@ def perform_coordinator_proposal_file(
              else:
                  recovered.append(rel_path)
  
@@ -18327,7 +18744,7 @@ index 6b769331a..8b1a2c827 100644
  
      from agent_workflows import project_context as _proj_ctx
  
-@@ -57432,17 +58014,15 @@ def perform_coordinator_proposal_file(
+@@ -57432,17 +58073,15 @@ def perform_coordinator_proposal_file(
                              f"needs-attended: the proposing plan could not be resolved: {exc}",
                              skipped_backlog_reasons=tuple(lane_pre_skipped),
                          )
@@ -18349,7 +18766,7 @@ index 6b769331a..8b1a2c827 100644
                          commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                  elif size == "small":
                      setid = f"prop-{item_id6}"
-@@ -57515,25 +58095,27 @@ def perform_coordinator_proposal_file(
+@@ -57515,25 +58154,27 @@ def perform_coordinator_proposal_file(
                      created_path = created_plan
                      created_is_new = True
                      plan_content = created_plan.read_text(encoding="utf-8")
@@ -18388,7 +18805,7 @@ index 6b769331a..8b1a2c827 100644
                          )
                      commit_msg = (
                          f"Scaffold draft plan for agent proposal from {item_id6}"
-@@ -57605,7 +58187,11 @@ def perform_coordinator_proposal_file(
+@@ -57605,7 +58246,11 @@ def perform_coordinator_proposal_file(
                      commit_msg = f"File backlog item for agent proposal from {item_id6}"
  
                  assert created_path is not None
@@ -18401,7 +18818,7 @@ index 6b769331a..8b1a2c827 100644
                      repo,
                      record_id6,
                      records_dir_override=resolved_records_dir,
-@@ -57647,10 +58233,27 @@ def perform_coordinator_proposal_file(
+@@ -57647,10 +58292,27 @@ def perform_coordinator_proposal_file(
                          skipped_backlog_reasons=tuple(skipped_reasons),
                      )
  
@@ -18431,7 +18848,7 @@ index 6b769331a..8b1a2c827 100644
                  )
                  commit_sha = None
                  commit_exc = None
-@@ -57672,11 +58275,22 @@ def perform_coordinator_proposal_file(
+@@ -57672,11 +58334,22 @@ def perform_coordinator_proposal_file(
                          with contextlib.suppress(OSError):
                              (git_root_res / rec_rel).unlink()
                          skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -18455,7 +18872,7 @@ index 6b769331a..8b1a2c827 100644
                      if needs_attended_unchanged:
                          return ProposalFilingResult(
                              filed=True,
-@@ -57693,7 +58307,7 @@ def perform_coordinator_proposal_file(
+@@ -57693,7 +58366,7 @@ def perform_coordinator_proposal_file(
                      try:
                          commit_outcome = _gch.offer_commit(
                              git_root_res,
@@ -18464,7 +18881,7 @@ index 6b769331a..8b1a2c827 100644
                              message=commit_msg,
                              assume_yes=True,
                              interactive=False,
-@@ -57768,19 +58382,17 @@ def perform_coordinator_proposal_file(
+@@ -57768,19 +58441,17 @@ def perform_coordinator_proposal_file(
                                  f"needs-attended: the proposing plan could not be resolved: {exc}",
                                  skipped_backlog_reasons=tuple(lane_pre_skipped),
                              )
@@ -18488,7 +18905,7 @@ index 6b769331a..8b1a2c827 100644
                              commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                      elif size == "small":
                          setid = f"prop-{item_id6}"
-@@ -57843,7 +58455,9 @@ def perform_coordinator_proposal_file(
+@@ -57843,7 +58514,9 @@ def perform_coordinator_proposal_file(
                          created_plan = matching[0]
                          plan_content = created_plan.read_text(encoding="utf-8")
                          record_id6 = (
@@ -18499,7 +18916,7 @@ index 6b769331a..8b1a2c827 100644
                          )
  
                          from agent_workflows import artifact_core as _core
-@@ -57851,23 +58465,21 @@ def perform_coordinator_proposal_file(
+@@ -57851,23 +58524,21 @@ def perform_coordinator_proposal_file(
  
                          plan_content = plan_content.rstrip() + "\n\n" + body_text
                          _core.atomic_write(created_plan, plan_content)
@@ -18531,7 +18948,7 @@ index 6b769331a..8b1a2c827 100644
                              )
                          new_record_rel = str(
                              created_plan.relative_to(coord.path)
-@@ -57942,9 +58554,11 @@ def perform_coordinator_proposal_file(
+@@ -57942,9 +58613,11 @@ def perform_coordinator_proposal_file(
  
                      # Validate and materialize lane defect backlogs AFTER new_record_rel and
                      # record_id6 are resolved so st_mtime selection cannot pick a recovered file.
@@ -18546,7 +18963,7 @@ index 6b769331a..8b1a2c827 100644
                      last_skipped = tuple(skipped_reasons)
  
                      if needs_attended_unchanged and not recovered_paths:
-@@ -57960,10 +58574,37 @@ def perform_coordinator_proposal_file(
+@@ -57960,10 +58633,37 @@ def perform_coordinator_proposal_file(
                              skipped_backlog_reasons=tuple(skipped_reasons),
                          )
  
@@ -18586,7 +19003,7 @@ index 6b769331a..8b1a2c827 100644
                      )
                      commit_sha = None
                      commit_exc = None
-@@ -57985,11 +58626,22 @@ def perform_coordinator_proposal_file(
+@@ -57985,11 +58685,22 @@ def perform_coordinator_proposal_file(
                              with contextlib.suppress(OSError):
                                  (coord.path / rec_rel).unlink()
                              skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -18610,7 +19027,7 @@ index 6b769331a..8b1a2c827 100644
                          last_skipped = tuple(skipped_reasons)
                          if needs_attended_unchanged:
                              return ProposalFilingResult(
-@@ -58007,7 +58659,7 @@ def perform_coordinator_proposal_file(
+@@ -58007,7 +58718,7 @@ def perform_coordinator_proposal_file(
                          try:
                              commit_outcome = _gch.offer_commit(
                                  coord.path,
@@ -18619,7 +19036,7 @@ index 6b769331a..8b1a2c827 100644
                                  message=commit_msg,
                                  assume_yes=True,
                                  interactive=False,
-@@ -58364,7 +59016,9 @@ def integration_is_earned(
+@@ -58364,7 +59075,9 @@ def integration_is_earned(
  DEPENDENCY_FATAL_RULES = frozenset(("check.ipd-dependency-ambiguous",))
  
  
@@ -18630,7 +19047,7 @@ index 6b769331a..8b1a2c827 100644
      """Map each selected plan's path to the action THIS run would take on it (`runner_shared.action_for`).
  
      Spec 25kzda 2.9 makes `executed:` satisfaction ACTION-DEPENDENT, so the shared evaluator needs to
-@@ -58377,10 +59031,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+@@ -58377,10 +59090,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
  
      out: dict[str, str] = {}
      for path, text in plans:
@@ -18654,7 +19071,7 @@ index 6b769331a..8b1a2c827 100644
          except Exception:
              continue
          # FAIL CLOSED, EXPLICITLY. Only a plan whose `- Status:` we actually READ may claim the
-@@ -58395,7 +59059,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+@@ -58395,7 +59118,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
              if status.strip().lower() == "draft":
                  from agent_workflows import ipd_authoring
  
@@ -18665,7 +19082,7 @@ index 6b769331a..8b1a2c827 100644
              action = action_for(kind, status, authoring_complete=complete)
          except Exception:
              continue
-@@ -58440,7 +59106,10 @@ def preflight_dependency_findings(
+@@ -58440,7 +59165,10 @@ def preflight_dependency_findings(
      if not plans:
          return []
      drift = _ce.evaluate_ipd_dependencies(
@@ -18677,7 +19094,7 @@ index 6b769331a..8b1a2c827 100644
      )
      return [(d.location, d.rule, d.detail) for d in drift]
  
-@@ -60594,6 +61263,8 @@ def spec_edit_record(
+@@ -60594,6 +61322,8 @@ def spec_edit_record(
      acks: "Mapping[str, str]",
      *,
      state: str,
@@ -18686,7 +19103,7 @@ index 6b769331a..8b1a2c827 100644
  ) -> dict[str, Any]:
      """The durable, spec-FILTERED view of one item's two-way scope reconciliation (E-03).
  
-@@ -60610,11 +61281,24 @@ def spec_edit_record(
+@@ -60610,11 +61340,24 @@ def spec_edit_record(
      ``state`` must be one of the three constants above and is stored verbatim, because the renderer's
      honesty depends on distinguishing "reconciled and clean" from "we could not tell".
      """
@@ -18716,7 +19133,7 @@ index 6b769331a..8b1a2c827 100644
      else:
          declared = []
      modified_not_declared = sorted(p for p in (reasons or {}) if p.endswith(".spec.md"))
-@@ -60642,62 +61326,75 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+@@ -60642,62 +61385,75 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
      `spec_edit_record`, while one carrying neither degrades to `not_finalized`, which is the honest
      reading rather than a clean one.
      """
@@ -19827,10 +20244,10 @@ index 7943ab597..ca73363e9 100644
          markers = _pc.parse_spec_id_markers(text or "")
      except Exception:
 diff --git a/agent_workflows/status_set.py b/agent_workflows/status_set.py
-index fe7f5d6a4..1243e0b4e 100644
+index fe7f5d6a4..207811422 100644
 --- a/agent_workflows/status_set.py
 +++ b/agent_workflows/status_set.py
-@@ -232,10 +232,30 @@ _META_TYPE_TO_RECORD_TYPE: dict[str, str] = {
+@@ -232,10 +232,80 @@ _META_TYPE_TO_RECORD_TYPE: dict[str, str] = {
  }
  
  
@@ -19855,6 +20272,56 @@ index fe7f5d6a4..1243e0b4e 100644
 +    return ctx
 +
 +
++def _meta_context_for_record_path(repo_root: Path, record_path: Path) -> Any:
++    """Return an ``artifact_meta`` context whose records root encloses ``record_path``.
++
++    Supports companion-staged lane records (``<lane>/.aw/records/...``) and companion-git
++    coordinator worktrees (``<coord>/records/...``) where ``legacy_context(repo_root)``
++    would otherwise point at a different records tree.
++    """
++    from agent_workflows import artifact_meta as _meta
++    from agent_workflows import lane_containment as _lc
++
++    base_ctx = _meta.legacy_context(repo_root)
++    try:
++        rec_res = record_path.resolve()
++        base_records_res = Path(base_ctx.logical_roots["records"]).resolve()
++    except OSError:
++        return base_ctx
++    if rec_res.is_relative_to(base_records_res):
++        return base_ctx
++
++    alt_candidates: list[Path] = []
++    staged = _lc.companion_staged_records_root(repo_root)
++    if staged is not None:
++        alt_candidates.append(staged)
++    alt_candidates.append(Path(repo_root) / "records")
++    alt_candidates.append(Path(repo_root) / ".aw" / "records")
++
++    for cand in alt_candidates:
++        try:
++            cand_res = cand.resolve()
++        except OSError:
++            continue
++        if cand_res.is_dir() and rec_res.is_relative_to(cand_res):
++            return type(
++                "_RecordPathMetaCtx",
++                (),
++                {
++                    "logical_roots": {
++                        **base_ctx.logical_roots,
++                        "records": str(cand_res),
++                    },
++                    "physical_classes": getattr(base_ctx, "physical_classes", {}),
++                    "repo_root": getattr(
++                        base_ctx, "repo_root", Path(repo_root).resolve()
++                    ),
++                    "target_repo": getattr(base_ctx, "target_repo", None),
++                },
++            )()
++    return base_ctx
++
++
  def _cached_states_by_path(repo_root: Path) -> dict[Path, Any]:
      """Query `artifact_meta` for cached states keyed by resolved Path."""
      from agent_workflows import artifact_meta as _meta
@@ -19862,7 +20329,7 @@ index fe7f5d6a4..1243e0b4e 100644
      from agent_workflows import selectors as _selectors
  
      scan_cache = _selectors.current_scan_cache()
-@@ -251,7 +271,7 @@ def _cached_states_by_path(repo_root: Path) -> dict[Path, Any]:
+@@ -251,7 +321,7 @@ def _cached_states_by_path(repo_root: Path) -> dict[Path, Any]:
          except OSError:
              cache_key = None
  
@@ -19871,7 +20338,7 @@ index fe7f5d6a4..1243e0b4e 100644
      records_root = Path(ctx.logical_roots["records"])
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
-@@ -302,7 +322,6 @@ def _cached_state_for_path(
+@@ -302,7 +372,6 @@ def _cached_state_for_path(
  ) -> Any | None:
      """Resolve `path` through `artifact_meta` (`resolve`/`query`/`read`), or None if uncached."""
      from agent_workflows import artifact_meta as _meta
@@ -19879,7 +20346,7 @@ index fe7f5d6a4..1243e0b4e 100644
      from agent_workflows import selectors as _selectors
  
      try:
-@@ -316,13 +335,13 @@ def _cached_state_for_path(
+@@ -316,14 +385,22 @@ def _cached_state_for_path(
          if st is None:
              return None
          if load_fields and st.id6:
@@ -19893,9 +20360,18 @@ index fe7f5d6a4..1243e0b4e 100644
 -    ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
 +    ctx = _meta_context_for_repo(repo_root)
      records_root = Path(ctx.logical_roots["records"])
++    try:
++        if not target_res.is_relative_to(records_root.resolve()):
++            alt_ctx = _meta_context_for_record_path(repo_root, target_res)
++            if Path(alt_ctx.logical_roots["records"]).resolve() != records_root.resolve():
++                ctx = alt_ctx
++                records_root = Path(ctx.logical_roots["records"])
++    except OSError:
++        pass
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
-@@ -763,7 +782,6 @@ def _is_log_format_record(rec: ArtifactRecord, repo_root: Path) -> bool:
+         scan_repo is not None
+@@ -763,7 +840,6 @@ def _is_log_format_record(rec: ArtifactRecord, repo_root: Path) -> bool:
  def _state_for_record(rec: ArtifactRecord, repo_root: Path | None = None) -> Any:
      """Return `artifact_meta.State` (with per-type `fields`) for `rec`."""
      from agent_workflows import artifact_meta as _meta
@@ -19903,7 +20379,7 @@ index fe7f5d6a4..1243e0b4e 100644
  
      eff_root = repo_root if repo_root is not None else _repo_root_of(rec.path)
      try:
-@@ -773,7 +791,7 @@ def _state_for_record(rec: ArtifactRecord, repo_root: Path | None = None) -> Any
+@@ -773,7 +849,7 @@ def _state_for_record(rec: ArtifactRecord, repo_root: Path | None = None) -> Any
  
      if rec.id6:
          try:
@@ -19912,7 +20388,7 @@ index fe7f5d6a4..1243e0b4e 100644
              records_root = Path(ctx.logical_roots["records"])
              scan_repo = _meta._scan_repo_root(ctx, records_root)
              has_tree = records_root.is_dir() or (
-@@ -1052,8 +1070,19 @@ def validate_transition_allowed(
+@@ -1052,8 +1128,19 @@ def validate_transition_allowed(
                      False,
                      f"Setting research status to '{target_status}' is not supported via aw set; use 'aw research promote {target_id} --to {target_status}' instead.",
                  )
@@ -19933,7 +20409,7 @@ index fe7f5d6a4..1243e0b4e 100644
              or "- Kind: research-prompt" in rec.raw_text
              or "kind: research-prompt" in rec.raw_text
          )
-@@ -1355,7 +1384,12 @@ def validate_transition_allowed(
+@@ -1355,7 +1442,12 @@ def validate_transition_allowed(
  
  
  def same_status_message_is_duplicate(
@@ -19947,7 +20423,7 @@ index fe7f5d6a4..1243e0b4e 100644
  ) -> bool:
      """Whether writing ``message`` as a ``status``/``date`` record would merely REPEAT the newest one.
  
-@@ -1363,9 +1397,10 @@ def same_status_message_is_duplicate(
+@@ -1363,9 +1455,10 @@ def same_status_message_is_duplicate(
      (or ``same-status`` tag), the same date, and a byte-identical message. Pure; ``text`` is whole artifact text.
  
      THE NEWEST RECORD READS THROUGH :func:`artifact_meta.history_records` (plan ``kgv213``, Set
@@ -19961,7 +20437,7 @@ index fe7f5d6a4..1243e0b4e 100644
  
      WHY THIS PREDICATE EXISTS (plan ``vhbvwz`` E-01, finding F-10; plan ``1i300e`` E-03, finding F-9).
      Making a same-status write record its history - the ``x6tk1u`` fix - cannot key on message
-@@ -1381,6 +1416,27 @@ def same_status_message_is_duplicate(
+@@ -1381,6 +1474,27 @@ def same_status_message_is_duplicate(
      different actor string is still the same note.
      """
  
@@ -19989,7 +20465,7 @@ index fe7f5d6a4..1243e0b4e 100644
      from agent_workflows import artifact_meta as _meta
      from agent_workflows import plan_readiness as _readiness
  
-@@ -1539,7 +1595,7 @@ def _build_event_actor(
+@@ -1539,7 +1653,7 @@ def _build_event_actor(
                      raise ValueError(
                          f"actor.attempt must be an integer, got {val!r}"
                      ) from exc
@@ -19998,7 +20474,7 @@ index fe7f5d6a4..1243e0b4e 100644
          elif not kv_started:
              tool_tokens.append(tok)
  
-@@ -1866,6 +1922,13 @@ def _prepare_status_change(
+@@ -1866,6 +1980,13 @@ def _prepare_status_change(
      # plan 2xwb9b E-07: the change is now a LIST OF EVENTS for ONE `artifact_meta.append`, not a list
      # of line edits. The append's legacy branch renders them into today's bullet bytes; a dry-run
      # append gives the rendered text that every in-memory judge below reads.
@@ -20012,7 +20488,7 @@ index fe7f5d6a4..1243e0b4e 100644
      current_state = _record_state(rec, repo_root)
      events: list[dict[str, Any]] = []
      if not is_same_status:
-@@ -1989,7 +2052,7 @@ def _prepare_status_change(
+@@ -1989,7 +2110,7 @@ def _prepare_status_change(
              sys.stdout.write(f"aw backlog set: {_gate_notice}\n")
  
      if rec.record_type == "plans" and norm_status == "approved":
@@ -20021,12 +20497,12 @@ index fe7f5d6a4..1243e0b4e 100644
              attn = (
                  'human ("approved")'
                  if getattr(args, "by_human", False)
-@@ -2010,11 +2073,24 @@ def _prepare_status_change(
+@@ -2010,11 +2131,24 @@ def _prepare_status_change(
      ):
          events.append({"op": "unset", "fields": ["readiness"]})
  
 -    # The history line and its duplicate judgement (unchanged): judged on the CURRENT text.
-+    meta_ctx = _am.legacy_context(repo_root)
++    meta_ctx = _meta_context_for_record_path(repo_root, rec.path)
 +    target_id6 = _am.file_id6(rec.path, rec.id6)
 +    _log_history: list[dict] | None = None
 +    if is_same_status:
@@ -20048,7 +20524,7 @@ index fe7f5d6a4..1243e0b4e 100644
          )
          if is_same_status
          else False
-@@ -2026,7 +2102,8 @@ def _prepare_status_change(
+@@ -2026,7 +2160,8 @@ def _prepare_status_change(
      ) and not is_dup
      should_write_history = not (is_same_status and is_dup)
      if is_same_status:
@@ -20058,7 +20534,7 @@ index fe7f5d6a4..1243e0b4e 100644
      else:
          next(e for e in events if e["op"] == "transition")["message"] = message
  
-@@ -2038,47 +2115,41 @@ def _prepare_status_change(
+@@ -2038,47 +2173,41 @@ def _prepare_status_change(
      dest_path = _placement.resolve_transition_path(
          rec.record_type, rec.path, norm_status, repo_root=repo_root
      )
@@ -20131,7 +20607,7 @@ index fe7f5d6a4..1243e0b4e 100644
  
      # The SATISFIED close records its evidence; the close verdict judges the rendered item text.
      if rec.record_type == "backlog":
-@@ -2091,7 +2162,7 @@ def _prepare_status_change(
+@@ -2091,7 +2220,7 @@ def _prepare_status_change(
                  rec.path,
                  norm_status,
                  evidence=getattr(args, "evidence", None),
@@ -20140,7 +20616,7 @@ index fe7f5d6a4..1243e0b4e 100644
                  prior_priority=current_state.get("priority"),
                  lane_carrier_ref=effective_lane_carrier_ref,
                  lane_carrier_path=effective_lane_carrier_path,
-@@ -2125,11 +2196,27 @@ def _prepare_status_change(
+@@ -2125,11 +2254,27 @@ def _prepare_status_change(
          if not quiet:
              sys.stdout.write(note)
      # `content_changed` compares the rendered text WITHOUT the history line against the current
@@ -20172,7 +20648,7 @@ index fe7f5d6a4..1243e0b4e 100644
      )
      path_changed = dest_path.resolve() != rec.path.resolve()
  
-@@ -2223,62 +2310,20 @@ def apply_status_change(
+@@ -2223,62 +2368,20 @@ def apply_status_change(
      dest_path = prep.dest_path
      moving = dest_path.resolve() != rec.path.resolve()
  
@@ -20182,7 +20658,7 @@ index fe7f5d6a4..1243e0b4e 100644
 +    # carried by the `transition` event's `path` (spec 4.3).
      from agent_workflows import artifact_meta as _am
 -    from agent_workflows import lane_containment as _lc
--
+ 
 -    staged_root = _lc.companion_staged_records_root(repo_root)
 -    in_staged_lane = False
 -    if staged_root is not None:
@@ -20191,7 +20667,7 @@ index fe7f5d6a4..1243e0b4e 100644
 -            in_staged_lane = True
 -        except (OSError, ValueError):
 -            in_staged_lane = False
- 
+-
 -    sidecar = None
 -    if (
 -        not in_staged_lane
@@ -20226,8 +20702,9 @@ index fe7f5d6a4..1243e0b4e 100644
          prep.events,
 -        legacy_render=prep.render,
 -        repo_root=repo_root,
-         project_context=_am.legacy_context(repo_root),
+-        project_context=_am.legacy_context(repo_root),
 -        destination=dest_path,
++        project_context=_meta_context_for_record_path(repo_root, rec.path),
          actor=prep.event_actor,
          by_human=bool(getattr(args, "by_human", False)),
          overrides=prep.event_overrides or None,
@@ -20241,7 +20718,7 @@ index fe7f5d6a4..1243e0b4e 100644
  
      rewritten_citations: list[str] = []
      if (
-@@ -3676,18 +3721,15 @@ def run_set_command(
+@@ -3676,18 +3779,15 @@ def run_set_command(
      from agent_workflows import artifact_meta as _am
      from agent_workflows import check_engine as _ce
  
@@ -20269,7 +20746,7 @@ index fe7f5d6a4..1243e0b4e 100644
  
      backlog_close_verdicts: dict[Path, _ce.CloseVerdict] = {}
      for rec in matched_records:
-@@ -3701,7 +3743,7 @@ def run_set_command(
+@@ -3701,7 +3801,7 @@ def run_set_command(
          # Compute gate-relevant post-mutation item text for the predicate (E-02).
          # Ensures same-call de-gating (`--blocks-release -`) and same-call gate defaulting
          # are judged against the state the item will actually carry.
@@ -20278,7 +20755,7 @@ index fe7f5d6a4..1243e0b4e 100644
          if getattr(args, "priority", None) is not None:
              item_text = _render_gate_fields(
                  item_text, {"priority": getattr(args, "priority", None)}
-@@ -3753,7 +3795,7 @@ def run_set_command(
+@@ -3753,7 +3853,7 @@ def run_set_command(
              rec.path,
              norm_target,
              evidence=ev_arg,
@@ -20287,7 +20764,7 @@ index fe7f5d6a4..1243e0b4e 100644
              prior_priority=prior_prio,
              lane_carrier_ref=lane_carrier_ref,
              lane_carrier_path=lane_carrier_path,
-@@ -3965,7 +4007,9 @@ def run_set_command(
+@@ -3965,7 +4065,9 @@ def run_set_command(
                  continue
              if orch_rec.record_type != "plans":
                  continue
@@ -20298,7 +20775,7 @@ index fe7f5d6a4..1243e0b4e 100644
              orch_kind = (orch_doc.meta_fields.get("Kind") or "").strip().lower()
              if orch_kind != "orchestrator":
                  continue
-@@ -3987,7 +4031,10 @@ def run_set_command(
+@@ -3987,7 +4089,10 @@ def run_set_command(
                  if other_rec.path in refused_paths:
                      continue
                  if other_rec.record_type == "plans":
@@ -20310,7 +20787,7 @@ index fe7f5d6a4..1243e0b4e 100644
                      other_set_raw = (other_doc.meta_fields.get("Set") or "").strip()
                      other_setid = (
                          other_set_raw.split("(")[0].strip().split()[0].strip()
-@@ -4114,7 +4161,7 @@ def run_set_command(
+@@ -4114,7 +4219,7 @@ def run_set_command(
              return 0
          from agent_workflows import ipd_lint as _ipd_lint_sort
  
@@ -20319,7 +20796,7 @@ index fe7f5d6a4..1243e0b4e 100644
          return (
              1
              if (doc.meta_fields.get("Kind") or "").strip().lower() == "orchestrator"
-@@ -4336,7 +4383,7 @@ def run_set_command(
+@@ -4336,7 +4441,7 @@ def run_set_command(
      for rec in matched_records:
          old_text = rec.raw_text
          log_p = _log_path_for_record(rec, repo_root)
@@ -20328,7 +20805,7 @@ index fe7f5d6a4..1243e0b4e 100644
          res = apply_status_change(
              rec,
              target_status,
-@@ -4353,9 +4400,15 @@ def run_set_command(
+@@ -4353,9 +4458,15 @@ def run_set_command(
          if getattr(res, "unreviewed_overridden", False):
              unreviewed_overrides.append((dest_path, rec.id6 or dest_path.name))
          new_text = dest_path.read_text(encoding="utf-8") if dest_path.exists() else ""
@@ -20346,7 +20823,7 @@ index fe7f5d6a4..1243e0b4e 100644
              try:
                  dest_rel = (
                      dest_path.resolve().relative_to(repo_root.resolve()).as_posix()
-@@ -4370,7 +4423,7 @@ def run_set_command(
+@@ -4370,7 +4481,7 @@ def run_set_command(
                  touched_paths.append(src_rel)
              if dest_rel not in touched_paths:
                  touched_paths.append(dest_rel)
@@ -20355,7 +20832,7 @@ index fe7f5d6a4..1243e0b4e 100644
              # A log-format record's change lives in its event log; commit it with the file.
              try:
                  log_rel = log_p.resolve().relative_to(repo_root.resolve()).as_posix()
-@@ -4445,8 +4498,28 @@ def run_set_command(
+@@ -4445,8 +4556,28 @@ def run_set_command(
              orchestrator_next_actions.append(NextAction(command="", description=hint))
              continue
  
@@ -20385,7 +20862,7 @@ index fe7f5d6a4..1243e0b4e 100644
              proc = subprocess.run(
                  [
                      "git",
-@@ -4454,7 +4527,7 @@ def run_set_command(
+@@ -4454,7 +4585,7 @@ def run_set_command(
                      "status",
                      "--porcelain",
                      "--",
@@ -20394,7 +20871,7 @@ index fe7f5d6a4..1243e0b4e 100644
                  ],
                  cwd=repo_root,
                  capture_output=True,
-@@ -4484,12 +4557,10 @@ def run_set_command(
+@@ -4484,12 +4615,10 @@ def run_set_command(
          if _actor_problem is not None:
              raise ValueError(_actor_problem)
          msg = getattr(args, "message", None) or f"status set to {norm_stat}"
@@ -20411,7 +20888,7 @@ index fe7f5d6a4..1243e0b4e 100644
              [
                  {
                      "op": "note",
-@@ -4502,18 +4573,30 @@ def run_set_command(
+@@ -4502,18 +4631,30 @@ def run_set_command(
                  run_id=getattr(args, "run_id", None),
              ),
              by_human=bool(getattr(args, "by_human", False)),
@@ -44069,7 +44546,7 @@ index 954476f48..b6f2f3617 100644
              # Create a stray <target>/.aw/records/plans/pending/stray.ipd.md (gitignored by /records/)
              stray_plan = (
 diff --git a/tests/test_companion_ipd_lifecycle.py b/tests/test_companion_ipd_lifecycle.py
-index d25cae5a8..bdeb19ca9 100644
+index d25cae5a8..4ccc79d0e 100644
 --- a/tests/test_companion_ipd_lifecycle.py
 +++ b/tests/test_companion_ipd_lifecycle.py
 @@ -29,7 +29,7 @@ from agent_workflows import (
@@ -44317,7 +44794,95 @@ index d25cae5a8..bdeb19ca9 100644
                  self.assertIn("python3 verified VALUE == 2", exec_text)
  
                  # Companion advanced with a lifecycle commit; target did not gain any records commit.
-@@ -398,39 +490,37 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
+@@ -288,20 +380,22 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
+             td_path = Path(td)
+             target, companion, env = _provision_companion_repos(td_path)
+             records_root = companion / "records"
+-            plan_name = "20261124-cmpset-01-cmp301-isolated.ipd.md"
+-            pending_src = records_root / "plans" / "pending" / plan_name
+-            pending_src.write_text(
+-                _conforming_plan_text(id6="cmp301", status="approved"),
+-                encoding="utf-8",
+-            )
+-            comp_head_before = _commit_in_repo(
+-                companion,
+-                [f"records/plans/pending/{plan_name}"],
+-                "seed cmp301",
+-                env,
+-            )
+ 
+             with _patched_env(env):
++                pending_src = _write_conforming_plan(
++                    target, id6="cmp301", slug="isolated", status="approved"
++                )
++                plan_name = pending_src.name
++                comp_head_before = _commit_in_repo(
++                    companion,
++                    [
++                        f"records/plans/pending/{plan_name}",
++                        "records/meta/cmp301.jsonl",
++                    ],
++                    "seed cmp301",
++                    env,
++                )
++
+                 # 1. Begin on target main under isolated baseline.
+                 rc_begin, msg_begin = oc_runipd.driver_begin(
+                     target, "cmp301", "aw agy run model=test", isolated=True
+@@ -320,15 +414,25 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
+                 lane_code_head = _commit_in_repo(
+                     wt, ["app.py"], "work(cmp301): update VALUE = 2", env
+                 )
+-                staged.write_text(
+-                    _conforming_plan_text(
+-                        id6="cmp301",
+-                        status="approved",
+-                        performed=True,
+-                        evidence_line="lane verification passed (VALUE == 2)",
+-                    ),
+-                    encoding="utf-8",
++                staged_txt = staged.read_text(encoding="utf-8")
++                staged_txt = (
++                    staged_txt.replace("- [ ] E-01 ", "- [x] E-01 ", 1)
++                    .replace(
++                        "  - Execution state: pending",
++                        "  - Execution state: performed",
++                        1,
++                    )
++                    .replace(
++                        "- [ ] V-01 validates E-01", "- [x] V-01 validates E-01", 1
++                    )
++                    .replace(
++                        "  - Observed evidence:\n",
++                        "  - Observed evidence: lane verification passed (VALUE == 2)\n",
++                        1,
++                    )
++                    .replace("  - Result: pending", "  - Result: pass", 1)
+                 )
++                staged.write_text(staged_txt, encoding="utf-8")
+ 
+                 # 4. Driver self-finalize inside the lane worktree.
+                 runner_shared.sync_receipt_into_worktree(target, wt, "cmp301")
+@@ -352,7 +456,7 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
+                 self.assertTrue(lane_exec.is_file())
+                 self.assertFalse(staged.exists())
+                 self.assertIn(
+-                    "- Status: executed", lane_exec.read_text(encoding="utf-8")
++                    "status: executed", lane_exec.read_text(encoding="utf-8")
+                 )
+                 self.assertEqual(_git_head(wt, env), lane_code_head)
+                 self.assertFalse(_target_has_aw_records(wt, env))
+@@ -388,8 +492,8 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
+                 comp_exec = records_root / "plans" / "executed" / plan_name
+                 self.assertTrue(comp_exec.is_file())
+                 self.assertFalse(pending_src.exists())
++                assert_field(comp_exec, "status", "executed")
+                 comp_exec_text = comp_exec.read_text(encoding="utf-8")
+-                self.assertIn("- Status: executed", comp_exec_text)
+                 self.assertIn("lane verification passed (VALUE == 2)", comp_exec_text)
+                 self.assertNotEqual(_git_head(companion, env), comp_head_before)
+ 
+@@ -398,39 +502,37 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
              td_path = Path(td)
              target, companion, env = _provision_companion_repos(td_path)
              records_root = companion / "records"
@@ -44381,7 +44946,7 @@ index d25cae5a8..bdeb19ca9 100644
                  res = ipd_lifecycle.retire_orchestrator(
                      target,
                      orch_pending,
-@@ -445,8 +535,8 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
+@@ -445,8 +547,8 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
                  orch_exec = records_root / "plans" / "executed" / orch_name
                  self.assertTrue(orch_exec.is_file())
                  self.assertFalse(orch_pending.exists())
@@ -44391,7 +44956,7 @@ index d25cae5a8..bdeb19ca9 100644
                  self.assertIn(ipd_lifecycle.ROLLUP_SUPERSEDED_STATEMENT, orch_text)
  
                  self.assertNotEqual(_git_head(companion, env), comp_head_before)
-@@ -459,66 +549,58 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
+@@ -459,66 +561,58 @@ class TestCompanionIpdLifecycle(unittest.TestCase):
          with tempfile.TemporaryDirectory() as td:
              td_path = Path(td)
              target, companion, env = _provision_companion_repos(td_path)
@@ -44488,6 +45053,619 @@ index d25cae5a8..bdeb19ca9 100644
                  manifest = runner_shared.build_dynamic_manifest(
                      target, runner_shared.discover_plans(target)
                  )
+@@ -605,132 +699,151 @@ class CompanionPlanProductionTests(unittest.TestCase):
+             records_root = companion / "records"
+ 
+             bkl_name = "20261124-mux2cz-01-mux2cz-fix-pytest-import-order.backlog.md"
+-            bkl_rel = f"records/backlog/open/{bkl_name}"
+-            bkl_path = companion / bkl_rel
+-            bkl_path.parent.mkdir(parents=True, exist_ok=True)
+-            bkl_path.write_text(
+-                str(
+-                    RecordBuilder().backlog(
++            with _patched_env(env):
++                bkl_path = Path(
++                    RecordBuilder(target).backlog(
+                         title="Fix pytest import order",
+                         id6="mux2cz",
+                         set="mux2cz",
++                        slug="fix-pytest-import-order",
++                        when="2026-11-24",
+                         status="open",
+                         priority="medium",
+                         work_kind="chore",
+-                        text_only=True,
+                     )
+-                ),
+-                encoding="utf-8",
+-            )
+-            comp_head_before = _commit_in_repo(
+-                companion, [bkl_rel], "seed companion backlog mux2cz", env
+-            )
+-            main_head_before = _git_head(target, env)
+-
+-            run_dir = td_path / "run-20261124T151000Z-5555"
+-            run_dir.mkdir(parents=True, exist_ok=True)
+-            item: dict[str, object] = {
+-                "position": 1,
+-                "id6": "mux2cz",
+-                "setid": "mux2cz",
+-                "action": "plan",
+-                "artifact_type": "backlog",
+-                "initial_status": "open",
+-                "configured_file": f".aw/records/backlog/open/{bkl_name}",
+-                "status": "queued",
+-                "attempts": [],
+-            }
+-            state: dict[str, object] = {
+-                "run_id": run_dir.name,
+-                "repo": str(target),
+-                "queue": [item],
+-                "options": {
+-                    "isolate_worktree": True,
+-                    "self_finalize": True,
+-                },
+-            }
+-            observed: dict[str, object] = {}
+-
+-            def _fake_spawn_backlog_producer(
+-                prompt_path: Path,
+-                work_dir: Path | None,
+-                _tracker: object,
+-                _plan_path: Path,
+-                _attempt_no: int,
+-                _session_id: str | None,
+-                _use_continue: bool,
+-            ) -> tuple[int, str | None, Path, list[str]]:
+-                assert work_dir is not None
+-                wt = Path(work_dir)
+-                prompt_text = Path(prompt_path).read_text(encoding="utf-8")
+-                observed["outside"] = lane_containment.absolute_paths_outside_lane(
+-                    prompt_text, wt
+-                )
+-                observed["staged_bkl_exists"] = (
+-                    wt / ".aw" / "records" / "backlog" / "open" / bkl_name
+-                ).is_file()
+-
+-                # Verify `aw ipd scaffold` writes into the lane's `.aw/records/plans/pending/`,
+-                # NOT outside the lane into the live companion repo.
+-                scaffold_proc = subprocess.run(
+-                    [
+-                        "python3",
+-                        "-m",
+-                        "agent_workflows",
+-                        "ipd",
+-                        "scaffold",
+-                        "--title",
+-                        "Make pytest import checkout source",
+-                        "--author",
+-                        "tester",
+-                        "--set",
+-                        "mux2cz",
+-                        "--order",
+-                        "1",
+-                        "--from-backlog",
+-                        "mux2cz",
+-                        "--kind",
+-                        "child",
+-                        "--priority",
+-                        "medium",
+-                        "--work-kind",
+-                        "chore",
+-                        "--apply",
+-                    ],
+-                    cwd=str(wt),
+-                    env=env,
+-                    capture_output=True,
+-                    text=True,
+                 )
+-                observed["scaffold_rc"] = scaffold_proc.returncode
+-                observed["scaffold_stderr"] = scaffold_proc.stderr
+-                lane_pending = wt / ".aw" / "records" / "plans" / "pending"
+-                scaffolded = sorted(lane_pending.glob("*.ipd.md"))
+-                observed["scaffolded_count"] = len(scaffolded)
+-                observed["companion_plans_during_turn"] = list(
+-                    (records_root / "plans" / "pending").glob("*.ipd.md")
++                bkl_name = bkl_path.name
++                bkl_rel = f"records/backlog/open/{bkl_name}"
++                comp_head_before = _commit_in_repo(
++                    companion,
++                    [bkl_rel, "records/meta/mux2cz.jsonl"],
++                    "seed companion backlog mux2cz",
++                    env,
+                 )
+-                assert len(scaffolded) == 1, scaffold_proc.stdout + scaffold_proc.stderr
+-                plan_file = scaffolded[0]
+-                plan_id = plan_file.stem.split("-")[3]
+-                observed["produced_id6"] = plan_id
++                main_head_before = _git_head(target, env)
++
++                run_dir = td_path / "run-20261124T151000Z-5555"
++                run_dir.mkdir(parents=True, exist_ok=True)
++                item: dict[str, object] = {
++                    "position": 1,
++                    "id6": "mux2cz",
++                    "setid": "mux2cz",
++                    "action": "plan",
++                    "artifact_type": "backlog",
++                    "initial_status": "open",
++                    "configured_file": f".aw/records/backlog/open/{bkl_name}",
++                    "status": "queued",
++                    "attempts": [],
++                }
++                state: dict[str, object] = {
++                    "run_id": run_dir.name,
++                    "repo": str(target),
++                    "queue": [item],
++                    "options": {
++                        "isolate_worktree": True,
++                        "self_finalize": True,
++                    },
++                }
++                observed: dict[str, object] = {}
++
++                def _fake_spawn_backlog_producer(
++                    prompt_path: Path,
++                    work_dir: Path | None,
++                    _tracker: object,
++                    _plan_path: Path,
++                    _attempt_no: int,
++                    _session_id: str | None,
++                    _use_continue: bool,
++                ) -> tuple[int, str | None, Path, list[str]]:
++                    assert work_dir is not None
++                    wt = Path(work_dir)
++                    prompt_text = Path(prompt_path).read_text(encoding="utf-8")
++                    observed["outside"] = lane_containment.absolute_paths_outside_lane(
++                        prompt_text, wt
++                    )
++                    observed["staged_bkl_exists"] = (
++                        wt / ".aw" / "records" / "backlog" / "open" / bkl_name
++                    ).is_file()
+ 
+-                # Fill the scaffolded plan with conforming to-review content linked to mux2cz.
+-                plan_text = _conforming_plan_text(
+-                    id6=plan_id, setid="mux2cz", status="to-review"
+-                )
+-                plan_text = plan_text.replace(
+-                    "- Status: to-review\n",
+-                    "- Status: to-review\n- From-Backlog: mux2cz\n",
+-                    1,
+-                )
+-                plan_file.write_text(plan_text, encoding="utf-8")
++                    # Verify `aw ipd scaffold` writes into the lane's `.aw/records/plans/pending/`,
++                    # NOT outside the lane into the live companion repo.
++                    scaffold_proc = subprocess.run(
++                        [
++                            "python3",
++                            "-m",
++                            "agent_workflows",
++                            "ipd",
++                            "scaffold",
++                            "--title",
++                            "Make pytest import checkout source",
++                            "--author",
++                            "tester",
++                            "--set",
++                            "mux2cz",
++                            "--order",
++                            "1",
++                            "--from-backlog",
++                            "mux2cz",
++                            "--kind",
++                            "child",
++                            "--priority",
++                            "medium",
++                            "--work-kind",
++                            "chore",
++                            "--apply",
++                        ],
++                        cwd=str(wt),
++                        env=env,
++                        capture_output=True,
++                        text=True,
++                    )
++                    observed["scaffold_rc"] = scaffold_proc.returncode
++                    observed["scaffold_stderr"] = scaffold_proc.stderr
++                    lane_pending = wt / ".aw" / "records" / "plans" / "pending"
++                    scaffolded = sorted(lane_pending.glob("*.ipd.md"))
++                    observed["scaffolded_count"] = len(scaffolded)
++                    observed["companion_plans_during_turn"] = list(
++                        (records_root / "plans" / "pending").glob("*.ipd.md")
++                    )
++                    assert len(scaffolded) == 1, (
++                        scaffold_proc.stdout + scaffold_proc.stderr
++                    )
++                    plan_file = scaffolded[0]
++                    plan_id = plan_file.stem.split("-")[3]
++                    observed["produced_id6"] = plan_id
+ 
+-                log_p = run_dir / "mux2cz.log"
+-                log_p.write_text("produced plan\n", encoding="utf-8")
+-                return 0, "sess-mux2cz", log_p, ["fake-host"]
++                    # Fill the scaffolded plan with conforming to-review content linked to mux2cz
++                    # and update its lane-staged metadata log.
++                    from agent_workflows import artifact_meta as _meta
++                    from agent_workflows import status_set as _ss
++
++                    plan_text = _conforming_plan_text(
++                        id6=plan_id, setid="mux2cz", status="to-review"
++                    )
++                    plan_file.write_text(plan_text, encoding="utf-8")
++                    lane_meta_ctx = _ss._meta_context_for_record_path(wt, plan_file)
++                    res = _meta.append(
++                        plan_id,
++                        [
++                            {"op": "transition", "from": "draft", "to": "to-review"},
++                            {
++                                "op": "set",
++                                "fields": {
++                                    "scope_paths": "app.py",
++                                    "item_dependencies": "none",
++                                    "from_backlog": "mux2cz",
++                                },
++                            },
++                        ],
++                        project_context=lane_meta_ctx,
++                        actor={"tool": "test"},
++                    )
++                    assert res.get("committed"), res
++
++                    log_p = run_dir / "mux2cz.log"
++                    log_p.write_text("produced plan\n", encoding="utf-8")
++                    return 0, "sess-mux2cz", log_p, ["fake-host"]
+ 
+-            with _patched_env(env):
+                 runner_shared.execute_item_core(
+                     run_dir,
+                     state,
+@@ -745,52 +858,56 @@ class CompanionPlanProductionTests(unittest.TestCase):
+                     driver_module=oc_runipd,
+                 )
+ 
+-            self.assertEqual(observed.get("outside"), [])
+-            self.assertTrue(observed.get("staged_bkl_exists"))
+-            self.assertEqual(
+-                observed.get("scaffold_rc"), 0, observed.get("scaffold_stderr")
+-            )
+-            self.assertEqual(observed.get("scaffolded_count"), 1)
+-            self.assertEqual(observed.get("companion_plans_during_turn"), [])
+-            self.assertEqual(item.get("status"), "executed", item)
+-            self.assertTrue(item.get("prod_integrated"), item)
+-
+-            # Public target repo stays completely untouched and free of `.aw/records/**`.
+-            self.assertEqual(_git_head(target, env), main_head_before)
+-            self.assertFalse(_target_has_aw_records(target, env))
+-
+-            # Companion repo received ONE clean commit with the new plan AND graduated backlog move.
+-            self.assertNotEqual(_git_head(companion, env), comp_head_before)
+-            self.assertFalse(bkl_path.exists())
+-            grad_bkl = records_root / "backlog" / "graduated" / bkl_name
+-            self.assertTrue(grad_bkl.is_file())
+-            grad_text = grad_bkl.read_text(encoding="utf-8")
+-            self.assertIn("- Status: graduated", grad_text)
+-            self.assertIn("- Graduated-To: mux2cz", grad_text)
+-            produced_id6 = str(observed["produced_id6"])
+-            self.assertIn(produced_id6, grad_text)
+-            comp_plans = list(
+-                (records_root / "plans" / "pending").glob(f"*{produced_id6}*.ipd.md")
+-            )
+-            self.assertEqual(len(comp_plans), 1)
+-            self.assertIn(
+-                "- From-Backlog: mux2cz", comp_plans[0].read_text(encoding="utf-8")
+-            )
++                self.assertEqual(observed.get("outside"), [])
++                self.assertTrue(observed.get("staged_bkl_exists"))
++                self.assertEqual(
++                    observed.get("scaffold_rc"), 0, observed.get("scaffold_stderr")
++                )
++                self.assertEqual(observed.get("scaffolded_count"), 1)
++                self.assertEqual(observed.get("companion_plans_during_turn"), [])
++                self.assertEqual(item.get("status"), "executed", item)
++                self.assertTrue(item.get("prod_integrated"), item)
+ 
+-            # Companion working tree must have zero pending record or state/lock mutations
+-            # (ignoring runtime `records/runs/` created by the lock/runner).
+-            comp_status_lines = [
+-                line
+-                for line in subprocess.run(
+-                    ["git", "-C", str(companion), "status", "--porcelain"],
+-                    env=env,
+-                    capture_output=True,
+-                    text=True,
+-                    check=True,
+-                ).stdout.splitlines()
+-                if line.strip() and not line.strip().endswith("records/runs/")
+-            ]
+-            self.assertEqual(comp_status_lines, [], comp_status_lines)
++                # Public target repo stays completely untouched and free of `.aw/records/**`.
++                self.assertEqual(_git_head(target, env), main_head_before)
++                self.assertFalse(_target_has_aw_records(target, env))
++
++                # Companion working tree must have zero pending record or state/lock mutations
++                # (ignoring runtime `records/runs/` created by the lock/runner).
++                comp_status_lines = [
++                    line
++                    for line in subprocess.run(
++                        ["git", "-C", str(companion), "status", "--porcelain"],
++                        env=env,
++                        capture_output=True,
++                        text=True,
++                        check=True,
++                    ).stdout.splitlines()
++                    if line.strip() and not line.strip().endswith("records/runs/")
++                ]
++                self.assertEqual(comp_status_lines, [], comp_status_lines)
++
++                # Companion repo received ONE clean commit with the new plan AND graduated backlog move.
++                self.assertNotEqual(_git_head(companion, env), comp_head_before)
++                self.assertFalse(bkl_path.exists())
++                grad_bkl = records_root / "backlog" / "graduated" / bkl_name
++                self.assertTrue(grad_bkl.is_file())
++                assert_field(grad_bkl, "status", "graduated")
++                assert_field(grad_bkl, "graduated_to", "mux2cz")
++                produced_id6 = str(observed["produced_id6"])
++                self.assertIn(
++                    produced_id6,
++                    (records_root / "meta" / "mux2cz.jsonl").read_text(
++                        encoding="utf-8"
++                    ),
++                )
++                comp_plans = list(
++                    (records_root / "plans" / "pending").glob(
++                        f"*{produced_id6}*.ipd.md"
++                    )
++                )
++                self.assertEqual(len(comp_plans), 1)
++                assert_field(comp_plans[0], "from_backlog", "mux2cz")
+ 
+     def test_spec_production_in_isolated_companion_lane_discovers_transitions_and_routes(
+         self,
+@@ -800,81 +917,102 @@ class CompanionPlanProductionTests(unittest.TestCase):
+             target, companion, env = _provision_companion_repos(td_path)
+             records_root = companion / "records"
+ 
+-            spec_name = "20261124-spc777-01-spc777-companion-spec-prod.spec.md"
+-            spec_rel = f"records/specs/approved/{spec_name}"
+-            spec_path = companion / spec_rel
+-            spec_path.parent.mkdir(parents=True, exist_ok=True)
+-            spec_text = str(
+-                RecordBuilder().spec(
+-                    title="Companion spec production",
+-                    id6="spc777",
+-                    status="approved",
+-                    text_only=True,
++            with _patched_env(env):
++                spec_path = Path(
++                    RecordBuilder(target).spec(
++                        title="Companion spec production",
++                        id6="spc777",
++                        set="spc777",
++                        slug="companion-spec-prod",
++                        when="2026-11-24",
++                        status="approved",
++                        disposition="approved",
++                    )
+                 )
+-            )
+-            spec_path.write_text(spec_text, encoding="utf-8")
+-            comp_head_before = _commit_in_repo(
+-                companion, [spec_rel], "seed companion approved spec spc777", env
+-            )
+-            main_head_before = _git_head(target, env)
+-
+-            run_dir = td_path / "run-20261124T152000Z-6666"
+-            run_dir.mkdir(parents=True, exist_ok=True)
+-            item: dict[str, object] = {
+-                "position": 1,
+-                "id6": "spc777",
+-                "setid": "spc777",
+-                "action": "plan",
+-                "artifact_type": "spec",
+-                "initial_status": "approved",
+-                "configured_file": f".aw/records/specs/approved/{spec_name}",
+-                "status": "queued",
+-                "attempts": [],
+-            }
+-            state: dict[str, object] = {
+-                "run_id": run_dir.name,
+-                "repo": str(target),
+-                "queue": [item],
+-                "options": {
+-                    "isolate_worktree": True,
+-                    "self_finalize": True,
+-                },
+-            }
+-
+-            def _fake_spawn_spec_producer(
+-                _prompt_path: Path,
+-                work_dir: Path | None,
+-                _tracker: object,
+-                _plan_path: Path,
+-                _attempt_no: int,
+-                _session_id: str | None,
+-                _use_continue: bool,
+-            ) -> tuple[int, str | None, Path, list[str]]:
+-                assert work_dir is not None
+-                wt = Path(work_dir)
+-                plan_path = (
+-                    wt
+-                    / ".aw"
+-                    / "records"
+-                    / "plans"
+-                    / "pending"
+-                    / "20261124-spc777-01-pln777-implement-companion-spec.ipd.md"
+-                )
+-                plan_path.parent.mkdir(parents=True, exist_ok=True)
+-                plan_text = _conforming_plan_text(
+-                    id6="pln777", setid="spc777", status="to-review"
+-                )
+-                plan_text = plan_text.replace(
+-                    "- Status: to-review\n",
+-                    "- Status: to-review\n- From-Spec: spc777\n",
+-                    1,
+-                )
+-                plan_path.write_text(plan_text, encoding="utf-8")
+-                log_p = run_dir / "spc777.log"
+-                log_p.write_text("produced spec plan\n", encoding="utf-8")
+-                return 0, "sess-spc777", log_p, ["fake-host"]
++                spec_name = spec_path.name
++                spec_rel = f"records/specs/approved/{spec_name}"
++                comp_head_before = _commit_in_repo(
++                    companion,
++                    [spec_rel, "records/meta/spc777.jsonl"],
++                    "seed companion approved spec spc777",
++                    env,
++                )
++                main_head_before = _git_head(target, env)
++
++                run_dir = td_path / "run-20261124T152000Z-6666"
++                run_dir.mkdir(parents=True, exist_ok=True)
++                item: dict[str, object] = {
++                    "position": 1,
++                    "id6": "spc777",
++                    "setid": "spc777",
++                    "action": "plan",
++                    "artifact_type": "spec",
++                    "initial_status": "approved",
++                    "configured_file": f".aw/records/specs/approved/{spec_name}",
++                    "status": "queued",
++                    "attempts": [],
++                }
++                state: dict[str, object] = {
++                    "run_id": run_dir.name,
++                    "repo": str(target),
++                    "queue": [item],
++                    "options": {
++                        "isolate_worktree": True,
++                        "self_finalize": True,
++                    },
++                }
++
++                def _fake_spawn_spec_producer(
++                    _prompt_path: Path,
++                    work_dir: Path | None,
++                    _tracker: object,
++                    _plan_path: Path,
++                    _attempt_no: int,
++                    _session_id: str | None,
++                    _use_continue: bool,
++                ) -> tuple[int, str | None, Path, list[str]]:
++                    assert work_dir is not None
++                    wt = Path(work_dir)
++                    from agent_workflows import artifact_meta as _meta
++                    from agent_workflows import status_set as _ss
++
++                    plan_rel = "plans/pending/20261124-spc777-01-pln777-implement-companion-spec.ipd.md"
++                    plan_path = wt / ".aw" / "records" / plan_rel
++                    plan_path.parent.mkdir(parents=True, exist_ok=True)
++                    lane_meta_ctx = _ss._meta_context_for_record_path(wt, plan_path)
++                    raw_body = _conforming_plan_text(
++                        id6="pln777", setid="spc777", status="to-review"
++                    )
++                    # Strip leading frontmatter/banner so artifact_meta.create renders cleanly
++                    h1_idx = raw_body.find("# IPD:")
++                    body = raw_body[h1_idx:] if h1_idx >= 0 else raw_body
++                    _meta.create(
++                        "pln777",
++                        "ipd",
++                        {
++                            "status": "to-review",
++                            "title": "Implement companion spec",
++                            "plan_role": "child",
++                            "set": "spc777",
++                            "order": 1,
++                            "work_kind": "chore",
++                            "priority": "medium",
++                            "scope_paths": "app.py",
++                            "item_dependencies": "none",
++                            "from_spec": "spc777",
++                            "author": "tester",
++                            "highest_e_allocated": "01",
++                        },
++                        body,
++                        destination=plan_rel,
++                        project_context=lane_meta_ctx,
++                        actor={"tool": "test"},
++                        message="created.",
++                    )
++                    log_p = run_dir / "spc777.log"
++                    log_p.write_text("produced spec plan\n", encoding="utf-8")
++                    return 0, "sess-spc777", log_p, ["fake-host"]
+ 
+-            with _patched_env(env):
+                 runner_shared.execute_item_core(
+                     run_dir,
+                     state,
+@@ -889,38 +1027,37 @@ class CompanionPlanProductionTests(unittest.TestCase):
+                     driver_module=oc_runipd,
+                 )
+ 
+-            self.assertEqual(item.get("status"), "executed", item)
+-            self.assertTrue(item.get("prod_integrated"), item)
+-            self.assertEqual(_git_head(target, env), main_head_before)
+-            self.assertFalse(_target_has_aw_records(target, env))
+-            self.assertNotEqual(_git_head(companion, env), comp_head_before)
++                self.assertEqual(item.get("status"), "executed", item)
++                self.assertTrue(item.get("prod_integrated"), item)
++                self.assertEqual(_git_head(target, env), main_head_before)
++                self.assertFalse(_target_has_aw_records(target, env))
++                self.assertNotEqual(_git_head(companion, env), comp_head_before)
+ 
+-            self.assertFalse(spec_path.exists())
+-            impl_spec = records_root / "specs" / "implementing" / spec_name
+-            self.assertTrue(impl_spec.is_file())
+-            self.assertIn(
+-                "- Status: implementing", impl_spec.read_text(encoding="utf-8")
+-            )
+-            self.assertTrue(
+-                (
+-                    records_root
+-                    / "plans"
+-                    / "pending"
+-                    / "20261124-spc777-01-pln777-implement-companion-spec.ipd.md"
+-                ).is_file()
+-            )
+-            comp_status_lines = [
+-                line
+-                for line in subprocess.run(
+-                    ["git", "-C", str(companion), "status", "--porcelain"],
+-                    env=env,
+-                    capture_output=True,
+-                    text=True,
+-                    check=True,
+-                ).stdout.splitlines()
+-                if line.strip() and not line.strip().endswith("records/runs/")
+-            ]
+-            self.assertEqual(comp_status_lines, [], comp_status_lines)
++                comp_status_lines = [
++                    line
++                    for line in subprocess.run(
++                        ["git", "-C", str(companion), "status", "--porcelain"],
++                        env=env,
++                        capture_output=True,
++                        text=True,
++                        check=True,
++                    ).stdout.splitlines()
++                    if line.strip() and not line.strip().endswith("records/runs/")
++                ]
++                self.assertEqual(comp_status_lines, [], comp_status_lines)
++
++                self.assertFalse(spec_path.exists())
++                impl_spec = records_root / "specs" / "implementing" / spec_name
++                self.assertTrue(impl_spec.is_file())
++                assert_field(impl_spec, "status", "implementing")
++                self.assertTrue(
++                    (
++                        records_root
++                        / "plans"
++                        / "pending"
++                        / "20261124-spc777-01-pln777-implement-companion-spec.ipd.md"
++                    ).is_file()
++                )
+ 
+     def test_resolve_companion_lane_path_does_not_resurrect_moved_baseline_artifact(
+         self,
 diff --git a/tests/test_companion_record_owner_root.py b/tests/test_companion_record_owner_root.py
 index a361e8c03..9a7144b57 100644
 --- a/tests/test_companion_record_owner_root.py
@@ -44619,10 +45797,62 @@ index a361e8c03..9a7144b57 100644
  
  def test_review_stale_advisory_still_fires_for_companion_git_record(
 diff --git a/tests/test_companion_runner_integration.py b/tests/test_companion_runner_integration.py
-index fdc23bae8..96ff0bee2 100644
+index fdc23bae8..4929a9f95 100644
 --- a/tests/test_companion_runner_integration.py
 +++ b/tests/test_companion_runner_integration.py
-@@ -109,6 +109,7 @@ def _provision_companion_repos(
+@@ -28,7 +28,50 @@ from agent_workflows import (
+ )
+ from tests import support
+ from tests.support import init_repo
+-from tests.record_builder import RecordBuilder
++from tests.record_builder import RecordBuilder, assert_field
++
++
++def _transition_staged_record(
++    wt: Path,
++    staged_path: Path,
++    id6: str,
++    *,
++    from_status: str = "to-review",
++    to_status: str = "reviewed",
++    readiness: str | None = "go-pending-approval",
++) -> None:
++    """Apply a log-format transition to a companion-staged record inside ``wt``."""
++    from agent_workflows import artifact_meta as _meta
++    from agent_workflows import status_set as _ss
++
++    lane_ctx = _ss._meta_context_for_record_path(wt, staged_path)
++    events: list[dict[str, Any]] = [
++        {
++            "op": "transition",
++            "from": from_status,
++            "to": to_status,
++            "message": "/plan-review (test): APPROVED",
++        }
++    ]
++    if readiness is not None:
++        events.append(
++            {
++                "op": "review",
++                "review_kind": "gate",
++                "reviewer": "test",
++                "round": 1,
++                "verdict": "APPROVE",
++                "readiness": readiness,
++                "message": "APPROVED",
++            }
++        )
++    res = _meta.append(
++        id6,
++        events,
++        project_context=lane_ctx,
++        actor={"tool": "test"},
++    )
++    assert res.get("committed"), res
+ 
+ 
+ def _make_env(tmp_root: Path) -> dict[str, str]:
+@@ -109,6 +152,7 @@ def _provision_companion_repos(
  
      proj_data = {
          "schema_version": 2,
@@ -44630,7 +45860,7 @@ index fdc23bae8..96ff0bee2 100644
          "preset": "public-target-private-companion",
          "delivery_mode": "tracked",
          "records_backend": "companion",
-@@ -272,6 +273,90 @@ def _plan_text(
+@@ -272,6 +316,90 @@ def _plan_text(
      )
  
  
@@ -44721,7 +45951,447 @@ index fdc23bae8..96ff0bee2 100644
  def _git_head(repo: Path, env: dict[str, str]) -> str:
      return subprocess.run(
          ["git", "-C", str(repo), "rev-parse", "HEAD"],
-@@ -857,42 +942,30 @@ class CompanionCarrierCheckTests(unittest.TestCase):
+@@ -537,110 +665,104 @@ class CompanionPromptPurityTests(unittest.TestCase):
+             td_path = Path(td)
+             target, companion, env = _provision_companion_repos(td_path)
+             records_root = companion / "records"
+-            plan_src = (
+-                records_root
+-                / "plans"
+-                / "pending"
+-                / "20261121-cmpset-01-dsp001-dispatch.ipd.md"
+-            )
+-            plan_src.write_text(_plan_text(id6="dsp001"), encoding="utf-8")
+-            subprocess.run(
+-                [
+-                    "git",
+-                    "-C",
+-                    str(companion),
+-                    "add",
+-                    "--",
+-                    "records/plans/pending/20261121-cmpset-01-dsp001-dispatch.ipd.md",
+-                ],
+-                env=env,
+-                check=True,
+-                capture_output=True,
+-            )
+-            subprocess.run(
+-                ["git", "-C", str(companion), "commit", "-m", "seed dispatch plan"],
+-                env=env,
+-                check=True,
+-                capture_output=True,
+-            )
+ 
+-            run_dir = td_path / "run-20261121T151000Z-7777"
+-            run_dir.mkdir(parents=True, exist_ok=True)
+-            item: dict[str, Any] = {
+-                "position": 1,
+-                "id6": "dsp001",
+-                "setid": "cmpset",
+-                "action": "review",
+-                "artifact_type": "ipd",
+-                "configured_file": ".aw/records/plans/pending/20261121-cmpset-01-dsp001-dispatch.ipd.md",
+-                "status": "queued",
+-                "attempts": [],
+-            }
+-            state: dict[str, Any] = {
+-                "run_id": run_dir.name,
+-                "repo": str(target),
+-                "queue": [item],
+-                "options": {
+-                    "isolate_worktree": True,
+-                    "self_finalize": True,
+-                    "review_mode": "single",
+-                },
+-            }
+-            main_head_before = _git_head(target, env)
+-            comp_head_before = _git_head(companion, env)
+-            observed: dict[str, Any] = {}
+-
+-            def _fake_spawn_executor(
+-                prompt_path: Path,
+-                work_dir: Path | None,
+-                _tracker: Any,
+-                _plan_path: Path,
+-                _attempt_no: int,
+-                _session_id: str | None,
+-                _use_continue: bool,
+-            ) -> tuple[int, str | None, Path, list[str]]:
+-                assert work_dir is not None
+-                prompt_text = Path(prompt_path).read_text(encoding="utf-8")
+-                observed["prompt_text"] = prompt_text
+-                observed["work_dir"] = Path(work_dir)
+-                observed["outside"] = lane_containment.absolute_paths_outside_lane(
+-                    prompt_text, Path(work_dir)
+-                )
+-                observed["sealed"] = lane_containment.verify_lane_input_seal(
+-                    Path(work_dir), revision=1
+-                ).sealed
+-                staged_p = (
+-                    Path(work_dir)
+-                    / ".aw"
+-                    / "records"
+-                    / "plans"
+-                    / "pending"
+-                    / "20261121-cmpset-01-dsp001-dispatch.ipd.md"
+-                )
+-                staged_p.write_text(
+-                    _plan_text(id6="dsp001", status="reviewed"), encoding="utf-8"
+-                )
+-                rev_p = (
+-                    Path(work_dir)
+-                    / ".aw"
+-                    / "records"
+-                    / "reviews"
+-                    / "20261121-cmpset-01-dsp001-dispatch.review.md"
++            with _patched_env(env):
++                plan_src = _write_sample_plan(target, id6="dsp001", slug="dispatch")
++                subprocess.run(
++                    [
++                        "git",
++                        "-C",
++                        str(companion),
++                        "add",
++                        "--",
++                        f"records/plans/pending/{plan_src.name}",
++                        "records/meta/dsp001.jsonl",
++                    ],
++                    env=env,
++                    check=True,
++                    capture_output=True,
+                 )
+-                rev_p.parent.mkdir(parents=True, exist_ok=True)
+-                rev_p.write_text(
+-                    str(
+-                        RecordBuilder().review(
+-                            subject="dsp001", verdict="APPROVE", text_only=True
+-                        )
+-                    ),
+-                    encoding="utf-8",
++                subprocess.run(
++                    ["git", "-C", str(companion), "commit", "-m", "seed dispatch plan"],
++                    env=env,
++                    check=True,
++                    capture_output=True,
+                 )
+-                log_p = run_dir / "dsp001.log"
+-                log_p.write_text("AW-REVIEW: DONE\n", encoding="utf-8")
+-                return 0, "sess-dsp001", log_p, ["fake-host"]
+ 
+-            with _patched_env(env):
++                run_dir = td_path / "run-20261121T151000Z-7777"
++                run_dir.mkdir(parents=True, exist_ok=True)
++                item: dict[str, Any] = {
++                    "position": 1,
++                    "id6": "dsp001",
++                    "setid": "cmpset",
++                    "action": "review",
++                    "artifact_type": "ipd",
++                    "configured_file": f".aw/records/plans/pending/{plan_src.name}",
++                    "status": "queued",
++                    "attempts": [],
++                }
++                state: dict[str, Any] = {
++                    "run_id": run_dir.name,
++                    "repo": str(target),
++                    "queue": [item],
++                    "options": {
++                        "isolate_worktree": True,
++                        "self_finalize": True,
++                        "review_mode": "single",
++                    },
++                }
++                main_head_before = _git_head(target, env)
++                comp_head_before = _git_head(companion, env)
++                observed: dict[str, Any] = {}
++
++                def _fake_spawn_executor(
++                    prompt_path: Path,
++                    work_dir: Path | None,
++                    _tracker: Any,
++                    _plan_path: Path,
++                    _attempt_no: int,
++                    _session_id: str | None,
++                    _use_continue: bool,
++                ) -> tuple[int, str | None, Path, list[str]]:
++                    assert work_dir is not None
++                    prompt_text = Path(prompt_path).read_text(encoding="utf-8")
++                    observed["prompt_text"] = prompt_text
++                    observed["work_dir"] = Path(work_dir)
++                    observed["outside"] = lane_containment.absolute_paths_outside_lane(
++                        prompt_text, Path(work_dir)
++                    )
++                    observed["sealed"] = lane_containment.verify_lane_input_seal(
++                        Path(work_dir), revision=1
++                    ).sealed
++                    staged_p = (
++                        Path(work_dir)
++                        / ".aw"
++                        / "records"
++                        / "plans"
++                        / "pending"
++                        / plan_src.name
++                    )
++                    _transition_staged_record(Path(work_dir), staged_p, "dsp001")
++                    rev_p = (
++                        Path(work_dir)
++                        / ".aw"
++                        / "records"
++                        / "reviews"
++                        / "20261121-cmpset-01-dsp001-dispatch.review.md"
++                    )
++                    rev_p.parent.mkdir(parents=True, exist_ok=True)
++                    rev_p.write_text(
++                        str(
++                            RecordBuilder().review(
++                                subject="dsp001", verdict="APPROVE", text_only=True
++                            )
++                        ),
++                        encoding="utf-8",
++                    )
++                    log_p = run_dir / "dsp001.log"
++                    log_p.write_text("AW-REVIEW: DONE\n", encoding="utf-8")
++                    return 0, "sess-dsp001", log_p, ["fake-host"]
++
+                 runner_shared.execute_item_core(
+                     run_dir,
+                     state,
+@@ -655,20 +777,20 @@ class CompanionPromptPurityTests(unittest.TestCase):
+                     driver_module=oc_runipd,
+                 )
+ 
+-            self.assertEqual(observed.get("outside"), [])
+-            self.assertNotIn(str(companion), observed.get("prompt_text", ""))
+-            self.assertTrue(observed.get("sealed"))
+-            self.assertTrue(item.get("review_integrated"), item)
+-            self.assertEqual(_git_head(target, env), main_head_before)
+-            self.assertNotEqual(_git_head(companion, env), comp_head_before)
+-            self.assertIn("- Status: reviewed", plan_src.read_text(encoding="utf-8"))
+-            self.assertTrue(
+-                (
+-                    records_root
+-                    / "reviews"
+-                    / "20261121-cmpset-01-dsp001-dispatch.review.md"
+-                ).is_file()
+-            )
++                self.assertEqual(observed.get("outside"), [])
++                self.assertNotIn(str(companion), observed.get("prompt_text", ""))
++                self.assertTrue(observed.get("sealed"))
++                self.assertTrue(item.get("review_integrated"), item)
++                self.assertEqual(_git_head(target, env), main_head_before)
++                self.assertNotEqual(_git_head(companion, env), comp_head_before)
++                assert_field(plan_src, "status", "reviewed")
++                self.assertTrue(
++                    (
++                        records_root
++                        / "reviews"
++                        / "20261121-cmpset-01-dsp001-dispatch.review.md"
++                    ).is_file()
++                )
+ 
+     def test_companion_retry_preserves_staged_edits_and_spec_reconcile_reads_staged_copy(
+         self,
+@@ -677,93 +799,84 @@ class CompanionPromptPurityTests(unittest.TestCase):
+             td_path = Path(td)
+             target, companion, env = _provision_companion_repos(td_path)
+             records_root = companion / "records"
+-            plan_src = (
+-                records_root
+-                / "plans"
+-                / "pending"
+-                / "20261121-cmpset-01-rty001-retry.ipd.md"
+-            )
+-            plan_src.write_text(_plan_text(id6="rty001"), encoding="utf-8")
+-            spec_src = (
+-                records_root / "specs" / "20261121-spc111-01-spc111-sample.spec.md"
+-            )
+-            spec_src.write_text(
+-                RecordBuilder().spec(
+-                    title="sample", id6="spc111", status="to-review", text_only=True
+-                ),
+-                encoding="utf-8",
+-            )
+-            run_dir = td_path / "run-20261121T152000Z-8888"
+-            run_dir.mkdir(parents=True, exist_ok=True)
+-            item: dict[str, Any] = {
+-                "position": 1,
+-                "id6": "rty001",
+-                "setid": "cmpset",
+-                "action": "review",
+-                "artifact_type": "ipd",
+-                "configured_file": ".aw/records/plans/pending/20261121-cmpset-01-rty001-retry.ipd.md",
+-                "status": "queued",
+-                "attempts": [],
+-            }
+-            state: dict[str, Any] = {
+-                "run_id": run_dir.name,
+-                "repo": str(target),
+-                "queue": [item],
+-                "options": {
+-                    "isolate_worktree": True,
+-                    "self_finalize": True,
+-                    "review_mode": "single",
+-                },
+-            }
+-            seen_on_attempt: dict[int, str] = {}
+-
+-            def _fake_spawn_retry(
+-                _prompt_path: Path,
+-                work_dir: Path | None,
+-                _tracker: Any,
+-                _plan_path: Path,
+-                attempt_no: int,
+-                _session_id: str | None,
+-                _use_continue: bool,
+-            ) -> tuple[int, str | None, Path, list[str]]:
+-                assert work_dir is not None
+-                staged_p = (
+-                    Path(work_dir)
+-                    / ".aw"
+-                    / "records"
+-                    / "plans"
+-                    / "pending"
+-                    / "20261121-cmpset-01-rty001-retry.ipd.md"
+-                )
+-                seen_on_attempt[attempt_no] = staged_p.read_text(encoding="utf-8")
+-                log_p = run_dir / f"rty001-a{attempt_no}.log"
+-                if attempt_no == 1:
+-                    staged_p.write_text(
+-                        _plan_text(
+-                            id6="rty001",
+-                            status="to-review",
+-                            extra_history="- 2026-11-21 partial-attempt-1: preserved",
+-                        ),
+-                        encoding="utf-8",
++
++            with _patched_env(env):
++                plan_src = _write_sample_plan(target, id6="rty001", slug="retry")
++                spec_src = Path(
++                    RecordBuilder(target).spec(
++                        title="sample",
++                        id6="spc111",
++                        set="spc111",
++                        slug="sample",
++                        when="2026-11-21",
++                        status="to-review",
+                     )
+-                    log_p.write_text("partial\n", encoding="utf-8")
+-                    return 1, "sess-rty1", log_p, ["fake-host"]
+-                staged_p.write_text(
+-                    _plan_text(id6="rty001", status="reviewed"), encoding="utf-8"
+-                )
+-                rev_p = (
+-                    Path(work_dir)
+-                    / ".aw"
+-                    / "records"
+-                    / "reviews"
+-                    / "20261121-cmpset-01-rty001-retry.review.md"
+                 )
+-                rev_p.parent.mkdir(parents=True, exist_ok=True)
+-                rev_p.write_text("# Review\n", encoding="utf-8")
+-                log_p.write_text("AW-REVIEW: DONE\n", encoding="utf-8")
+-                return 0, "sess-rty1", log_p, ["fake-host"]
++                run_dir = td_path / "run-20261121T152000Z-8888"
++                run_dir.mkdir(parents=True, exist_ok=True)
++                item: dict[str, Any] = {
++                    "position": 1,
++                    "id6": "rty001",
++                    "setid": "cmpset",
++                    "action": "review",
++                    "artifact_type": "ipd",
++                    "configured_file": f".aw/records/plans/pending/{plan_src.name}",
++                    "status": "queued",
++                    "attempts": [],
++                }
++                state: dict[str, Any] = {
++                    "run_id": run_dir.name,
++                    "repo": str(target),
++                    "queue": [item],
++                    "options": {
++                        "isolate_worktree": True,
++                        "self_finalize": True,
++                        "review_mode": "single",
++                    },
++                }
++                seen_on_attempt: dict[int, str] = {}
++
++                def _fake_spawn_retry(
++                    _prompt_path: Path,
++                    work_dir: Path | None,
++                    _tracker: Any,
++                    _plan_path: Path,
++                    attempt_no: int,
++                    _session_id: str | None,
++                    _use_continue: bool,
++                ) -> tuple[int, str | None, Path, list[str]]:
++                    assert work_dir is not None
++                    staged_p = (
++                        Path(work_dir)
++                        / ".aw"
++                        / "records"
++                        / "plans"
++                        / "pending"
++                        / plan_src.name
++                    )
++                    seen_on_attempt[attempt_no] = staged_p.read_text(encoding="utf-8")
++                    log_p = run_dir / f"rty001-a{attempt_no}.log"
++                    if attempt_no == 1:
++                        staged_p.write_text(
++                            seen_on_attempt[attempt_no]
++                            + "\n<!-- partial-attempt-1: preserved -->\n",
++                            encoding="utf-8",
++                        )
++                        log_p.write_text("partial\n", encoding="utf-8")
++                        return 1, "sess-rty1", log_p, ["fake-host"]
++                    _transition_staged_record(Path(work_dir), staged_p, "rty001")
++                    rev_p = (
++                        Path(work_dir)
++                        / ".aw"
++                        / "records"
++                        / "reviews"
++                        / "20261121-cmpset-01-rty001-retry.review.md"
++                    )
++                    rev_p.parent.mkdir(parents=True, exist_ok=True)
++                    rev_p.write_text("# Review\n", encoding="utf-8")
++                    log_p.write_text("AW-REVIEW: DONE\n", encoding="utf-8")
++                    return 0, "sess-rty1", log_p, ["fake-host"]
+ 
+-            with _patched_env(env):
+                 runner_shared.execute_item_core(
+                     run_dir,
+                     state,
+@@ -800,11 +913,8 @@ class CompanionPromptPurityTests(unittest.TestCase):
+                 staged_spec = lane_containment.stage_companion_lane_artifact(
+                     wt_spec, spec_src, records_root
+                 )
+-                staged_spec.write_text(
+-                    RecordBuilder().spec(
+-                        title="sample", id6="spc111", status="reviewed", text_only=True
+-                    ),
+-                    encoding="utf-8",
++                _transition_staged_record(
++                    wt_spec, staged_spec, "spc111", readiness=None
+                 )
+                 lane_rev = (
+                     wt_spec
+@@ -831,12 +941,15 @@ class CompanionPromptPurityTests(unittest.TestCase):
+                     ),
+                     encoding="utf-8",
+                 )
++                spec_rel_logical = (
++                    ".aw/records/" + spec_src.relative_to(records_root).as_posix()
++                )
+                 spec_item = {
+                     "position": 2,
+                     "id6": "spc111",
+                     "action": "review",
+                     "artifact_type": "spec",
+-                    "configured_file": ".aw/records/specs/20261121-spc111-01-spc111-sample.spec.md",
++                    "configured_file": spec_rel_logical,
+                 }
+                 disp, _ = runner_shared.reconcile_disposition(
+                     target, spec_item, run_dir, exit_code=0, plan_repo=wt_spec
+@@ -857,42 +970,30 @@ class CompanionCarrierCheckTests(unittest.TestCase):
              records_root = companion / "records"
  
              # Sibling pending carrier and executed evidence live in companion
@@ -44787,7 +46457,7 @@ index fdc23bae8..96ff0bee2 100644
                  staged = lane_containment.stage_companion_lane_artifact(
                      wt, plan_src, records_root
                  )
-@@ -924,7 +997,9 @@ class CompanionCarrierCheckTests(unittest.TestCase):
+@@ -924,7 +1025,9 @@ class CompanionCarrierCheckTests(unittest.TestCase):
                  # Nonexistent carrier fails at error severity
                  bad_deferred = "- Missing follow-up.\n  - Carrier: zzz999"
                  staged.write_text(
@@ -44798,7 +46468,200 @@ index fdc23bae8..96ff0bee2 100644
                      encoding="utf-8",
                  )
                  bad_ok, bad_reason = runner_shared.check_review_lane_artifacts(
-@@ -1187,24 +1262,20 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+@@ -949,50 +1052,47 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+             wt, handle = _add_lane_worktree(target, "rev001", env)
+             records_root = companion / "records"
+ 
+-            plan_src = (
+-                records_root
+-                / "plans"
+-                / "pending"
+-                / "20261121-cmpset-01-rev001-sample.ipd.md"
+-            )
+-            plan_src.write_text(_plan_text(id6="rev001"), encoding="utf-8")
+-            untouched_src = (
+-                records_root
+-                / "plans"
+-                / "pending"
+-                / "20261121-cmpset-02-unt002-untouched.ipd.md"
+-            )
+-            untouched_src.write_text(
+-                _plan_text(id6="unt002", order=2), encoding="utf-8"
+-            )
+-            subprocess.run(
+-                [
+-                    "git",
+-                    "-C",
+-                    str(companion),
+-                    "add",
+-                    "--",
+-                    "records/plans/pending/20261121-cmpset-01-rev001-sample.ipd.md",
+-                    "records/plans/pending/20261121-cmpset-02-unt002-untouched.ipd.md",
+-                ],
+-                env=env,
+-                check=True,
+-                capture_output=True,
+-            )
+-            subprocess.run(
+-                ["git", "-C", str(companion), "commit", "-m", "seed companion plans"],
+-                env=env,
+-                check=True,
+-                capture_output=True,
+-            )
+-            # Unrelated untracked file in companion must never be swept into the commit
+-            unrelated = records_root / "unrelated.md"
+-            unrelated.write_text("do not commit me\n", encoding="utf-8")
++            with _patched_env(env):
++                plan_src = _write_sample_plan(target, id6="rev001", slug="sample")
++                untouched_src = _write_sample_plan(
++                    target, id6="unt002", order=2, slug="untouched"
++                )
++                subprocess.run(
++                    [
++                        "git",
++                        "-C",
++                        str(companion),
++                        "add",
++                        "--",
++                        f"records/plans/pending/{plan_src.name}",
++                        f"records/plans/pending/{untouched_src.name}",
++                        "records/meta/rev001.jsonl",
++                        "records/meta/unt002.jsonl",
++                    ],
++                    env=env,
++                    check=True,
++                    capture_output=True,
++                )
++                subprocess.run(
++                    [
++                        "git",
++                        "-C",
++                        str(companion),
++                        "commit",
++                        "-m",
++                        "seed companion plans",
++                    ],
++                    env=env,
++                    check=True,
++                    capture_output=True,
++                )
++                # Unrelated untracked file in companion must never be swept into the commit
++                unrelated = records_root / "unrelated.md"
++                unrelated.write_text("do not commit me\n", encoding="utf-8")
+ 
+-            main_head_before = _git_head(target, env)
+-            comp_head_before = _git_head(companion, env)
++                main_head_before = _git_head(target, env)
++                comp_head_before = _git_head(companion, env)
+ 
+-            with _patched_env(env):
+                 staged = lane_containment.stage_companion_lane_artifact(
+                     wt, plan_src, records_root
+                 )
+@@ -1000,12 +1100,8 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+                     wt, untouched_src, records_root
+                 )
+                 # Simulate review turn updating the staged plan and creating a .review.md
+-                revised_text = _plan_text(
+-                    id6="rev001",
+-                    status="reviewed",
+-                    extra_history="- 2026-11-21 /plan-review (test): APPROVED",
+-                )
+-                staged.write_text(revised_text, encoding="utf-8")
++                _transition_staged_record(wt, staged, "rev001")
++                revised_text = staged.read_text(encoding="utf-8")
+                 review_file = (
+                     wt
+                     / ".aw"
+@@ -1039,6 +1135,13 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+ 
+                 # Companion files updated and path-scoped commit created
+                 self.assertEqual(plan_src.read_text(encoding="utf-8"), revised_text)
++                from agent_workflows import artifact_meta as _am
++
++                with _am.ephemeral_if_uninitialized():
++                    rev_state = _am.read(
++                        "rev001", project_context=_am.legacy_context(target)
++                    )
++                self.assertEqual(rev_state.status, "reviewed")
+                 comp_review = (
+                     records_root
+                     / "reviews"
+@@ -1065,6 +1168,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+                 self.assertEqual(
+                     sorted(p for p in show_files if p.strip()),
+                     [
++                        "records/meta/rev001.jsonl",
+                         "records/plans/pending/20261121-cmpset-01-rev001-sample.ipd.md",
+                         "records/reviews/20261121-cmpset-01-rev001-sample.review.md",
+                     ],
+@@ -1092,22 +1196,14 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+             self.assertFalse(storage._git_has_commits(companion))
+             wt, handle = _add_lane_worktree(target, "unb001", env)
+             records_root = companion / "records"
+-            plan_src = (
+-                records_root
+-                / "plans"
+-                / "pending"
+-                / "20261121-cmpset-01-unb001-sample.ipd.md"
+-            )
+-            plan_src.write_text(_plan_text(id6="unb001"), encoding="utf-8")
+             main_head_before = _git_head(target, env)
+ 
+             with _patched_env(env):
++                plan_src = _write_sample_plan(target, id6="unb001", slug="sample")
+                 staged = lane_containment.stage_companion_lane_artifact(
+                     wt, plan_src, records_root
+                 )
+-                staged.write_text(
+-                    _plan_text(id6="unb001", status="reviewed"), encoding="utf-8"
+-                )
++                _transition_staged_record(wt, staged, "unb001")
+                 rev_file = (
+                     wt
+                     / ".aw"
+@@ -1143,6 +1239,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+                 self.assertEqual(
+                     sorted(p for p in show_files if p.strip()),
+                     [
++                        "records/meta/unb001.jsonl",
+                         "records/plans/pending/20261121-cmpset-01-unb001-sample.ipd.md",
+                         "records/reviews/20261121-cmpset-01-unb001-sample.review.md",
+                     ],
+@@ -1157,21 +1254,15 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+             self.assertFalse((companion / ".git").exists())
+             wt, handle = _add_lane_worktree(target, "unv001", env)
+             records_root = companion / "records"
+-            plan_src = (
+-                records_root
+-                / "plans"
+-                / "pending"
+-                / "20261121-cmpset-01-unv001-sample.ipd.md"
+-            )
+-            plan_src.write_text(_plan_text(id6="unv001"), encoding="utf-8")
+             main_head_before = _git_head(target, env)
+ 
+             with _patched_env(env):
++                plan_src = _write_sample_plan(target, id6="unv001", slug="sample")
+                 staged = lane_containment.stage_companion_lane_artifact(
+                     wt, plan_src, records_root
+                 )
+-                revised = _plan_text(id6="unv001", status="reviewed")
+-                staged.write_text(revised, encoding="utf-8")
++                _transition_staged_record(wt, staged, "unv001")
++                revised = staged.read_text(encoding="utf-8")
+ 
+                 ok, reason, kind = oc_runipd.integrate_review_lane_branch(
+                     target, handle, "unv001"
+@@ -1180,6 +1271,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+                 self.assertEqual(kind, "integrated")
+                 self.assertEqual(_git_head(target, env), main_head_before)
+                 self.assertEqual(plan_src.read_text(encoding="utf-8"), revised)
++                assert_field(plan_src, "status", "reviewed")
+ 
+     def test_companion_review_validates_before_writing_to_companion(self) -> None:
+         with tempfile.TemporaryDirectory() as td:
+@@ -1187,24 +1279,20 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
              target, companion, env = _provision_companion_repos(td_path)
              wt, handle = _add_lane_worktree(target, "bad001", env)
              records_root = companion / "records"
@@ -44832,7 +46695,7 @@ index fdc23bae8..96ff0bee2 100644
                      ),
                      encoding="utf-8",
                  )
-@@ -1531,6 +1602,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+@@ -1531,6 +1619,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
                  json.dumps(
                      {
                          "schema_version": 2,
@@ -44840,7 +46703,7 @@ index fdc23bae8..96ff0bee2 100644
                          "preset": "private-target",
                          "delivery_mode": "tracked",
                          "records_backend": "repository",
-@@ -1563,16 +1635,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+@@ -1563,16 +1652,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
              )
  
              wt, handle = _add_lane_worktree(repo, "prv001", env)
@@ -44858,7 +46721,7 @@ index fdc23bae8..96ff0bee2 100644
              subprocess.run(
                  [
                      "git",
-@@ -1581,6 +1644,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
+@@ -1581,6 +1661,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
                      "add",
                      "--",
                      ".aw/records/plans/pending/20261121-cmpset-01-prv001-private.ipd.md",
