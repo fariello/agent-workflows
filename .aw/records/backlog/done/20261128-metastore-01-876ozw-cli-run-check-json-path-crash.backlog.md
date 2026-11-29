@@ -1,5 +1,5 @@
 - Id: 876ozw
-- Status: graduated
+- Status: done
 - Graduated-To: m5z8h9
 - Set: metastore
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-11-29 done (aw backlog): closed by aw agy run: IPD m5z8h9 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261128-metastore-330-m5z8h9-fix-cutover-cli-check-json-error-path-engine-inbox-readme-sy.ipd.md); evidence .aw/records/plans/executed/20261128-metastore-330-m5z8h9-fix-cutover-cli-check-json-error-path-engine-inbox-readme-sy.ipd.md
 - 2026-11-28 graduated (aw set): Graduated to Order 330 (m5z8h9) by goesob E-05 (research 6wh98r)
 - 2026-11-28 created (aw backlog): Fix cli._run_check JSON PosixPath crash and swallowed MetadataSchemaError in cutover patch
 
