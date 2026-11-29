@@ -22960,13 +22960,60 @@ def _detect_state_host(state: Mapping[str, Any]) -> str | None:
     return None
 
 
+def _host_key_for_labels(host_labels: HostLabels) -> str:
+    """Return normalized host key (``"agy"`` or ``"oc"``) for ``host_labels``."""
+    return "agy" if host_labels == AGY_HOST_LABELS else "oc"
+
+
+def _last_session_clear_at(state: Mapping[str, Any]) -> str | None:
+    """Return the latest ISO timestamp of a resume handoff that cleared sessions, or None."""
+    handoffs = state.get("resume_handoffs")
+    if not isinstance(handoffs, list):
+        return None
+    latest: str | None = None
+    for entry in handoffs:
+        if not isinstance(entry, Mapping) or not entry.get("sessions_cleared"):
+            continue
+        at = str(entry.get("at") or "").strip()
+        if at and (latest is None or at > latest):
+            latest = at
+    return latest
+
+
+def _resumable_attempt_session_id(
+    prev_attempt: Mapping[str, Any], state: Mapping[str, Any]
+) -> str | None:
+    """Return ``prev_attempt["session_id"]`` only if still valid across any resume switch."""
+    raw = str(prev_attempt.get("session_id") or "").strip()
+    if not raw:
+        return None
+    if prev_attempt.get("session_invalidated_by_switch"):
+        return None
+    last_clear = _last_session_clear_at(state)
+    if last_clear is not None:
+        att_at = str(
+            prev_attempt.get("ended_at") or prev_attempt.get("started_at") or ""
+        ).strip()
+        if not att_at or att_at < last_clear:
+            return None
+    return raw
+
+
 def _clear_saved_sessions_for_switch(state: dict[str, Any]) -> None:
     """Clear host/model-bound session IDs so resumed turns start clean on the new host or model."""
     state["session_id"] = None
     state["set_sessions"] = {}
+    state[REVIEW_SWEEP_SESSION_KEY] = None
+    state.pop("review_sweep_set", None)
+    state.pop("review_sweep_session_host", None)
+    state.pop("review_sweep_session_at", None)
     state.setdefault("options", {})["session"] = None
     if "session_item_count" in state:
         state["session_item_count"] = 0
+    if "session_turn_counts" in state and isinstance(
+        state["session_turn_counts"], dict
+    ):
+        state["session_turn_counts"] = {}
     for it in state.get("queue") or []:
         if not isinstance(it, dict):
             continue
@@ -22974,6 +23021,8 @@ def _clear_saved_sessions_for_switch(state: dict[str, Any]) -> None:
         for att in it.get("attempts") or []:
             if not isinstance(att, dict):
                 continue
+            if att.get("session_id"):
+                att["session_invalidated_by_switch"] = True
             rsteps = att.get("review_steps")
             if isinstance(rsteps, list):
                 for step in rsteps:
@@ -47614,9 +47663,14 @@ def try_adopt_fix_it_lane(
             base_commit=wt_handle.base_commit,
             disposition="adopted",
         )
-        # w93his: the LANE is re-adopted; the SESSION is resumed only when the operator opted in.
-        if bool((state.get("options") or {}).get("resume_correction_session")):
-            session_id = prior_session_id
+        # w93his: the LANE is re-adopted; the SESSION is resumed only when the operator opted in
+        # and the prior session was not invalidated by a host/model switch.
+        resumable_prior_sid = _resumable_attempt_session_id(prev_attempt, state)
+        if (
+            bool((state.get("options") or {}).get("resume_correction_session"))
+            and resumable_prior_sid
+        ):
+            session_id = resumable_prior_sid
             attempt["fix_it_session"] = "resumed"
         else:
             session_id = None
@@ -48208,9 +48262,11 @@ def execute_item_core(
         parked_sid = None
         if is_answer_resume:
             for prev in reversed(item.get("attempts", [])):
-                if prev.get("session_id"):
-                    parked_sid = prev["session_id"]
-                    break
+                if isinstance(prev, Mapping):
+                    resumable_sid = _resumable_attempt_session_id(prev, state)
+                    if resumable_sid:
+                        parked_sid = resumable_sid
+                        break
         if is_answer_resume and parked_sid:
             prompt_text = build_answer_notice(consumed_answers)
         elif is_answer_resume:
@@ -48260,6 +48316,22 @@ def execute_item_core(
             recorded_sweep_session = None
         else:
             recorded_sweep_session = state.get(REVIEW_SWEEP_SESSION_KEY)
+            if recorded_sweep_session:
+                cur_host_key = _host_key_for_labels(host_labels)
+                sweep_host = state.get("review_sweep_session_host")
+                sweep_at = str(state.get("review_sweep_session_at") or "").strip()
+                last_clear = _last_session_clear_at(state)
+                sweep_stale = (
+                    sweep_host is not None and sweep_host != cur_host_key
+                ) or (
+                    last_clear is not None and (not sweep_at or sweep_at < last_clear)
+                )
+                if sweep_stale:
+                    state[REVIEW_SWEEP_SESSION_KEY] = None
+                    state.pop("review_sweep_set", None)
+                    state.pop("review_sweep_session_host", None)
+                    state.pop("review_sweep_session_at", None)
+                    recorded_sweep_session = None
         if recorded_sweep_session:
             raw_session = recorded_sweep_session
         elif options.get("session"):
@@ -48907,8 +48979,8 @@ def execute_item_core(
                 for prev in reversed(item.get("attempts", []) or []):
                     if prev is attempt:
                         continue
-                    if not prior_session_id and prev.get("session_id"):
-                        prior_session_id = prev.get("session_id")
+                    if not prior_session_id and isinstance(prev, Mapping):
+                        prior_session_id = _resumable_attempt_session_id(prev, state)
                     if not prior_wt and prev.get("worktree"):
                         prior_wt = prev.get("worktree")
 
@@ -49795,6 +49867,8 @@ def execute_item_core(
                         f"Review sweep changed session unexpectedly: {existing_sweep} -> {session_id}"
                     )
                 state[REVIEW_SWEEP_SESSION_KEY] = session_id
+                state["review_sweep_session_host"] = _host_key_for_labels(host_labels)
+                state["review_sweep_session_at"] = utc_now()
                 if is_steps_mode:
                     state["review_sweep_set"] = current_set
                 counts[session_id] = counts.get(session_id, 0) + 1

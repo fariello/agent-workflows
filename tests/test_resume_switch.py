@@ -345,3 +345,145 @@ def test_driver_main_resume_end_to_end_persists_switch_and_preserves_profile_ref
     )
     assert rc_bad != 0
     assert "--verify-with" in capsys.readouterr().err
+
+
+def test_cross_host_switch_clears_review_sweep_session_and_invalidates_prior_attempt_sessions():
+    state = _sample_oc_state()
+    state[runner_shared.REVIEW_SWEEP_SESSION_KEY] = "ses_oc_sweep_001"
+    state["review_sweep_set"] = "a1128-usecase"
+    state["review_sweep_session_host"] = "oc"
+    state["review_sweep_session_at"] = "2026-11-29T05:30:00+00:00"
+    state["session_turn_counts"] = {"ses_oc_sweep_001": 2}
+    state["queue"][0]["attempts"][0]["started_at"] = "2026-11-29T05:26:13+00:00"
+    state["queue"][0]["attempts"][0]["ended_at"] = "2026-11-29T05:29:00+00:00"
+
+    changed, notice = runner_shared.apply_resume_host_and_model_switch(
+        state,
+        argparse.Namespace(model="claude-opus-5-5-high", effort="high", session=None),
+        target_host="agy",
+        target_labels=runner_shared.AGY_HOST_LABELS,
+    )
+    assert changed is True
+    assert notice is not None and "oc -> agy" in notice
+    assert state[runner_shared.REVIEW_SWEEP_SESSION_KEY] is None
+    assert "review_sweep_set" not in state
+    assert "review_sweep_session_host" not in state
+    assert "review_sweep_session_at" not in state
+    assert state["session_turn_counts"] == {}
+
+    # Historical attempt session_id stays intact for run auditing, but is marked non-resumable.
+    prev_att = state["queue"][0]["attempts"][0]
+    assert prev_att["session_id"] == "ses_oc_999"
+    assert prev_att["session_invalidated_by_switch"] is True
+    assert runner_shared._resumable_attempt_session_id(prev_att, state) is None
+
+
+def test_review_sweep_execute_item_core_drops_stale_cross_host_sweep_session(
+    tmp_path: Path,
+):
+    """Defense in depth: even a state.json ALREADY saved after an oc -> agy switch (carrying a
+    stale OpenCode review_sweep_session and no review_sweep_session_at) must start a fresh
+    Antigravity conversation instead of passing the OpenCode ses_* ID to agy --conversation."""
+    from tests import support
+
+    repo = tmp_path / "repo"
+    support.init_repo(repo)
+    plan_dir = repo / ".aw" / "records" / "plans" / "pending"
+    plan_dir.mkdir(parents=True, exist_ok=True)
+    plan_file = plan_dir / "20261128-swp-01-ll3flk-sample-review.ipd.md"
+    plan_file.write_text(
+        support.ready_plan_text(plan_id="ll3flk", status="to-review"),
+        encoding="utf-8",
+    )
+    support.git(repo, "add", ".")
+    support.git(repo, "commit", "-m", "seed plan")
+
+    run_dir = tmp_path / "run-20261129T052613Z-1471752"
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    # Simulate state.json already saved by an older runner after oc -> agy switch:
+    # driver is now agy, resume_handoffs recorded sessions_cleared=True, but stale
+    # review_sweep_session from oc survived without review_sweep_session_at.
+    item: dict = {
+        "position": 1,
+        "id6": "ll3flk",
+        "setid": "swp",
+        "action": "review",
+        "artifact_type": "ipd",
+        "configured_file": ".aw/records/plans/pending/20261128-swp-01-ll3flk-sample-review.ipd.md",
+        "status": "queued",
+        "attempts": [
+            {
+                "number": 1,
+                "started_at": "2026-11-29T05:26:13+00:00",
+                "ended_at": "2026-11-29T05:29:00+00:00",
+                "session_id": "ses_oc_sweep_001",
+                "disposition": "fail-gate",
+            }
+        ],
+    }
+    state: dict = {
+        "run_id": run_dir.name,
+        "repo": str(repo),
+        "driver": {"id": runner_shared.AGY_HOST_LABELS.id},
+        runner_shared.REVIEW_SWEEP_SESSION_KEY: "ses_oc_sweep_001",
+        "resume_handoffs": [
+            {
+                "at": "2026-11-29T15:30:18+00:00",
+                "from_host": "oc",
+                "to_host": "agy",
+                "from_model": "uri/its_direct/pt3-claude-opus-5.5-1m-us",
+                "to_model": "claude-opus-5-5-high",
+                "reason": "host-and-model-switch",
+                "sessions_cleared": True,
+            }
+        ],
+        "options": {
+            "isolate_review": True,
+            "review_mode": "single",
+            "model": "claude-opus-5-5-high",
+            "new_session": False,
+        },
+        "queue": [item],
+    }
+
+    observed: dict = {}
+
+    def _fake_spawn(
+        _prompt_path: Path,
+        work_dir: Path | None,
+        _tracker: object,
+        _plan_path: Path,
+        _attempt_no: int,
+        session_id: str | None,
+        use_continue: bool,
+    ) -> tuple[int, str | None, Path, list[str]]:
+        observed["session_id"] = session_id
+        observed["use_continue"] = use_continue
+        log_p = run_dir / "ll3flk-a2.log"
+        log_p.write_text("AW-REVIEW: DONE\n", encoding="utf-8")
+        return 0, "agy-conv-0001", log_p, ["agy"]
+
+    runner_shared.execute_item_core(
+        run_dir,
+        state,
+        item,
+        recovery=False,
+        host_labels=runner_shared.AGY_HOST_LABELS,
+        spawn_executor=_fake_spawn,
+        spawn_verifier=_fake_spawn,
+        raw_launcher=lambda *_a, **_kw: (0, None, run_dir / "raw.log", []),
+        run_suite_check=lambda _p, _l: None,
+        process_backlog_close=lambda *_a, **_kw: None,
+        driver_module=agy_runipd,
+    )
+
+    assert observed["session_id"] is None
+    assert observed["use_continue"] is False
+    assert state[runner_shared.REVIEW_SWEEP_SESSION_KEY] == "agy-conv-0001"
+    assert state["review_sweep_session_host"] == "agy"
+    assert state["review_sweep_session_at"] >= "2026-11-29T15:30:18+00:00"
+    # Pre-switch attempt session is still refused by _resumable_attempt_session_id even without flag.
+    assert (
+        runner_shared._resumable_attempt_session_id(item["attempts"][0], state) is None
+    )
