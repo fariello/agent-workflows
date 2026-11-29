@@ -174,6 +174,7 @@ flowchart TD
 - Fixing the verified unmarked-tier production and cutover parity defects discovered in `goesob` (research `6wh98r`: `mquirg`, `vmkwi7`, `jxfxhu`, `0dfbki`, `1aoth6`, `876ozw`, `uxbs0h`, `65mw7f`): follow-on Orders 329 (`3ekfua`) and 330 (`m5z8h9`).
   - Carrier: 3ekfua
   - Carrier: m5z8h9
+  - Carrier-Evidence: .aw/records/plans/executed/20261128-metastore-330-m5z8h9-fix-cutover-cli-check-json-error-path-engine-inbox-readme-sy.ipd.md
 - Converting the 225 unmarked test modules (1,342 class-(b) nodes in research `6wh98r`, backlog `dx2zh7`) across ten bounded batches U01 through U10 ahead of `x1mmdp`: follow-on Orders 331 through 340.
   - Carrier: ucz8ng
   - Carrier: jyadvf

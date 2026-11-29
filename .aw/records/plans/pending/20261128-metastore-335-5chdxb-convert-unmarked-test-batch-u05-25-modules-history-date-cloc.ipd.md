@@ -141,6 +141,7 @@ flowchart TD
 - Fixing verified production and cutover parity defects (`mquirg`, `vmkwi7`, `jxfxhu`, `0dfbki`, `1aoth6`, `876ozw`, `uxbs0h`, `65mw7f`): prerequisite Orders 329 (`3ekfua`) and 330 (`m5z8h9`).
   - Carrier: 3ekfua
   - Carrier: m5z8h9
+  - Carrier-Evidence: .aw/records/plans/executed/20261128-metastore-330-m5z8h9-fix-cutover-cli-check-json-error-path-engine-inbox-readme-sy.ipd.md
 - Remaining unmarked test batches after U05: owned by Orders 336 through 340 (`73tx2x` through `8ath4d`).
   - Carrier: 73tx2x
 - Final exact-spelling verification, `review-pilot` settlement, and final both-tier refusal table F-03: capstone plan `x1mmdp`.
