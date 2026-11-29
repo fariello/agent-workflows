@@ -1,5 +1,6 @@
 - Id: 3odgzn
-- Status: open
+- Status: done
+- Close-Evidence: .aw/records/plans/executed/20261128-metastore-331-ucz8ng-convert-unmarked-test-batch-u01-16-modules-action-table-runn.ipd.md
 - Set: metastore
 - Work-Kind: bug
 - Priority: high
@@ -10,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-11-29 done (aw set): Fixed plan_authoring_complete and _consuming_actions_for in runner_shared.py inside metastore-code.cutover.patch (commit 76455b791; finalized ucz8ng fe2d3fbfe1cf; all 4 test_action_table_runner_parity tests pass).
 - 2026-11-29 created (aw backlog): Pass artifact_meta.State in runner_shared.py::plan_authoring_complete and _consuming_actions_for
 
 Found during IPD ucz8ng execution (run run-20261129T001843Z-282884) while running tests/test_action_table_runner_parity.py against the metastore cutover code patch (.aw/system/cutover/metastore-code.cutover.patch).
