@@ -16712,7 +16712,7 @@ index 6306a7c02..704fb813c 100644
      return {
          "kind": kind,
 diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
-index c020b5707..734842c58 100644
+index 6b769331a..8b1a2c827 100644
 --- a/agent_workflows/runner_shared.py
 +++ b/agent_workflows/runner_shared.py
 @@ -592,16 +592,22 @@ def _run_git(
@@ -17386,7 +17386,21 @@ index c020b5707..734842c58 100644
                  raise DriverError(
                      f"Refusing {configured!r} for IPD {id6}: it is {what}, not an IPD plan"
                  )
-@@ -24604,8 +24865,8 @@ def probe_orchestrator(
+@@ -18836,9 +19097,11 @@ def plan_authoring_complete(repo: Path | None, rel_or_abs_file: str) -> bool | N
+         path = Path(rel_or_abs_file)
+         if not path.is_absolute():
+             path = Path(repo) / path
+-        return ipd_authoring.authoring_placeholders_resolved(
+-            path.read_text(encoding="utf-8")
++        plan_state, raw_text = _read_state_for_path(
++            Path(repo), path, record_type="ipd"
+         )
++        text = raw_text if raw_text is not None else path.read_text(encoding="utf-8")
++        return ipd_authoring.authoring_placeholders_resolved(text, state=plan_state)
+     except (OSError, UnicodeDecodeError):
+         return None
+ 
+@@ -24604,8 +24867,8 @@ def probe_orchestrator(
  
      options = state.get("options") or {}
      model = options.get("model") or ""
@@ -17397,7 +17411,7 @@ index c020b5707..734842c58 100644
          ans = (
              PROBE_ANSWER_NO_EXECUTIONS
              if rec.verdict == coverage_record.COVERAGE_PASS
-@@ -25396,14 +25657,21 @@ def enforce_freeze_time_refusal(
+@@ -25396,14 +25659,21 @@ def enforce_freeze_time_refusal(
              try:
                  content_bytes = abs_path.read_bytes()
                  digest = hashlib.sha256(content_bytes).hexdigest()
@@ -17424,7 +17438,7 @@ index c020b5707..734842c58 100644
                      _FREEZE_GATE_CACHE[cache_key] = drifts
                  for d in drifts:
                      if getattr(d, "severity", "") != "info":
-@@ -25423,14 +25691,21 @@ def enforce_freeze_time_refusal(
+@@ -25423,14 +25693,21 @@ def enforce_freeze_time_refusal(
              try:
                  content_bytes = abs_path.read_bytes()
                  digest = hashlib.sha256(content_bytes).hexdigest()
@@ -17451,7 +17465,7 @@ index c020b5707..734842c58 100644
                      _FREEZE_GATE_CACHE[cache_key] = drifts
                  for d in drifts:
                      if getattr(d, "severity", "") != "info":
-@@ -27864,13 +28139,31 @@ def hold_attended_plan(
+@@ -27864,13 +28141,31 @@ def hold_attended_plan(
      """
      if q_entry.get("action") != "execute" or plan_path is None:
          return False
@@ -17487,7 +17501,7 @@ index c020b5707..734842c58 100644
          return False
      if interactive:
          q_entry[ATTENDED_KEY] = True
-@@ -34471,6 +34764,7 @@ def run_review_sequence(
+@@ -34471,6 +34766,7 @@ def run_review_sequence(
      attempt: MutableMapping[str, Any],
      seq: int = 1,
      total: int = 1,
@@ -17495,7 +17509,7 @@ index c020b5707..734842c58 100644
  ) -> tuple[int, str | None, Path, list[str]]:
      """Execute a plan review as a tiered sequence of prompts (spec k3yx72, Set revsteps, IPD uiyoax)."""
      import hashlib
-@@ -34497,17 +34791,53 @@ def run_review_sequence(
+@@ -34497,17 +34793,53 @@ def run_review_sequence(
              else (target_root / item.get("configured_file", ""))
          )
  
@@ -17553,7 +17567,7 @@ index c020b5707..734842c58 100644
      facts_md = review_tier.render_tier_facts(tf)
  
      _rc_h, head_out, _ = _run_git(target_root, ["rev-parse", "HEAD"])
-@@ -34626,7 +34956,10 @@ def run_review_sequence(
+@@ -34626,7 +34958,10 @@ def run_review_sequence(
          return 0, cur_session, run_dir / f"{log_suffix}.jsonl", []
  
      def _check_verdict_guard(cur_text: str) -> bool:
@@ -17565,7 +17579,7 @@ index c020b5707..734842c58 100644
          if cur_verdicts != baseline_verdicts:
              return True
          if baseline_head:
-@@ -34656,7 +34989,7 @@ def run_review_sequence(
+@@ -34656,7 +34991,7 @@ def run_review_sequence(
      snap_dir = run_dir / "snapshots"
      snap_dir.mkdir(parents=True, exist_ok=True)
  
@@ -17574,7 +17588,7 @@ index c020b5707..734842c58 100644
          all_attempts = [
              a for a in item.get("attempts", []) if isinstance(a, MutableMapping)
          ]
-@@ -34682,8 +35015,9 @@ def run_review_sequence(
+@@ -34682,8 +35017,9 @@ def run_review_sequence(
      limit_reached = False
      limit_instruction = ""
      after_r_text: str | None = None
@@ -17585,7 +17599,7 @@ index c020b5707..734842c58 100644
          last_step = review_steps[-1]
          last_sha = last_step.get("plan_sha256")
          step_session = last_step.get("session_id")
-@@ -34754,26 +35088,24 @@ def run_review_sequence(
+@@ -34754,26 +35090,24 @@ def run_review_sequence(
          else:
              plan_file.write_text(plan_text_initial, encoding="utf-8")
          cur = plan_file.read_text(encoding="utf-8")
@@ -17629,7 +17643,7 @@ index c020b5707..734842c58 100644
              )
          save_state(run_dir, state)
          return 1, s_id, last_log, last_argv
-@@ -34854,8 +35186,12 @@ def run_review_sequence(
+@@ -34854,8 +35188,12 @@ def run_review_sequence(
  
          # Check structural diff on P
          if "P" in p1_checks:
@@ -17643,7 +17657,7 @@ index c020b5707..734842c58 100644
              )
              if refused_diff:
                  plan_file.write_text(plan_text_initial, encoding="utf-8")
-@@ -34874,8 +35210,12 @@ def run_review_sequence(
+@@ -34874,8 +35212,12 @@ def run_review_sequence(
                  plan_text_after = plan_file.read_text(encoding="utf-8")
                  reply_text = _get_reply_text(log_path)
                  review_text = _get_review_text()
@@ -17657,7 +17671,7 @@ index c020b5707..734842c58 100644
                  )
                  if refused_diff2:
                      return _fail_incomplete(
-@@ -34978,6 +35318,7 @@ def run_review_sequence(
+@@ -34978,6 +35320,7 @@ def run_review_sequence(
  
          if any(c in ("R2", "R4") for c in p1_checks):
              after_r_text = plan_text_after
@@ -17665,7 +17679,7 @@ index c020b5707..734842c58 100644
          p1_sha = hashlib.sha256(plan_text_after.encode("utf-8")).hexdigest()
          (snap_dir / f"{p1_sha}.plan.md").write_text(plan_text_after, encoding="utf-8")
          step_1_rec = {
-@@ -35031,6 +35372,7 @@ def run_review_sequence(
+@@ -35031,6 +35374,7 @@ def run_review_sequence(
              p_text = p_text + "\n\n" + limit_instruction
  
          plan_text_before = plan_file.read_text(encoding="utf-8")
@@ -17673,7 +17687,7 @@ index c020b5707..734842c58 100644
  
          if not (resumed_rereview and k == s6_idx):
              p_path = write_prompt(
-@@ -35049,12 +35391,19 @@ def run_review_sequence(
+@@ -35049,12 +35393,19 @@ def run_review_sequence(
              ):
                  raise
              except Exception as disp_err:
@@ -17697,7 +17711,7 @@ index c020b5707..734842c58 100644
                      plan_file.write_text(plan_text_initial, encoding="utf-8")
                      return run_review_sequence(
                          prompt_path,
-@@ -35077,6 +35426,7 @@ def run_review_sequence(
+@@ -35077,6 +35428,7 @@ def run_review_sequence(
                          attempt=attempt,
                          seq=seq,
                          total=total,
@@ -17705,7 +17719,7 @@ index c020b5707..734842c58 100644
                      )
                  return _fail_incomplete(
                      f"step {k} dispatch failed: {disp_err}",
-@@ -35086,10 +35436,12 @@ def run_review_sequence(
+@@ -35086,10 +35438,12 @@ def run_review_sequence(
                  )
  
              plan_text_after = plan_file.read_text(encoding="utf-8")
@@ -17718,7 +17732,7 @@ index c020b5707..734842c58 100644
              reply_text = ""
              review_text = _get_review_text()
  
-@@ -35126,6 +35478,7 @@ def run_review_sequence(
+@@ -35126,6 +35480,7 @@ def run_review_sequence(
                      reply_text,
                      repo_root=target_root,
                      plan_path=plan_file,
@@ -17726,7 +17740,7 @@ index c020b5707..734842c58 100644
                  )
                  if err:
                      failed_check, failed_reason = "S5", err
-@@ -35146,7 +35499,14 @@ def run_review_sequence(
+@@ -35146,7 +35501,14 @@ def run_review_sequence(
  
              if failed_check is None and "S7" in group_checks:
                  err = review_sequence.check_S7(
@@ -17742,7 +17756,7 @@ index c020b5707..734842c58 100644
                  )
                  if err:
                      failed_check, failed_reason = "S7", err
-@@ -35154,7 +35514,9 @@ def run_review_sequence(
+@@ -35154,7 +35516,9 @@ def run_review_sequence(
                      from agent_workflows import review_rereview
  
                      err_lim = review_rereview.check_limit_s7(
@@ -17753,7 +17767,7 @@ index c020b5707..734842c58 100644
                      )
                      if err_lim:
                          failed_check, failed_reason = "S7", err_lim
-@@ -35185,6 +35547,7 @@ def run_review_sequence(
+@@ -35185,6 +35549,7 @@ def run_review_sequence(
                      reask_p, k, f"{lbl}-reask", session_id
                  )
                  plan_text_after = plan_file.read_text(encoding="utf-8")
@@ -17761,7 +17775,7 @@ index c020b5707..734842c58 100644
                  reply_text = _get_reply_text(step_log_path)
                  review_text = _get_review_text()
  
-@@ -35202,6 +35565,7 @@ def run_review_sequence(
+@@ -35202,6 +35567,7 @@ def run_review_sequence(
                          reply_text,
                          repo_root=target_root,
                          plan_path=plan_file,
@@ -17769,7 +17783,7 @@ index c020b5707..734842c58 100644
                      )
                  elif failed_check == "S6":
                      err2 = review_sequence.check_S6(
-@@ -35209,13 +35573,22 @@ def run_review_sequence(
+@@ -35209,13 +35575,22 @@ def run_review_sequence(
                      )
                  elif failed_check == "S7":
                      err2 = review_sequence.check_S7(
@@ -17794,7 +17808,7 @@ index c020b5707..734842c58 100644
                          )
                  else:
                      err2 = review_sequence.check_steps(
-@@ -35335,6 +35708,7 @@ def run_review_sequence(
+@@ -35335,6 +35710,7 @@ def run_review_sequence(
  
              if any(c in ("R2", "R4") for c in group_checks):
                  after_r_text = plan_text_after
@@ -17802,7 +17816,7 @@ index c020b5707..734842c58 100644
  
          # Delegate S6 if review_rereview is present
          if "S6" in group_checks:
-@@ -35398,6 +35772,7 @@ def run_review_sequence(
+@@ -35398,6 +35774,7 @@ def run_review_sequence(
                      )
                      last_rereview_log = Path(r_log_path)
                      plan_text_a = plan_file.read_text(encoding="utf-8")
@@ -17810,7 +17824,7 @@ index c020b5707..734842c58 100644
                      r_reply = _get_reply_text(r_log_path)
                      r_review = _get_review_text()
  
-@@ -35420,6 +35795,7 @@ def run_review_sequence(
+@@ -35420,6 +35797,7 @@ def run_review_sequence(
                                  r_reply,
                                  repo_root=target_root,
                                  plan_path=plan_file,
@@ -17818,7 +17832,7 @@ index c020b5707..734842c58 100644
                              )
                              if err:
                                  failed_chk, failed_rsn = "S5", err
-@@ -35445,6 +35821,7 @@ def run_review_sequence(
+@@ -35445,6 +35823,7 @@ def run_review_sequence(
                              )
                              last_rereview_log = Path(r_log_path)
                              plan_text_a = plan_file.read_text(encoding="utf-8")
@@ -17826,7 +17840,7 @@ index c020b5707..734842c58 100644
                              r_reply = _get_reply_text(r_log_path)
                              r_review = _get_review_text()
                              if failed_chk == "S5":
-@@ -35455,6 +35832,7 @@ def run_review_sequence(
+@@ -35455,6 +35834,7 @@ def run_review_sequence(
                                      r_reply,
                                      repo_root=target_root,
                                      plan_path=plan_file,
@@ -17834,7 +17848,7 @@ index c020b5707..734842c58 100644
                                  )
                              else:
                                  err2 = review_sequence.check_steps(
-@@ -35566,7 +35944,12 @@ def run_review_sequence(
+@@ -35566,7 +35946,12 @@ def run_review_sequence(
                  try:
                      s6_arg = "" if resumed_rereview else reply_text
                      rereview_res = review_rereview.run_rereview_loop(
@@ -17848,7 +17862,7 @@ index c020b5707..734842c58 100644
                      )
                  except (
                      KeyboardInterrupt,
-@@ -35576,12 +35959,19 @@ def run_review_sequence(
+@@ -35576,12 +35961,19 @@ def run_review_sequence(
                  ):
                      raise
                  except Exception as r_err:
@@ -17872,7 +17886,7 @@ index c020b5707..734842c58 100644
                          plan_file.write_text(plan_text_initial, encoding="utf-8")
                          return run_review_sequence(
                              prompt_path,
-@@ -35604,6 +35994,7 @@ def run_review_sequence(
+@@ -35604,6 +35996,7 @@ def run_review_sequence(
                              attempt=attempt,
                              seq=seq,
                              total=total,
@@ -17880,7 +17894,7 @@ index c020b5707..734842c58 100644
                          )
                      return _fail_incomplete(
                          f"re-review loop failed: {r_err}",
-@@ -46794,11 +47185,26 @@ def record_item_spec_edits(
+@@ -46794,11 +47187,26 @@ def record_item_spec_edits(
                      refused = True
              except Exception:
                  refused = True
@@ -17907,7 +17921,55 @@ index c020b5707..734842c58 100644
      )
      item["spec_edits"] = record
      return record
-@@ -56961,35 +57367,126 @@ def _collect_lane_added_open_backlogs(
+@@ -47316,15 +47724,40 @@ def _close_already_complete_backlog_item(
+     try:
+         from agent_workflows import check_engine as _ce
+ 
+-        item_text = item_path.read_text(encoding="utf-8")
+-        item_gate = _ce._read_blocks_release(item_text)
++        item_state, item_raw = _read_state_for_path(
++            lane_root, item_path, record_type="backlog", id6=item["id6"]
++        )
++        item_gate: str | None = None
++        if item_state is not None:
++            raw_gate = item_state.fields.get("blocks_release")
++            if isinstance(raw_gate, str) and raw_gate.strip() and raw_gate.strip() != "-":
++                item_gate = raw_gate.strip()
++        else:
++            item_text = (
++                item_raw if item_raw is not None else item_path.read_text(encoding="utf-8")
++            )
++            item_gate = _ce._read_blocks_release(item_text)
+         if item_gate:
+             carrier_path = repo / evidence
+-            carrier_gate = (
+-                _ce._read_blocks_release(carrier_path.read_text(encoding="utf-8"))
+-                if carrier_path.is_file()
+-                else None
+-            )
++            carrier_gate: str | None = None
++            if carrier_path.is_file():
++                carrier_type = (
++                    "spec" if carrier_path.name.endswith(".spec.md") else "ipd"
++                )
++                carrier_state, carrier_raw = _read_state_for_path(
++                    repo, carrier_path, record_type=carrier_type
++                )
++                if carrier_state is not None:
++                    raw_cg = carrier_state.fields.get("blocks_release")
++                    if isinstance(raw_cg, str) and raw_cg.strip() and raw_cg.strip() != "-":
++                        carrier_gate = raw_cg.strip()
++                else:
++                    carrier_text = (
++                        carrier_raw
++                        if carrier_raw is not None
++                        else carrier_path.read_text(encoding="utf-8")
++                    )
++                    carrier_gate = _ce._read_blocks_release(carrier_text)
+             if not _ce._same_release(repo, carrier_gate, item_gate):
+                 evidence = ""
+     except Exception:
+@@ -56968,35 +57401,126 @@ def _collect_lane_added_open_backlogs(
      return candidates, skipped
  
  
@@ -18049,7 +18111,7 @@ index c020b5707..734842c58 100644
  
  
  _PROPOSAL_SUMMARY_STRIP_CHARS = " .,;:!?-_/([{'\""
-@@ -57159,7 +57656,6 @@ def perform_coordinator_proposal_file(
+@@ -57166,7 +57690,6 @@ def perform_coordinator_proposal_file(
          skipped_backlog_reasons: tuple[tuple[str, str], ...] = (),
      ) -> ProposalFilingResult:
          from agent_workflows import artifact_core as _core
@@ -18057,7 +18119,7 @@ index c020b5707..734842c58 100644
  
          proposals_dir = run_dir / "proposals"
          proposals_dir.mkdir(parents=True, exist_ok=True)
-@@ -57178,23 +57674,16 @@ def perform_coordinator_proposal_file(
+@@ -57185,23 +57708,16 @@ def perform_coordinator_proposal_file(
                  f"- Id: {item_id6}\n\n"
                  f"{body_text}\n"
              )
@@ -18091,7 +18153,7 @@ index c020b5707..734842c58 100644
              )
          else:
              base_content = (
-@@ -57204,26 +57693,14 @@ def perform_coordinator_proposal_file(
+@@ -57211,26 +57727,14 @@ def perform_coordinator_proposal_file(
                  f"- Summary: Proposal from {item_id6}: {clean_summary}\n\n"
                  f"{body_text}\n"
              )
@@ -18126,7 +18188,7 @@ index c020b5707..734842c58 100644
              )
          _core.atomic_write(fallback_file, fallback_content)
          rel_path = str(fallback_file)
-@@ -57249,12 +57726,18 @@ def perform_coordinator_proposal_file(
+@@ -57256,12 +57760,18 @@ def perform_coordinator_proposal_file(
          *,
          records_dir_override: Path | None = None,
          commit_root_override: Path | None = None,
@@ -18148,7 +18210,7 @@ index c020b5707..734842c58 100644
  
          from agent_workflows import (
              artifact_core as _core,
-@@ -57287,21 +57770,76 @@ def perform_coordinator_proposal_file(
+@@ -57294,21 +57804,76 @@ def perform_coordinator_proposal_file(
                  skipped.append((rel_path, "invalid-utf8"))
                  continue
  
@@ -18232,7 +18294,7 @@ index c020b5707..734842c58 100644
                  )
                  else None
              )
-@@ -57351,6 +57889,23 @@ def perform_coordinator_proposal_file(
+@@ -57358,6 +57923,23 @@ def perform_coordinator_proposal_file(
  
              target_path.parent.mkdir(parents=True, exist_ok=True)
              _core.atomic_write(target_path, text)
@@ -18256,7 +18318,7 @@ index c020b5707..734842c58 100644
              if parsed_id:
                  existing_ids.add(parsed_id)
              if commit_root_override is not None:
-@@ -57368,7 +57923,7 @@ def perform_coordinator_proposal_file(
+@@ -57375,7 +57957,7 @@ def perform_coordinator_proposal_file(
              else:
                  recovered.append(rel_path)
  
@@ -18265,7 +18327,7 @@ index c020b5707..734842c58 100644
  
      from agent_workflows import project_context as _proj_ctx
  
-@@ -57425,17 +57980,15 @@ def perform_coordinator_proposal_file(
+@@ -57432,17 +58014,15 @@ def perform_coordinator_proposal_file(
                              f"needs-attended: the proposing plan could not be resolved: {exc}",
                              skipped_backlog_reasons=tuple(lane_pre_skipped),
                          )
@@ -18287,7 +18349,7 @@ index c020b5707..734842c58 100644
                          commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                  elif size == "small":
                      setid = f"prop-{item_id6}"
-@@ -57508,25 +58061,27 @@ def perform_coordinator_proposal_file(
+@@ -57515,25 +58095,27 @@ def perform_coordinator_proposal_file(
                      created_path = created_plan
                      created_is_new = True
                      plan_content = created_plan.read_text(encoding="utf-8")
@@ -18326,7 +18388,7 @@ index c020b5707..734842c58 100644
                          )
                      commit_msg = (
                          f"Scaffold draft plan for agent proposal from {item_id6}"
-@@ -57598,7 +58153,11 @@ def perform_coordinator_proposal_file(
+@@ -57605,7 +58187,11 @@ def perform_coordinator_proposal_file(
                      commit_msg = f"File backlog item for agent proposal from {item_id6}"
  
                  assert created_path is not None
@@ -18339,7 +18401,7 @@ index c020b5707..734842c58 100644
                      repo,
                      record_id6,
                      records_dir_override=resolved_records_dir,
-@@ -57640,10 +58199,27 @@ def perform_coordinator_proposal_file(
+@@ -57647,10 +58233,27 @@ def perform_coordinator_proposal_file(
                          skipped_backlog_reasons=tuple(skipped_reasons),
                      )
  
@@ -18369,7 +18431,7 @@ index c020b5707..734842c58 100644
                  )
                  commit_sha = None
                  commit_exc = None
-@@ -57665,11 +58241,22 @@ def perform_coordinator_proposal_file(
+@@ -57672,11 +58275,22 @@ def perform_coordinator_proposal_file(
                          with contextlib.suppress(OSError):
                              (git_root_res / rec_rel).unlink()
                          skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -18393,7 +18455,7 @@ index c020b5707..734842c58 100644
                      if needs_attended_unchanged:
                          return ProposalFilingResult(
                              filed=True,
-@@ -57686,7 +58273,7 @@ def perform_coordinator_proposal_file(
+@@ -57693,7 +58307,7 @@ def perform_coordinator_proposal_file(
                      try:
                          commit_outcome = _gch.offer_commit(
                              git_root_res,
@@ -18402,7 +18464,7 @@ index c020b5707..734842c58 100644
                              message=commit_msg,
                              assume_yes=True,
                              interactive=False,
-@@ -57761,19 +58348,17 @@ def perform_coordinator_proposal_file(
+@@ -57768,19 +58382,17 @@ def perform_coordinator_proposal_file(
                                  f"needs-attended: the proposing plan could not be resolved: {exc}",
                                  skipped_backlog_reasons=tuple(lane_pre_skipped),
                              )
@@ -18426,7 +18488,7 @@ index c020b5707..734842c58 100644
                              commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                      elif size == "small":
                          setid = f"prop-{item_id6}"
-@@ -57836,7 +58421,9 @@ def perform_coordinator_proposal_file(
+@@ -57843,7 +58455,9 @@ def perform_coordinator_proposal_file(
                          created_plan = matching[0]
                          plan_content = created_plan.read_text(encoding="utf-8")
                          record_id6 = (
@@ -18437,7 +18499,7 @@ index c020b5707..734842c58 100644
                          )
  
                          from agent_workflows import artifact_core as _core
-@@ -57844,23 +58431,21 @@ def perform_coordinator_proposal_file(
+@@ -57851,23 +58465,21 @@ def perform_coordinator_proposal_file(
  
                          plan_content = plan_content.rstrip() + "\n\n" + body_text
                          _core.atomic_write(created_plan, plan_content)
@@ -18469,7 +18531,7 @@ index c020b5707..734842c58 100644
                              )
                          new_record_rel = str(
                              created_plan.relative_to(coord.path)
-@@ -57935,9 +58520,11 @@ def perform_coordinator_proposal_file(
+@@ -57942,9 +58554,11 @@ def perform_coordinator_proposal_file(
  
                      # Validate and materialize lane defect backlogs AFTER new_record_rel and
                      # record_id6 are resolved so st_mtime selection cannot pick a recovered file.
@@ -18484,7 +18546,7 @@ index c020b5707..734842c58 100644
                      last_skipped = tuple(skipped_reasons)
  
                      if needs_attended_unchanged and not recovered_paths:
-@@ -57953,10 +58540,37 @@ def perform_coordinator_proposal_file(
+@@ -57960,10 +58574,37 @@ def perform_coordinator_proposal_file(
                              skipped_backlog_reasons=tuple(skipped_reasons),
                          )
  
@@ -18524,7 +18586,7 @@ index c020b5707..734842c58 100644
                      )
                      commit_sha = None
                      commit_exc = None
-@@ -57978,11 +58592,22 @@ def perform_coordinator_proposal_file(
+@@ -57985,11 +58626,22 @@ def perform_coordinator_proposal_file(
                              with contextlib.suppress(OSError):
                                  (coord.path / rec_rel).unlink()
                              skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -18548,7 +18610,7 @@ index c020b5707..734842c58 100644
                          last_skipped = tuple(skipped_reasons)
                          if needs_attended_unchanged:
                              return ProposalFilingResult(
-@@ -58000,7 +58625,7 @@ def perform_coordinator_proposal_file(
+@@ -58007,7 +58659,7 @@ def perform_coordinator_proposal_file(
                          try:
                              commit_outcome = _gch.offer_commit(
                                  coord.path,
@@ -18557,7 +18619,65 @@ index c020b5707..734842c58 100644
                                  message=commit_msg,
                                  assume_yes=True,
                                  interactive=False,
-@@ -60587,6 +61212,8 @@ def spec_edit_record(
+@@ -58364,7 +59016,9 @@ def integration_is_earned(
+ DEPENDENCY_FATAL_RULES = frozenset(("check.ipd-dependency-ambiguous",))
+ 
+ 
+-def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
++def _consuming_actions_for(
++    plans: list[tuple[Path, str]], *, repo: Path | None = None
++) -> dict[str, str]:
+     """Map each selected plan's path to the action THIS run would take on it (`runner_shared.action_for`).
+ 
+     Spec 25kzda 2.9 makes `executed:` satisfaction ACTION-DEPENDENT, so the shared evaluator needs to
+@@ -58377,10 +59031,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+ 
+     out: dict[str, str] = {}
+     for path, text in plans:
++        plan_state = None
+         try:
+-            fields = _lint.parse(text).meta_fields
+-            kind = (fields.get("Kind") or "").strip()
+-            status = (fields.get("Status") or "").strip()
++            if repo is not None:
++                plan_state, _raw = _read_state_for_path(repo, path, record_type="ipd")
++            if plan_state is not None:
++                sfields = plan_state.fields
++                kind = str(
++                    sfields.get("plan_role") or sfields.get("kind") or ""
++                ).strip()
++                status = str(sfields.get("status") or "").strip()
++            else:
++                fields = _lint.parse(text).meta_fields
++                kind = (fields.get("Kind") or "").strip()
++                status = (fields.get("Status") or "").strip()
+         except Exception:
+             continue
+         # FAIL CLOSED, EXPLICITLY. Only a plan whose `- Status:` we actually READ may claim the
+@@ -58395,7 +59059,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+             if status.strip().lower() == "draft":
+                 from agent_workflows import ipd_authoring
+ 
+-                complete = ipd_authoring.authoring_placeholders_resolved(text)
++                complete = ipd_authoring.authoring_placeholders_resolved(
++                    text, state=plan_state
++                )
+             action = action_for(kind, status, authoring_complete=complete)
+         except Exception:
+             continue
+@@ -58440,7 +59106,10 @@ def preflight_dependency_findings(
+     if not plans:
+         return []
+     drift = _ce.evaluate_ipd_dependencies(
+-        repo, phase=phase, plans=plans, actions=_consuming_actions_for(plans)
++        repo,
++        phase=phase,
++        plans=plans,
++        actions=_consuming_actions_for(plans, repo=repo),
+     )
+     return [(d.location, d.rule, d.detail) for d in drift]
+ 
+@@ -60594,6 +61263,8 @@ def spec_edit_record(
      acks: "Mapping[str, str]",
      *,
      state: str,
@@ -18566,7 +18686,7 @@ index c020b5707..734842c58 100644
  ) -> dict[str, Any]:
      """The durable, spec-FILTERED view of one item's two-way scope reconciliation (E-03).
  
-@@ -60603,11 +61230,24 @@ def spec_edit_record(
+@@ -60610,11 +61281,24 @@ def spec_edit_record(
      ``state`` must be one of the three constants above and is stored verbatim, because the renderer's
      honesty depends on distinguishing "reconciled and clean" from "we could not tell".
      """
@@ -18596,7 +18716,7 @@ index c020b5707..734842c58 100644
      else:
          declared = []
      modified_not_declared = sorted(p for p in (reasons or {}) if p.endswith(".spec.md"))
-@@ -60635,62 +61275,75 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+@@ -60642,62 +61326,75 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
      `spec_edit_record`, while one carrying neither degrades to `not_finalized`, which is the honest
      reading rather than a clean one.
      """
