@@ -7757,7 +7757,7 @@ index 9b09c151c..f726f3087 100644
              continue
  
 diff --git a/agent_workflows/cli.py b/agent_workflows/cli.py
-index 9c4f141b9..6301e4a30 100644
+index 9c4f141b9..714c507ca 100644
 --- a/agent_workflows/cli.py
 +++ b/agent_workflows/cli.py
 @@ -600,9 +600,9 @@ _DESCRIPTIONS = {
@@ -7964,6 +7964,105 @@ index 9c4f141b9..6301e4a30 100644
                  if filename_matched and not file_matches:
                      hits += 1
                      file_matches.append((0, p.name))
+@@ -18210,6 +18235,7 @@ def _run_check(
+     from agent_workflows import artifact_core as core
+     from agent_workflows import artifact_types as at
+     from agent_workflows.artifact_types import EXIT_CANNOT_RUN
++    from agent_workflows.migrations.chain import MetadataSchemaError
+     from agent_workflows.project_context import (
+         nonsurveyable_root_refusal,
+         resolve_verb_repo_root,
+@@ -18357,7 +18383,7 @@ def _run_check(
+             evidence=evidence,
+             data={
+                 "target": "source-citations",
+-                "repo_root": repo_root,
++                "repo_root": str(repo_root),
+                 "human_rendered": human_rendered,
+                 "skipped_test_files": skipped_tests,
+                 "scanned_files": scanned_count,
+@@ -18457,7 +18483,7 @@ def _run_check(
+             evidence=evidence,
+             data={
+                 "target": "source-anchors",
+-                "repo_root": repo_root,
++                "repo_root": str(repo_root),
+                 "human_rendered": human_rendered,
+                 "findings_count": len(findings),
+             },
+@@ -18561,7 +18587,7 @@ def _run_check(
+             evidence=evidence,
+             data={
+                 "target": "source-offsets",
+-                "repo_root": repo_root,
++                "repo_root": str(repo_root),
+                 "human_rendered": human_rendered,
+                 "findings_count": len(findings),
+             },
+@@ -18579,13 +18605,32 @@ def _run_check(
+             repo_root=repo_root,
+         )
+ 
++    def _emit_schema_refusal(exc: MetadataSchemaError, target: str) -> int:
++        if ctx.is_agent or ctx.is_json:
++            refusal_result = CommandResult(
++                command="check",
++                status="cannot-run",
++                exit_code=EXIT_CANNOT_RUN,
++                summary=str(exc),
++                next_actions=[NextAction(command="aw migrate metadata")],
++                data={"target": target, "repo_root": str(repo_root)},
++                verified=True,
++                complete=False,
++            )
++            return get_renderer(ctx).emit(refusal_result, ctx)
++        ctx.stderr.write(f"error: {exc}\n")
++        return EXIT_CANNOT_RUN
++
+     if raw_type in ("release-gates", "release-gate", "release_gates", "release_gate"):
+         norm = "release-gates"
+         target_types = ["backlog", "specs", "plans", "releases"]
+-        drift = ce.check_release_gates(
+-            repo_root,
+-            grandfathered=bool(getattr(args, "grandfathered", False)),
+-        )
++        try:
++            drift = ce.check_release_gates(
++                repo_root,
++                grandfathered=bool(getattr(args, "grandfathered", False)),
++            )
++        except MetadataSchemaError as exc:
++            return _emit_schema_refusal(exc, norm)
+     else:
+         try:
+             norm = at.normalize_type(raw_type)
+@@ -18597,7 +18642,7 @@ def _run_check(
+                 exit_code=2,
+                 summary=err_msg,
+                 next_actions=[NextAction(command="aw check --help")],
+-                data={"target": raw_type, "repo_root": repo_root},
++                data={"target": raw_type, "repo_root": str(repo_root)},
+                 verified=True,
+                 complete=True,
+             )
+@@ -18617,6 +18662,8 @@ def _run_check(
+                 strict_setid_length=bool(getattr(args, "strict_setid_length", False)),
+                 grandfathered=bool(getattr(args, "grandfathered", False)),
+             )
++        except MetadataSchemaError as exc:
++            return _emit_schema_refusal(exc, norm)
+         except Exception:
+             fn = at.resolve_backend(norm, "check")
+             if fn is None:
+@@ -18626,7 +18673,7 @@ def _run_check(
+                     exit_code=2,
+                     summary=f"'check' is not supported for {norm}.",
+                     next_actions=[NextAction(command="aw check --help")],
+-                    data={"target": norm, "repo_root": repo_root},
++                    data={"target": norm, "repo_root": str(repo_root)},
+                 )
+                 return get_renderer(ctx).emit(result, ctx)
+             res_code = fn(_nv_backend_args(args, norm))
 diff --git a/agent_workflows/coverage_record.py b/agent_workflows/coverage_record.py
 index 9f69cef67..39bebc51f 100644
 --- a/agent_workflows/coverage_record.py
@@ -16613,7 +16712,7 @@ index 6306a7c02..704fb813c 100644
      return {
          "kind": kind,
 diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
-index 461caf32a..a6f4b89d8 100644
+index c020b5707..734842c58 100644
 --- a/agent_workflows/runner_shared.py
 +++ b/agent_workflows/runner_shared.py
 @@ -592,16 +592,22 @@ def _run_git(
@@ -17781,7 +17880,7 @@ index 461caf32a..a6f4b89d8 100644
                          )
                      return _fail_incomplete(
                          f"re-review loop failed: {r_err}",
-@@ -46787,11 +47178,26 @@ def record_item_spec_edits(
+@@ -46794,11 +47185,26 @@ def record_item_spec_edits(
                      refused = True
              except Exception:
                  refused = True
@@ -17808,7 +17907,7 @@ index 461caf32a..a6f4b89d8 100644
      )
      item["spec_edits"] = record
      return record
-@@ -56928,35 +57334,126 @@ def _collect_lane_added_open_backlogs(
+@@ -56961,35 +57367,126 @@ def _collect_lane_added_open_backlogs(
      return candidates, skipped
  
  
@@ -17950,7 +18049,7 @@ index 461caf32a..a6f4b89d8 100644
  
  
  _PROPOSAL_SUMMARY_STRIP_CHARS = " .,;:!?-_/([{'\""
-@@ -57126,7 +57623,6 @@ def perform_coordinator_proposal_file(
+@@ -57159,7 +57656,6 @@ def perform_coordinator_proposal_file(
          skipped_backlog_reasons: tuple[tuple[str, str], ...] = (),
      ) -> ProposalFilingResult:
          from agent_workflows import artifact_core as _core
@@ -17958,7 +18057,7 @@ index 461caf32a..a6f4b89d8 100644
  
          proposals_dir = run_dir / "proposals"
          proposals_dir.mkdir(parents=True, exist_ok=True)
-@@ -57145,23 +57641,16 @@ def perform_coordinator_proposal_file(
+@@ -57178,23 +57674,16 @@ def perform_coordinator_proposal_file(
                  f"- Id: {item_id6}\n\n"
                  f"{body_text}\n"
              )
@@ -17992,7 +18091,7 @@ index 461caf32a..a6f4b89d8 100644
              )
          else:
              base_content = (
-@@ -57171,26 +57660,14 @@ def perform_coordinator_proposal_file(
+@@ -57204,26 +57693,14 @@ def perform_coordinator_proposal_file(
                  f"- Summary: Proposal from {item_id6}: {clean_summary}\n\n"
                  f"{body_text}\n"
              )
@@ -18027,7 +18126,7 @@ index 461caf32a..a6f4b89d8 100644
              )
          _core.atomic_write(fallback_file, fallback_content)
          rel_path = str(fallback_file)
-@@ -57216,12 +57693,18 @@ def perform_coordinator_proposal_file(
+@@ -57249,12 +57726,18 @@ def perform_coordinator_proposal_file(
          *,
          records_dir_override: Path | None = None,
          commit_root_override: Path | None = None,
@@ -18049,7 +18148,7 @@ index 461caf32a..a6f4b89d8 100644
  
          from agent_workflows import (
              artifact_core as _core,
-@@ -57254,21 +57737,76 @@ def perform_coordinator_proposal_file(
+@@ -57287,21 +57770,76 @@ def perform_coordinator_proposal_file(
                  skipped.append((rel_path, "invalid-utf8"))
                  continue
  
@@ -18133,7 +18232,7 @@ index 461caf32a..a6f4b89d8 100644
                  )
                  else None
              )
-@@ -57318,6 +57856,23 @@ def perform_coordinator_proposal_file(
+@@ -57351,6 +57889,23 @@ def perform_coordinator_proposal_file(
  
              target_path.parent.mkdir(parents=True, exist_ok=True)
              _core.atomic_write(target_path, text)
@@ -18157,7 +18256,7 @@ index 461caf32a..a6f4b89d8 100644
              if parsed_id:
                  existing_ids.add(parsed_id)
              if commit_root_override is not None:
-@@ -57335,7 +57890,7 @@ def perform_coordinator_proposal_file(
+@@ -57368,7 +57923,7 @@ def perform_coordinator_proposal_file(
              else:
                  recovered.append(rel_path)
  
@@ -18166,7 +18265,7 @@ index 461caf32a..a6f4b89d8 100644
  
      from agent_workflows import project_context as _proj_ctx
  
-@@ -57392,17 +57947,15 @@ def perform_coordinator_proposal_file(
+@@ -57425,17 +57980,15 @@ def perform_coordinator_proposal_file(
                              f"needs-attended: the proposing plan could not be resolved: {exc}",
                              skipped_backlog_reasons=tuple(lane_pre_skipped),
                          )
@@ -18188,7 +18287,7 @@ index 461caf32a..a6f4b89d8 100644
                          commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                  elif size == "small":
                      setid = f"prop-{item_id6}"
-@@ -57475,25 +58028,27 @@ def perform_coordinator_proposal_file(
+@@ -57508,25 +58061,27 @@ def perform_coordinator_proposal_file(
                      created_path = created_plan
                      created_is_new = True
                      plan_content = created_plan.read_text(encoding="utf-8")
@@ -18227,7 +18326,7 @@ index 461caf32a..a6f4b89d8 100644
                          )
                      commit_msg = (
                          f"Scaffold draft plan for agent proposal from {item_id6}"
-@@ -57565,7 +58120,11 @@ def perform_coordinator_proposal_file(
+@@ -57598,7 +58153,11 @@ def perform_coordinator_proposal_file(
                      commit_msg = f"File backlog item for agent proposal from {item_id6}"
  
                  assert created_path is not None
@@ -18240,7 +18339,7 @@ index 461caf32a..a6f4b89d8 100644
                      repo,
                      record_id6,
                      records_dir_override=resolved_records_dir,
-@@ -57607,10 +58166,27 @@ def perform_coordinator_proposal_file(
+@@ -57640,10 +58199,27 @@ def perform_coordinator_proposal_file(
                          skipped_backlog_reasons=tuple(skipped_reasons),
                      )
  
@@ -18270,7 +18369,7 @@ index 461caf32a..a6f4b89d8 100644
                  )
                  commit_sha = None
                  commit_exc = None
-@@ -57632,11 +58208,22 @@ def perform_coordinator_proposal_file(
+@@ -57665,11 +58241,22 @@ def perform_coordinator_proposal_file(
                          with contextlib.suppress(OSError):
                              (git_root_res / rec_rel).unlink()
                          skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -18294,7 +18393,7 @@ index 461caf32a..a6f4b89d8 100644
                      if needs_attended_unchanged:
                          return ProposalFilingResult(
                              filed=True,
-@@ -57653,7 +58240,7 @@ def perform_coordinator_proposal_file(
+@@ -57686,7 +58273,7 @@ def perform_coordinator_proposal_file(
                      try:
                          commit_outcome = _gch.offer_commit(
                              git_root_res,
@@ -18303,7 +18402,7 @@ index 461caf32a..a6f4b89d8 100644
                              message=commit_msg,
                              assume_yes=True,
                              interactive=False,
-@@ -57728,19 +58315,17 @@ def perform_coordinator_proposal_file(
+@@ -57761,19 +58348,17 @@ def perform_coordinator_proposal_file(
                                  f"needs-attended: the proposing plan could not be resolved: {exc}",
                                  skipped_backlog_reasons=tuple(lane_pre_skipped),
                              )
@@ -18327,7 +18426,7 @@ index 461caf32a..a6f4b89d8 100644
                              commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                      elif size == "small":
                          setid = f"prop-{item_id6}"
-@@ -57803,7 +58388,9 @@ def perform_coordinator_proposal_file(
+@@ -57836,7 +58421,9 @@ def perform_coordinator_proposal_file(
                          created_plan = matching[0]
                          plan_content = created_plan.read_text(encoding="utf-8")
                          record_id6 = (
@@ -18338,7 +18437,7 @@ index 461caf32a..a6f4b89d8 100644
                          )
  
                          from agent_workflows import artifact_core as _core
-@@ -57811,23 +58398,21 @@ def perform_coordinator_proposal_file(
+@@ -57844,23 +58431,21 @@ def perform_coordinator_proposal_file(
  
                          plan_content = plan_content.rstrip() + "\n\n" + body_text
                          _core.atomic_write(created_plan, plan_content)
@@ -18370,7 +18469,7 @@ index 461caf32a..a6f4b89d8 100644
                              )
                          new_record_rel = str(
                              created_plan.relative_to(coord.path)
-@@ -57902,9 +58487,11 @@ def perform_coordinator_proposal_file(
+@@ -57935,9 +58520,11 @@ def perform_coordinator_proposal_file(
  
                      # Validate and materialize lane defect backlogs AFTER new_record_rel and
                      # record_id6 are resolved so st_mtime selection cannot pick a recovered file.
@@ -18385,7 +18484,7 @@ index 461caf32a..a6f4b89d8 100644
                      last_skipped = tuple(skipped_reasons)
  
                      if needs_attended_unchanged and not recovered_paths:
-@@ -57920,10 +58507,37 @@ def perform_coordinator_proposal_file(
+@@ -57953,10 +58540,37 @@ def perform_coordinator_proposal_file(
                              skipped_backlog_reasons=tuple(skipped_reasons),
                          )
  
@@ -18425,7 +18524,7 @@ index 461caf32a..a6f4b89d8 100644
                      )
                      commit_sha = None
                      commit_exc = None
-@@ -57945,11 +58559,22 @@ def perform_coordinator_proposal_file(
+@@ -57978,11 +58592,22 @@ def perform_coordinator_proposal_file(
                              with contextlib.suppress(OSError):
                                  (coord.path / rec_rel).unlink()
                              skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -18449,7 +18548,7 @@ index 461caf32a..a6f4b89d8 100644
                          last_skipped = tuple(skipped_reasons)
                          if needs_attended_unchanged:
                              return ProposalFilingResult(
-@@ -57967,7 +58592,7 @@ def perform_coordinator_proposal_file(
+@@ -58000,7 +58625,7 @@ def perform_coordinator_proposal_file(
                          try:
                              commit_outcome = _gch.offer_commit(
                                  coord.path,
@@ -18458,7 +18557,7 @@ index 461caf32a..a6f4b89d8 100644
                                  message=commit_msg,
                                  assume_yes=True,
                                  interactive=False,
-@@ -60554,6 +61179,8 @@ def spec_edit_record(
+@@ -60587,6 +61212,8 @@ def spec_edit_record(
      acks: "Mapping[str, str]",
      *,
      state: str,
@@ -18467,7 +18566,7 @@ index 461caf32a..a6f4b89d8 100644
  ) -> dict[str, Any]:
      """The durable, spec-FILTERED view of one item's two-way scope reconciliation (E-03).
  
-@@ -60570,11 +61197,24 @@ def spec_edit_record(
+@@ -60603,11 +61230,24 @@ def spec_edit_record(
      ``state`` must be one of the three constants above and is stored verbatim, because the renderer's
      honesty depends on distinguishing "reconciled and clean" from "we could not tell".
      """
@@ -18497,7 +18596,7 @@ index 461caf32a..a6f4b89d8 100644
      else:
          declared = []
      modified_not_declared = sorted(p for p in (reasons or {}) if p.endswith(".spec.md"))
-@@ -60602,62 +61242,75 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+@@ -60635,62 +61275,75 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
      `spec_edit_record`, while one carrying neither degrades to `not_finalized`, which is the honest
      reading rather than a clean one.
      """
@@ -32809,6 +32908,144 @@ index 11876f3b3..a0911f19d 100644
          encoding="utf-8",
      )
      _write_log(
+diff --git a/tests/test_check_severity_tally.py b/tests/test_check_severity_tally.py
+index 99693fb17..b37220912 100644
+--- a/tests/test_check_severity_tally.py
++++ b/tests/test_check_severity_tally.py
+@@ -11,7 +11,9 @@ import json
+ from pathlib import Path
+ import tempfile
+ import unittest
++from unittest import mock
+ 
++from agent_workflows.migrations import chain
+ from tests.conformance_matrix import run_cli_inproc
+ from tests.support import init_repo
+ from tests.record_builder import RecordBuilder
+@@ -25,40 +27,30 @@ class CheckSeverityTallyTests(unittest.TestCase):
+     """Behavior tests pinning the aw check severity-based tally."""
+ 
+     def _setup_mixed_severity_repo(self, root: Path) -> Path:
+-        """Create a fixture repo that provokes error, warning, and info findings."""
++        """Create a schema-2 log-format fixture repo with error, warning, and info findings."""
+         repo = init_repo(root)
++        chain.write_metadata_schema(repo, 2)
++        rb = RecordBuilder(repo)
+ 
+         # 1. Warning finding: setid length > 14 with --strict-setid-length
+-        specs_dir = repo / ".aw" / "records" / "specs"
+-        specs_dir.mkdir(parents=True, exist_ok=True)
+-        fn_spec = "20261001-abcdefghijklmno-01-a1b2c3-test.spec.md"
+-        (specs_dir / fn_spec).write_text(
+-            RecordBuilder().spec(
+-                title="Test",
+-                when="2026-10-01",
+-                status="draft",
+-                id6="a1b2c3",
+-                history=["- 2026-10-01 draft: created"],
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        rb.spec(
++            title="Test",
++            slug="test",
++            when="2026-10-01",
++            status="draft",
++            set="abcdefghijklmno",
++            id6="a1b2c3",
+         )
+ 
+         # 2. Info finding: draft plan in pending
+-        plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+-        plans_dir.mkdir(parents=True, exist_ok=True)
+-        fn_plan = "20261001-testset-01-p1p2p3-test.ipd.md"
+-        (plans_dir / fn_plan).write_text(
+-            RecordBuilder().plan(
+-                title="Test Plan",
+-                when="2026-10-01",
+-                status="draft",
+-                set="testset",
+-                id6="p1p2p3",
+-                body="",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        rb.plan(
++            title="Test Plan",
++            slug="test",
++            when="2026-10-01",
++            status="draft",
++            set="testset",
++            id6="p1p2p3",
++            body="",
+         )
+ 
+         # 3. Error findings: non-conforming file in backlog
+@@ -168,6 +160,64 @@ class CheckSeverityTallyTests(unittest.TestCase):
+             self.assertEqual(data_mixed["exit_code"], 1)
+             self.assertEqual(data_mixed["status"], "findings")
+ 
++    def test_unmigrated_schema1_repo_check_json_refuses_cleanly(self):
++        """Regression (876ozw): schema-1 repo check --json exits 2 with valid JSON and no PosixPath TypeError."""
++        with tempfile.TemporaryDirectory() as td:
++            repo = init_repo(Path(td))
++            chain.write_metadata_schema(repo, 1)
++            specs_dir = repo / ".aw" / "records" / "specs"
++            specs_dir.mkdir(parents=True, exist_ok=True)
++            (specs_dir / "20261001-demo-01-a1b2c3-legacy.spec.md").write_text(
++                "# Spec: Legacy\n\n- Id: a1b2c3\n- Status: draft\n",
++                encoding="utf-8",
++            )
++
++            res_all = run_cli("check", "all", "--json", cwd=repo)
++            self.assertEqual(res_all.returncode, 2)
++            payload_all = json.loads(res_all.stdout)
++            self.assertEqual(payload_all["status"], "cannot-run")
++            self.assertEqual(payload_all["exit_code"], 2)
++            self.assertEqual(payload_all["data"]["target"], "all")
++            self.assertIsInstance(payload_all["data"]["repo_root"], str)
++            self.assertIn("aw migrate metadata", payload_all["summary"])
++            self.assertTrue(
++                any(
++                    a.get("command") == "aw migrate metadata"
++                    for a in payload_all.get("next_actions", [])
++                ),
++                f"Expected aw migrate metadata next_action, got: {payload_all.get('next_actions')}",
++            )
++
++            with mock.patch(
++                "agent_workflows.check_engine.check_release_gates",
++                side_effect=chain.MetadataSchemaError(
++                    "Repository metadata schema is 1 (current is 2); "
++                    "run `aw migrate metadata` before reading metadata."
++                ),
++            ):
++                res_rg = run_cli("check", "release-gates", "--json", cwd=repo)
++            self.assertEqual(res_rg.returncode, 2)
++            payload_rg = json.loads(res_rg.stdout)
++            self.assertEqual(payload_rg["status"], "cannot-run")
++            self.assertEqual(payload_rg["exit_code"], 2)
++            self.assertEqual(payload_rg["data"]["target"], "release-gates")
++            self.assertIsInstance(payload_rg["data"]["repo_root"], str)
++            self.assertTrue(
++                any(
++                    a.get("command") == "aw migrate metadata"
++                    for a in payload_rg.get("next_actions", [])
++                )
++            )
++
++            res_human = run_cli("check", "all", "--no-color", cwd=repo)
++            self.assertEqual(res_human.returncode, 2)
++            self.assertIn("aw migrate metadata", res_human.stderr)
++
++            res_unknown = run_cli("check", "not-a-real-type", "--json", cwd=repo)
++            self.assertEqual(res_unknown.returncode, 2)
++            payload_unknown = json.loads(res_unknown.stdout)
++            self.assertIsInstance(payload_unknown["data"]["repo_root"], str)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
 diff --git a/tests/test_cli_search.py b/tests/test_cli_search.py
 index 5b976ab3d..f631f03e7 100644
 --- a/tests/test_cli_search.py
@@ -50110,6 +50347,98 @@ index b647a6875..eb111ca20 100644
          )
      inv = SP.resolve_set(plans, "s")
      return SP.compile_manifest(inv, plans, base_head="deadbeef", ownership=ownership)
+diff --git a/tests/test_ipd_templates.py b/tests/test_ipd_templates.py
+index ea8ee4043..72cfc7191 100644
+--- a/tests/test_ipd_templates.py
++++ b/tests/test_ipd_templates.py
+@@ -11,6 +11,7 @@ from __future__ import annotations
+ import unittest
+ from pathlib import Path
+ 
++from agent_workflows import artifact_meta as M
+ from agent_workflows import ipd_authoring as A
+ from agent_workflows import ipd_lint as L
+ from agent_workflows import ipd_schema as S
+@@ -30,9 +31,32 @@ WHEN = "<YYYY-MM-DD>"
+ TEMPLATE_ID = "tmp1d6"
+ 
+ 
++def _template_state(plan_role: str, *, title: str, order: int) -> M.State:
++    """Build a conforming post-cutover log state matching the scaffolded IPD template."""
++    return M.State(
++        id6=TEMPLATE_ID,
++        type="ipd",
++        status="draft",
++        path=f"plans/pending/20261128-demo-{order:02d}-{TEMPLATE_ID}-template.ipd.md",
++        title=title,
++        set_id="<set-id>",
++        order_nn=order,
++        created_day="2026-11-28",
++        fields={
++            "plan_role": plan_role,
++            "author": AUTHOR,
++            "highest_e_allocated": "01",
++            "priority": "medium",
++            "work_kind": "feature",
++            "scope_paths": "TODO (comma-separated repo-relative paths or pathspecs)",
++            "item_dependencies": "unresolved",
++        },
++    )
++
++
+ class TemplateParityTests(unittest.TestCase):
+     def test_child_template_matches_generator(self):
+-        expected = A.build_skeleton(
++        expected = M.render_in_file_mirror(TEMPLATE_ID, "ipd", "draft") + A.build_skeleton(
+             kind="child",
+             title=CHILD_TITLE,
+             author=AUTHOR,
+@@ -44,11 +68,11 @@ class TemplateParityTests(unittest.TestCase):
+         self.assertEqual(
+             CHILD.read_text(encoding="utf-8"),
+             expected,
+-            "child template drifted from build_skeleton; regenerate it",
++            "child template drifted from render_in_file_mirror + build_skeleton; regenerate it",
+         )
+ 
+     def test_orchestrator_template_matches_generator(self):
+-        expected = A.build_skeleton(
++        expected = M.render_in_file_mirror(TEMPLATE_ID, "ipd", "draft") + A.build_skeleton(
+             kind="orchestrator",
+             title=ORCH_TITLE,
+             author=AUTHOR,
+@@ -60,14 +84,17 @@ class TemplateParityTests(unittest.TestCase):
+         self.assertEqual(
+             ORCH.read_text(encoding="utf-8"),
+             expected,
+-            "orchestrator template drifted from build_skeleton; regenerate it",
++            "orchestrator template drifted from render_in_file_mirror + build_skeleton; regenerate it",
+         )
+ 
+ 
+ class TemplateLintTests(unittest.TestCase):
+     def test_child_template_conforms_at_author(self):
+         res = L.lint_text(
+-            CHILD.read_text(encoding="utf-8"), checkpoint="author", directory="pending"
++            CHILD.read_text(encoding="utf-8"),
++            checkpoint="author",
++            directory="pending",
++            state=_template_state("child", title=CHILD_TITLE, order=1),
+         )
+         self.assertEqual(
+             res.disposition,
+@@ -77,7 +104,10 @@ class TemplateLintTests(unittest.TestCase):
+ 
+     def test_orchestrator_template_conforms_at_author(self):
+         res = L.lint_text(
+-            ORCH.read_text(encoding="utf-8"), checkpoint="author", directory="pending"
++            ORCH.read_text(encoding="utf-8"),
++            checkpoint="author",
++            directory="pending",
++            state=_template_state("orchestrator", title=ORCH_TITLE, order=0),
+         )
+         self.assertEqual(
+             res.disposition,
 diff --git a/tests/test_lane_rule_break_detection.py b/tests/test_lane_rule_break_detection.py
 index 0ec590a24..6031ddada 100644
 --- a/tests/test_lane_rule_break_detection.py

@@ -90,6 +90,7 @@ ALLOWED_EXACT_PATHS: frozenset[str] = frozenset(
         "README.md",
         ".aw/AGENT_QUICKSTART.md",
         ".aw/QUICKSTART.md",
+        ".aw/inbox/README.md",
         ".aw/system/managed-sections.json",
         ".aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md",
         ".aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md",
