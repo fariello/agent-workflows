@@ -1,5 +1,6 @@
 - Id: lflu5y
-- Status: graduated
+- Status: done
+- Close-Evidence: .aw/records/reviews/20261121-lflu5y-01-k1qi85-fix-test-proposal-continuation-agy-and-test-proposal-continu.review.md
 - Graduated-To: lflu5y
 - Set: lflu5y
 - Work-Kind: bug
@@ -11,6 +12,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-11-29 done (aw set): Closed: fixed on main by commit 5ca9a65a2; both test_proposal_continuation_oc and test_proposal_continuation_agy verified passing (2 passed); plan k1qi85 retired not-executed.
 - 2026-11-19 graduated (aw backlog): graduated by run run-20261119T154257Z-4175363: k1qi85
 - 2026-11-17 created (aw backlog): Fix pre-existing test_proposal_continuation_agy and test_proposal_continuation_oc failures in tests/test_fixfirst_end_to_end.py
 
