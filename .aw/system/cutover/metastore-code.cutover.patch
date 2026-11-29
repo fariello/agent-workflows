@@ -23049,6 +23049,843 @@ index 1f8617379..13aaa318b 100644
  
      git(root, "add", "-A")
      git(root, "commit", "-m", "initial", "-q")
+diff --git a/tests/test_agent_commit_identity.py b/tests/test_agent_commit_identity.py
+index 84fb5c374..ab10a69ff 100644
+--- a/tests/test_agent_commit_identity.py
++++ b/tests/test_agent_commit_identity.py
+@@ -117,19 +117,29 @@ def _write_minimal_approved_plan(
+     scope_paths: str = "src/app.py",
+     kind: str = "child",
+ ) -> Path:
+-    from tests import support
++    from tests.record_builder import RecordBuilder
+ 
+-    plan_dir = repo / ".aw" / "records" / "plans" / "pending"
+     exec_dir = repo / ".aw" / "records" / "plans" / "executed"
+-    plan_dir.mkdir(parents=True, exist_ok=True)
+     exec_dir.mkdir(parents=True, exist_ok=True)
+-    plan_path = plan_dir / f"20261012-{setid}-01-{id6}-demo-plan.ipd.md"
+-    t = support.ready_plan_text(
+-        plan_id=id6,
+-        kind=kind,
+-        set_name=setid,
++    plan_path = RecordBuilder(repo).plan(
++        id6=id6,
++        title="demo",
++        when="2026-10-12",
++        set=setid,
++        order=0 if kind == "orchestrator" else 1,
++        slug="demo-plan",
++        plan_role=kind,
++        status="approved",
+         scope_paths=scope_paths,
+-    )
++        item_dependencies="none",
++        priority="medium",
++        work_kind="chore",
++        author="tester",
++        approval="2026-10-12, human: approved",
++        readiness="go-pending-approval",
++    )
++    assert isinstance(plan_path, Path)
++    t = plan_path.read_text(encoding="utf-8")
+     t = t.replace("- [ ] E-01 ", "- [x] E-01 ", 1).replace(
+         "  - Execution state: pending", "  - Execution state: performed", 1
+     )
+@@ -243,7 +253,7 @@ def test_c_finalize_through_ipd_lifecycle(
+     app1.write_text("x = 1\n", encoding="utf-8")
+     plan1 = _write_minimal_approved_plan(repo1, id6="abc123", scope_paths="src/app.py")
+     subprocess.run(
+-        ["git", "add", "src/app.py", str(plan1.relative_to(repo1))],
++        ["git", "add", "src/app.py", ".aw"],
+         cwd=repo1,
+         check=True,
+         capture_output=True,
+@@ -297,7 +307,7 @@ def test_c_finalize_through_ipd_lifecycle(
+     app2.write_text("x = 1\n", encoding="utf-8")
+     plan2 = _write_minimal_approved_plan(repo2, id6="def456", scope_paths="src/app.py")
+     subprocess.run(
+-        ["git", "add", "src/app.py", str(plan2.relative_to(repo2))],
++        ["git", "add", "src/app.py", ".aw"],
+         cwd=repo2,
+         check=True,
+         capture_output=True,
+@@ -672,7 +682,7 @@ def test_i_no_double_trailers_on_driver_and_remaining_call_sites(
+         tmp_path / "review_repo", name="Jane Dev", email="jane@example.com"
+     )
+     plan = _write_minimal_approved_plan(repo, id6="abc123")
+-    subprocess.run(["git", "add", str(plan.relative_to(repo))], cwd=repo, check=True)
++    subprocess.run(["git", "add", ".aw"], cwd=repo, check=True)
+     subprocess.run(["git", "commit", "-m", "add plan"], cwd=repo, check=True)
+ 
+     handle = worktree_lease.allocate_worktree(repo, "abc123")
+@@ -771,7 +781,7 @@ def test_i_no_double_trailers_on_driver_and_remaining_call_sites(
+         cov_repo, id6="orc123", kind="orchestrator"
+     )
+     subprocess.run(
+-        ["git", "add", str(orch_plan.relative_to(cov_repo))],
++        ["git", "add", ".aw"],
+         cwd=cov_repo,
+         check=True,
+     )
+diff --git a/tests/test_agy_runipd_cli.py b/tests/test_agy_runipd_cli.py
+index 9da0d7027..3ba0fd84c 100644
+--- a/tests/test_agy_runipd_cli.py
++++ b/tests/test_agy_runipd_cli.py
+@@ -17,7 +17,7 @@ from contextlib import redirect_stderr, redirect_stdout
+ from pathlib import Path
+ from unittest import mock
+ 
+-from agent_workflows import agy_runipd, cli, render_stream, runner_shared
++from agent_workflows import agy_runipd, artifact_meta, cli, render_stream, runner_shared
+ from tests import support
+ from tests.repo_template import copy_template_repo
+ from tests.test_oc_runipd import _CONFORMING_PLAN
+@@ -69,13 +69,14 @@ class AgyRunipdCliTests(unittest.TestCase):
+ # --- driverfin-01 (p7peqf): agy driver self-finalize (aw ipd begin before + aw ipd finalize after) ---
+ 
+ 
+-def _conforming_plan_text(
++def _write_conforming_plan(
++    repo: Path,
+     *,
+     id6: str = "agy001",
+     order: int = 1,
+     scope_paths: str = "src/",
+     from_backlog: str | None = None,
+-) -> str:
++) -> Path:
+     body = (
+         "## Goal\n\n"
+         "Demo goal sentence.\n\n"
+@@ -121,37 +122,37 @@ def _conforming_plan_text(
+     extra = {}
+     if from_backlog is not None:
+         extra["from_backlog"] = from_backlog
+-    return str(
+-        RecordBuilder().plan(
+-            title="Demo self-finalize",
+-            when="2026-08-28",
+-            plan_role="child",
+-            status="approved",
+-            set="demo",
+-            order=order,
+-            priority="medium",
+-            work_kind="chore",
+-            author="test",
+-            id6=id6,
+-            scope_paths=scope_paths,
+-            item_dependencies="none",
+-            approval="2026-08-28, recorded via aw ipd set: status set to approved",
+-            readiness="go-pending-approval",
+-            history=[
+-                "- 2026-08-28 approved (aw set): status set to approved",
+-                "- 2026-08-28 /plan-review (test): APPROVE",
+-                "- 2026-08-28 draft (test): created.",
+-            ],
+-            body=body,
+-            raw_fields={
+-                "Concern": "demo concern for the self-finalize test.",
+-                "Scope": "demo scope.",
+-                "Highest E allocated": "01",
+-            },
+-            text_only=True,
+-            **extra,
+-        )
++    plan = RecordBuilder(repo).plan(
++        title="Demo self-finalize",
++        when="2026-08-28",
++        slug="demo",
++        plan_role="child",
++        status="approved",
++        set="demo",
++        order=order,
++        priority="medium",
++        work_kind="chore",
++        author="test",
++        id6=id6,
++        scope_paths=scope_paths,
++        item_dependencies="none",
++        approval="2026-08-28, recorded via aw ipd set: status set to approved",
++        readiness="go-pending-approval",
++        history=[
++            "- 2026-08-28 approved (aw set): status set to approved",
++            "- 2026-08-28 /plan-review (test): APPROVE",
++            "- 2026-08-28 draft (test): created.",
++        ],
++        body=body,
++        raw_fields={
++            "Concern": "demo concern for the self-finalize test.",
++            "Scope": "demo scope.",
++            "Highest E allocated": "01",
++        },
++        **extra,
+     )
++    assert isinstance(plan, Path)
++    return plan
+ 
+ 
+ def _init_repo_with_conforming_plan(repo: Path, id6: str = "agy001") -> Path:
+@@ -159,10 +160,7 @@ def _init_repo_with_conforming_plan(repo: Path, id6: str = "agy001") -> Path:
+     (repo / ".gitignore").write_text(
+         ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+     )
+-    pending = repo / ".aw" / "records" / "plans" / "pending"
+-    pending.mkdir(parents=True, exist_ok=True)
+-    plan = pending / f"20260828-demo-01-{id6}-demo.ipd.md"
+-    plan.write_text(_CONFORMING_PLAN.format(id6=id6), encoding="utf-8")
++    plan = _write_conforming_plan(repo, id6=id6)
+     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+     subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+     return plan
+@@ -525,13 +523,9 @@ class AgySelfFinalizeTests(unittest.TestCase):
+             (repo / "docs").mkdir(parents=True, exist_ok=True)
+             (repo / "docs" / "A.spec.md").write_text("# Spec A\n", encoding="utf-8")
+ 
+-            plan_text = _conforming_plan_text(
+-                id6="agy001", scope_paths="docs/A.spec.md"
++            plan = _write_conforming_plan(
++                repo, id6="agy001", scope_paths="docs/A.spec.md"
+             )
+-            pending = repo / ".aw" / "records" / "plans" / "pending"
+-            pending.mkdir(parents=True, exist_ok=True)
+-            plan = pending / "20260828-demo-01-agy001-demo.ipd.md"
+-            plan.write_text(plan_text, encoding="utf-8")
+             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+             subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+ 
+@@ -1369,30 +1363,20 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
+             self.assertNotIn("aw oc run", subject)
+ 
+     def _setup_backlog_and_two_carriers(self, repo: Path):
+-        bdir = repo / ".aw" / "records" / "backlog" / "graduated"
+-        bdir.mkdir(parents=True, exist_ok=True)
+-        bitem = bdir / "20260928-1200-01-bg0001-test.backlog.md"
+-        bitem.write_text(
+-            RecordBuilder().backlog(
+-                id6="bg0001",
+-                status="graduated",
+-                priority="medium",
+-                work_kind="chore",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        bitem = RecordBuilder(repo).backlog(
++            id6="bg0001",
++            when="2026-09-28",
++            set="bg0001",
++            order=1,
++            slug="test",
++            status="graduated",
++            priority="medium",
++            work_kind="chore",
+         )
++        assert isinstance(bitem, Path)
+ 
+-        pdir = repo / ".aw" / "records" / "plans" / "pending"
+-        pdir.mkdir(parents=True, exist_ok=True)
+-
+-        p1_text = _conforming_plan_text(id6="agy001", order=1, from_backlog="bg0001")
+-        p1 = pdir / "20260828-demo-01-agy001-demo.ipd.md"
+-        p1.write_text(p1_text, encoding="utf-8")
+-
+-        p2_text = _conforming_plan_text(id6="agy002", order=2, from_backlog="bg0001")
+-        p2 = pdir / "20260828-demo-02-agy002-demo.ipd.md"
+-        p2.write_text(p2_text, encoding="utf-8")
++        p1 = _write_conforming_plan(repo, id6="agy001", order=1, from_backlog="bg0001")
++        p2 = _write_conforming_plan(repo, id6="agy002", order=2, from_backlog="bg0001")
+ 
+         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+         subprocess.run(
+@@ -1442,7 +1426,23 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
+             # Sibling carrier moves to executed
+             edir = repo / ".aw" / "records" / "plans" / "executed"
+             edir.mkdir(parents=True, exist_ok=True)
+-            p2.rename(edir / p2.name)
++            p2_exec = edir / p2.name
++            p2.rename(p2_exec)
++            artifact_meta.append(
++                "agy002",
++                [
++                    {
++                        "op": "transition",
++                        "from": "approved",
++                        "to": "executed",
++                        "path": f"plans/executed/{p2.name}",
++                    },
++                    {"op": "unset", "fields": ["approval"]},
++                ],
++                project_context=artifact_meta.legacy_context(repo),
++                actor={"tool": "test"},
++                dry_run=False,
++            )
+             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+             subprocess.run(
+                 ["git", "commit", "-qm", "sibling executed"], cwd=repo, check=True
+@@ -1525,32 +1525,24 @@ class AgyFullAutoApprovalTests(unittest.TestCase):
+     def test_structured_readiness_decides_and_prose_does_not(self):
+         with tempfile.TemporaryDirectory() as t:
+             root = Path(t)
+-            clear = root / "clear.ipd.md"
+-            clear.write_text(
+-                RecordBuilder().plan(
+-                    id6="agy010",
+-                    status="reviewed",
+-                    readiness="go-pending-approval",
+-                    history=["- 2026-08-29 /plan-review (agy): APPROVE; PR-001"],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            clear = RecordBuilder(root).plan(
++                id6="agy010",
++                status="reviewed",
++                readiness="go-pending-approval",
++                history=["- 2026-08-29 /plan-review (agy): APPROVE; PR-001"],
+             )
++            assert isinstance(clear, Path)
+             self.assertTrue(agy_runipd.is_plan_review_approved(clear))
+ 
+-            refuse = root / "refuse.ipd.md"
+-            refuse.write_text(
+-                RecordBuilder().plan(
+-                    id6="agy011",
+-                    status="reviewed",
+-                    readiness="no-go",
+-                    history=[
+-                        "- 2026-08-29 /plan-review (agy): APPROVE. Readiness: GO - PENDING HUMAN APPROVAL."
+-                    ],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            refuse = RecordBuilder(root).plan(
++                id6="agy011",
++                status="reviewed",
++                readiness="no-go",
++                history=[
++                    "- 2026-08-29 /plan-review (agy): APPROVE. Readiness: GO - PENDING HUMAN APPROVAL."
++                ],
+             )
++            assert isinstance(refuse, Path)
+             self.assertFalse(agy_runipd.is_plan_review_approved(refuse))
+ 
+     def test_set_plan_approved_uses_auto_approved_and_never_by_human(self):
+@@ -2576,39 +2568,31 @@ class AgyDependencyPathsAreSharedTests(unittest.TestCase):
+ 
+         with tempfile.TemporaryDirectory() as t:
+             repo = Path(t) / "repo"
+-            pending = repo / ".aw" / "records" / "plans" / "pending"
+-            pending.mkdir(parents=True)
+-            (pending / "20260908-demo-00-orch00-x.ipd.md").write_text(
+-                RecordBuilder().plan(
+-                    title="orch",
+-                    when="2026-09-08",
+-                    plan_role="orchestrator",
+-                    scope_paths="x.py",
+-                    item_dependencies="none",
+-                    status="approved",
+-                    set="demo",
+-                    order=0,
+-                    id6="orch00",
+-                    body="## Children\n\n| Order | Id | Title |\n|---|---|---|\n| 01 | child1 | c |",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(repo).plan(
++                title="orch",
++                when="2026-09-08",
++                plan_role="orchestrator",
++                scope_paths="x.py",
++                item_dependencies="none",
++                status="approved",
++                set="demo",
++                order=0,
++                id6="orch00",
++                slug="x",
++                body="## Children\n\n| Order | Id | Title |\n|---|---|---|\n| 01 | child1 | c |",
+             )
+-            (pending / "20260908-demo-01-child1-x.ipd.md").write_text(
+-                RecordBuilder().plan(
+-                    title="child",
+-                    when="2026-09-08",
+-                    plan_role="child",
+-                    scope_paths="x.py",
+-                    item_dependencies="none",
+-                    status="approved",
+-                    set="demo",
+-                    order=1,
+-                    id6="child1",
+-                    body="## Goal\ng",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(repo).plan(
++                title="child",
++                when="2026-09-08",
++                plan_role="child",
++                scope_paths="x.py",
++                item_dependencies="none",
++                status="approved",
++                set="demo",
++                order=1,
++                id6="child1",
++                slug="x",
++                body="## Goal\ng",
+             )
+             orch = {
+                 "id6": "orch00",
+diff --git a/tests/test_agy_skip_permissions_default.py b/tests/test_agy_skip_permissions_default.py
+index f49a68eeb..d3afb5e39 100644
+--- a/tests/test_agy_skip_permissions_default.py
++++ b/tests/test_agy_skip_permissions_default.py
+@@ -135,50 +135,30 @@ class TestAgyTurnArgvDefault:
+         assert "--dangerously-skip-permissions" not in argv
+ 
+ 
+-PLAN_FIXTURE = str(
+-    RecordBuilder().plan(
+-        title="test fixture",
+-        when="2026-10-14",
+-        plan_role="child",
+-        scope_paths="README.md",
+-        status="approved",
+-        set="fixture",
+-        order=1,
+-        highest_e_allocated="01",
+-        author="test",
+-        priority="low",
+-        work_kind="chore",
+-        approval="2026-10-14, fixture",
+-        readiness="go-pending-approval",
+-        history=["- 2026-10-14 reviewed (test): APPROVE; no blocking findings."],
+-        raw_fields={"Id": "{id6}", "Concern": "fixture", "Scope": "fixture"},
+-        body=(
+-            "## Goal\nFixture.\n\n"
+-            "## Detailed Implementation Checklist (TODO)\n"
+-            "### Task group 1: work\n"
+-            "- [ ] E-01 Step 1\n"
+-            "  - Depends on: none\n"
+-            "  - Expected outcome: done\n"
+-            "  - Execution state: pending\n\n"
+-            "## Project conventions discovered (Step 0)\nNone.\n\n"
+-            "## Findings\nNone.\n\n"
+-            "## Proposed changes (ordered, validatable)\nNone.\n\n"
+-            "## Deferred / out of scope (with reason)\nNone.\n\n"
+-            "## Scope check\nNone.\n\n"
+-            "## Required tests / validation\nNone.\n\n"
+-            "## Spec / documentation sync\nNone.\n\n"
+-            "## Open questions\nNone.\n\n"
+-            "## Validation and cross-check (verify before reporting done)\n"
+-            "- [ ] V-01 validates E-01\n"
+-            "  - Required evidence: done\n"
+-            "  - Observed evidence:\n"
+-            "  - Result: pending\n\n"
+-            "## Approval and execution gate\n"
+-            "- Size assessment: standard\n"
+-            "- Cohesion rationale: not required"
+-        ),
+-        text_only=True,
+-    )
++_PLAN_BODY = (
++    "## Goal\nFixture.\n\n"
++    "## Detailed Implementation Checklist (TODO)\n"
++    "### Task group 1: work\n"
++    "- [ ] E-01 Step 1\n"
++    "  - Depends on: none\n"
++    "  - Expected outcome: done\n"
++    "  - Execution state: pending\n\n"
++    "## Project conventions discovered (Step 0)\nNone.\n\n"
++    "## Findings\nNone.\n\n"
++    "## Proposed changes (ordered, validatable)\nNone.\n\n"
++    "## Deferred / out of scope (with reason)\nNone.\n\n"
++    "## Scope check\nNone.\n\n"
++    "## Required tests / validation\nNone.\n\n"
++    "## Spec / documentation sync\nNone.\n\n"
++    "## Open questions\nNone.\n\n"
++    "## Validation and cross-check (verify before reporting done)\n"
++    "- [ ] V-01 validates E-01\n"
++    "  - Required evidence: done\n"
++    "  - Observed evidence:\n"
++    "  - Result: pending\n\n"
++    "## Approval and execution gate\n"
++    "- Size assessment: standard\n"
++    "- Cohesion rationale: not required"
+ )
+ 
+ 
+@@ -192,10 +172,25 @@ def _make_temp_repo(root: Path, id6: str = "fix001") -> Path:
+     ):
+         subprocess.run(cmd, cwd=repo, check=True)
+     (repo / ".gitignore").write_text(".aw/records/runs/\n", encoding="utf-8")
+-    pending = repo / ".aw" / "records" / "plans" / "pending"
+-    pending.mkdir(parents=True)
+-    (pending / f"20261014-fixture-01-{id6}-test.ipd.md").write_text(
+-        PLAN_FIXTURE.format(id6=id6), encoding="utf-8"
++    RecordBuilder(repo).plan(
++        id6=id6,
++        title="test fixture",
++        when="2026-10-14",
++        slug="test",
++        plan_role="child",
++        scope_paths="README.md",
++        status="approved",
++        set="fixture",
++        order=1,
++        highest_e_allocated="01",
++        author="test",
++        priority="low",
++        work_kind="chore",
++        approval="2026-10-14, fixture",
++        readiness="go-pending-approval",
++        history=["- 2026-10-14 /plan-review (test): APPROVE; no blocking findings."],
++        raw_fields={"Concern": "fixture", "Scope": "fixture"},
++        body=_PLAN_BODY,
+     )
+     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+     subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+diff --git a/tests/test_artifact_adopt.py b/tests/test_artifact_adopt.py
+index f6e191b5f..de588a488 100644
+--- a/tests/test_artifact_adopt.py
++++ b/tests/test_artifact_adopt.py
+@@ -645,8 +645,18 @@ class ConformanceOfTheAdoptedArtifactTests(_AdoptRepo):
+         data = _meta.front_matter_mapping(files[0].read_text(encoding="utf-8"))
+         self.assertIsNotNone(data)
+         assert data is not None
+-        self.assertEqual(R.validate_frontmatter(data), [])
+         self.assertEqual(data["id"], parsed.id6)
++        self.assertEqual(data["status"], "todo")
++        st = _meta.read(parsed.id6, project_context=_meta.legacy_context(self.tmp))
++        self.assertEqual(st.id6, parsed.id6)
++        self.assertEqual(st.type, "research")
++        self.assertEqual(st.fields.get("status"), "todo")
++        self.assertEqual(st.fields.get("research_kind"), "research-report")
++        self.assertEqual(st.fields.get("set"), parsed.set_id)
++        self.assertEqual(st.fields.get("order"), 1)
++        self.assertEqual(st.fields.get("outcome"), "none-yet")
++        self.assertTrue(st.fields.get("created"))
++        self.assertTrue(st.fields.get("summary"))
+ 
+     def test_id6_uniqueness_holds_under_the_existing_collision_check(self):
+         from agent_workflows import check_engine as check
+diff --git a/tests/test_artifact_group.py b/tests/test_artifact_group.py
+index 16bc56d0f..a7e75b41d 100644
+--- a/tests/test_artifact_group.py
++++ b/tests/test_artifact_group.py
+@@ -14,6 +14,7 @@ from contextlib import redirect_stderr, redirect_stdout
+ from pathlib import Path
+ 
+ from agent_workflows import artifact_meta, cli
++from agent_workflows.migrations import chain as _chain
+ from tests.record_builder import RecordBuilder, assert_field
+ 
+ 
+@@ -53,6 +54,7 @@ class TestArtifactGroup(unittest.TestCase):
+             self.plans_dir,
+         ):
+             d.mkdir(parents=True, exist_ok=True)
++        _chain.write_metadata_schema(self.tmp_dir, 2)
+ 
+     def _run(self, argv: list[str]) -> tuple[int, str]:
+         out, err = io.StringIO(), io.StringIO()
+@@ -64,24 +66,27 @@ class TestArtifactGroup(unittest.TestCase):
+         return rc, out.getvalue() + err.getvalue()
+ 
+     def test_group_backlog_preview_and_apply(self):
+-        bkl = self.backlog_dir / "20260823-oldset-01-bk1234-task.backlog.md"
+-        bkl.write_text(
+-            RecordBuilder().backlog(
+-                id6="bk1234",
+-                set="oldset",
+-                order=1,
+-                status="open",
+-                summary="Task",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        bkl = RecordBuilder(self.tmp_dir).backlog(
++            id6="bk1234",
++            when="2026-08-23",
++            set="oldset",
++            order=1,
++            slug="task",
++            status="open",
++            summary="Task",
+         )
+-
+-        ref_doc = self.plans_dir / "20260823-planset-01-pl1234-ref.ipd.md"
+-        ref_doc.write_text(
+-            "Citing 20260823-oldset-01-bk1234-task.backlog.md here.\n",
+-            encoding="utf-8",
++        assert isinstance(bkl, Path)
++
++        ref_doc = RecordBuilder(self.tmp_dir).plan(
++            id6="pl1234",
++            when="2026-08-23",
++            set="planset",
++            order=1,
++            slug="ref",
++            status="draft",
++            body="Citing 20260823-oldset-01-bk1234-task.backlog.md here.\n",
+         )
++        assert isinstance(ref_doc, Path)
+ 
+         subprocess.run(["git", "add", "-A"], cwd=self.tmp_dir, check=True)
+         subprocess.run(["git", "commit", "-qm", "init"], cwd=self.tmp_dir, check=True)
+@@ -113,18 +118,16 @@ class TestArtifactGroup(unittest.TestCase):
+         )
+ 
+     def test_group_backlog_metadata_only(self):
+-        bkl = self.backlog_dir / "20260823-oldset-01-bk1234-task.backlog.md"
+-        bkl.write_text(
+-            RecordBuilder().backlog(
+-                id6="bk1234",
+-                set="oldset",
+-                order=1,
+-                status="open",
+-                summary="Task",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        bkl = RecordBuilder(self.tmp_dir).backlog(
++            id6="bk1234",
++            when="2026-08-23",
++            set="oldset",
++            order=1,
++            slug="task",
++            status="open",
++            summary="Task",
+         )
++        assert isinstance(bkl, Path)
+         subprocess.run(["git", "add", "-A"], cwd=self.tmp_dir, check=True)
+         subprocess.run(["git", "commit", "-qm", "init"], cwd=self.tmp_dir, check=True)
+ 
+@@ -134,51 +137,59 @@ class TestArtifactGroup(unittest.TestCase):
+         self.assertEqual(rc, 0)
+         self.assertTrue(bkl.exists())  # file not renamed
+         assert_field(bkl, "set", "newgrp")
+-        self.assertIn("set metadata Set: newgrp in ", out)
++        self.assertIn("set Set: newgrp in ", out)
+ 
+     def test_group_specs_injects_set(self):
+-        spec = self.specs_dir / "20260823-1430-01-spec.spec.md"
+-        spec.write_text(
+-            RecordBuilder().spec(
+-                title="Feature", when="2026-08-23", status="draft", text_only=True
+-            ),
+-            encoding="utf-8",
++        ctx = artifact_meta.legacy_context(self.tmp_dir)
++        artifact_meta.create(
++            "sp1234",
++            "spec",
++            {"title": "Feature", "status": "draft", "set": "sp1234", "order": 1},
++            "# Feature\n\nSpec body.\n",
++            destination="specs/20260823-1430-01-spec.spec.md",
++            project_context=ctx,
++            dry_run=False,
+         )
++        spec = self.specs_dir / "20260823-1430-01-spec.spec.md"
+         subprocess.run(["git", "add", "-A"], cwd=self.tmp_dir, check=True)
+         subprocess.run(["git", "commit", "-qm", "init"], cwd=self.tmp_dir, check=True)
+ 
+         rc, out = self._run(
+             ["group", "specs", "20260823-1430-01-spec", "--set", "specgrp", "--apply"]
+         )
+-        self.assertEqual(rc, 0)
++        self.assertEqual(rc, 0, out)
+         assert_field(spec, "set", "specgrp")
+ 
+     def test_group_walkthroughs_injects_set(self):
+-        wt = self.walkthroughs_dir / "20260823-migration-walkthrough.md"
+-        wt.write_text(
+-            RecordBuilder().walkthrough(when="2026-08-23", text_only=True),
+-            encoding="utf-8",
++        ctx = artifact_meta.legacy_context(self.tmp_dir)
++        artifact_meta.create(
++            "wt1234",
++            "walkthrough",
++            {"set": "demo", "order": 1, "target_id": "abc123"},
++            "# Walkthrough\n\nBody.\n",
++            destination="walkthroughs/20260823-migration-walkthrough.md",
++            project_context=ctx,
++            dry_run=False,
+         )
++        wt = self.walkthroughs_dir / "20260823-migration-walkthrough.md"
+         subprocess.run(["git", "add", "-A"], cwd=self.tmp_dir, check=True)
+         subprocess.run(["git", "commit", "-qm", "init"], cwd=self.tmp_dir, check=True)
+ 
+         rc, out = self._run(
+             ["group", "walkthroughs", "20260823-migration", "--set", "wtgrp", "--apply"]
+         )
+-        self.assertEqual(rc, 0)
++        self.assertEqual(rc, 0, out)
+         assert_field(wt, "set", "wtgrp")
+ 
+     def test_group_prompts_with_order(self):
+-        pr = self.prompts_dir / "20260823-oldset-01-pr1234-prompt.prompt.md"
+-        pr.write_text(
+-            RecordBuilder().prompt(
+-                id6="pr1234",
+-                set="oldset",
+-                order=1,
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        pr = RecordBuilder(self.tmp_dir).prompt(
++            id6="pr1234",
++            when="2026-08-23",
++            set="oldset",
++            order=1,
++            slug="prompt",
+         )
++        assert isinstance(pr, Path)
+         subprocess.run(["git", "add", "-A"], cwd=self.tmp_dir, check=True)
+         subprocess.run(["git", "commit", "-qm", "init"], cwd=self.tmp_dir, check=True)
+ 
+@@ -195,7 +206,7 @@ class TestArtifactGroup(unittest.TestCase):
+                 "--apply",
+             ]
+         )
+-        self.assertEqual(rc, 0)
++        self.assertEqual(rc, 0, out)
+         self.assertFalse(pr.exists())
+         new_pr = self.prompts_dir / "20260823-newpr-05-pr1234-prompt.prompt.md"
+         self.assertTrue(new_pr.exists())
+@@ -206,35 +217,48 @@ class TestArtifactGroup(unittest.TestCase):
+         self.assertEqual(state.fields["order"], 5)
+ 
+     def test_group_roadmaps_injects_set(self):
++        ctx = artifact_meta.legacy_context(self.tmp_dir)
++        artifact_meta.create(
++            "rm1234",
++            "roadmap",
++            {"set": "demo", "order": 1, "target_id": "abc123"},
++            "# Roadmap\n\nBody.\n",
++            destination="roadmaps/20260823-roadmap.roadmap.md",
++            project_context=ctx,
++            dry_run=False,
++        )
+         rm = self.roadmaps_dir / "20260823-roadmap.roadmap.md"
+-        rm.write_text("# Roadmap\n\n- Date: 2026-08-23\n", encoding="utf-8")
+         subprocess.run(["git", "add", "-A"], cwd=self.tmp_dir, check=True)
+         subprocess.run(["git", "commit", "-qm", "init"], cwd=self.tmp_dir, check=True)
+ 
+         rc, out = self._run(
+             ["group", "roadmaps", "20260823-roadmap", "--set", "rdgrp", "--apply"]
+         )
+-        self.assertEqual(rc, 0)
+-        assert_field(rm, "set", "rdgrp")
++        self.assertEqual(rc, 0, out)
++        state = artifact_meta.read("rm1234", project_context=ctx)
++        self.assertEqual(state.fields["set"], "rdgrp")
+ 
+     def test_group_releases(self):
+-        rel = self.releases_dir / "20260823-oldrel-01-re1234-rel-2-0.release.md"
+-        rel.write_text(
+-            RecordBuilder().release(
+-                version="2.0.0",
+-                id6="re1234",
+-                status="planned",
+-                set="oldrel",
+-                order=1,
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        rel = RecordBuilder(self.tmp_dir).release(
++            version="2.0.0",
++            id6="re1234",
++            when="2026-08-23",
++            status="planned",
++            set="oldrel",
++            order=1,
++            slug="rel-2-0",
+         )
+-        ref_doc = self.plans_dir / "20260823-planset-01-pl1234-ref.ipd.md"
+-        ref_doc.write_text(
+-            "Citing 20260823-oldrel-01-re1234-rel-2-0.release.md here.\n",
+-            encoding="utf-8",
++        assert isinstance(rel, Path)
++        ref_doc = RecordBuilder(self.tmp_dir).plan(
++            id6="pl1234",
++            when="2026-08-23",
++            set="planset",
++            order=1,
++            slug="ref",
++            status="draft",
++            body="Citing 20260823-oldrel-01-re1234-rel-2-0.release.md here.\n",
+         )
++        assert isinstance(ref_doc, Path)
+         subprocess.run(["git", "add", "-A"], cwd=self.tmp_dir, check=True)
+         subprocess.run(["git", "commit", "-qm", "init"], cwd=self.tmp_dir, check=True)
+ 
+@@ -242,7 +266,7 @@ class TestArtifactGroup(unittest.TestCase):
+         rc, out = self._run(
+             ["group", "releases", "re1234", "--set", "newrel", "--rename"]
+         )
+-        self.assertEqual(rc, 0)
++        self.assertEqual(rc, 0, out)
+         self.assertTrue(rel.exists())
+         self.assertIn("would rename", out)
+         self.assertIn("would set metadata Set: newrel", out)
+@@ -251,14 +275,14 @@ class TestArtifactGroup(unittest.TestCase):
+         rc, out = self._run(
+             ["group", "releases", "re1234", "--set", "newrel", "--rename", "--apply"]
+         )
+-        self.assertEqual(rc, 0)
++        self.assertEqual(rc, 0, out)
+         self.assertFalse(rel.exists())
+         new_rel = self.releases_dir / "20260823-newrel-01-re1234-rel-2-0.release.md"
+         self.assertTrue(new_rel.exists())
+         assert_field(new_rel, "set", "newrel")
+         assert_field(new_rel, "id", "re1234")
+         self.assertIn("renamed ", out)
+-        self.assertIn("set metadata Set: newrel in ", out)
++        self.assertIn("set Set: newrel in ", out)
+         self.assertIn(
+             "20260823-newrel-01-re1234-rel-2-0.release.md",
+             ref_doc.read_text(encoding="utf-8"),
+@@ -268,19 +292,23 @@ class TestArtifactGroup(unittest.TestCase):
+         rc, out = self._run(
+             ["group", "releases", "re1234", "--set", "relnext", "--apply"]
+         )
+-        self.assertEqual(rc, 0)
++        self.assertEqual(rc, 0, out)
+         self.assertTrue(new_rel.exists())
+         assert_field(new_rel, "set", "relnext")
+-        self.assertIn("set metadata Set: relnext in ", out)
++        self.assertIn("set Set: relnext in ", out)
+ 
+         # 4. Inject - Set: into a release without existing Set
+-        rel_no_set = self.releases_dir / "20260823-re5678-release-2-1.release.md"
+-        rel_no_set.write_text(
+-            RecordBuilder().release(
+-                version="2.1.0", id6="re5678", status="planned", text_only=True
+-            ),
+-            encoding="utf-8",
++        ctx = artifact_meta.legacy_context(self.tmp_dir)
++        artifact_meta.create(
++            "re5678",
++            "release",
++            {"version": "2.1.0", "status": "planned"},
++            "# Release 2.1.0\n",
++            destination="releases/20260823-re5678-release-2-1.release.md",
++            project_context=ctx,
++            dry_run=False,
+         )
++        rel_no_set = self.releases_dir / "20260823-re5678-release-2-1.release.md"
+         subprocess.run(["git", "add", "-A"], cwd=self.tmp_dir, check=True)
+         subprocess.run(
+             ["git", "commit", "-qm", "add release no set"], cwd=self.tmp_dir, check=True
+@@ -289,9 +317,9 @@ class TestArtifactGroup(unittest.TestCase):
+         rc, out = self._run(
+             ["group", "releases", "re5678", "--set", "relinj", "--apply"]
+         )
+-        self.assertEqual(rc, 0)
++        self.assertEqual(rc, 0, out)
+         assert_field(rel_no_set, "set", "relinj")
+-        self.assertIn("set metadata Set: relinj in ", out)
++        self.assertIn("set Set: relinj in ", out)
+ 
+     def test_group_comms_is_unsupported(self):
+         rc, out = self._run(["group", "comms", "c12345", "--set", "foo"])
 diff --git a/tests/test_artifact_meta_cache.py b/tests/test_artifact_meta_cache.py
 index 4def8d58f..a6ae2e92a 100644
 --- a/tests/test_artifact_meta_cache.py
@@ -26165,10 +27002,297 @@ index 4c4a1c52a..142f5604d 100644
 +        "message",
 +    )
 diff --git a/tests/test_artifact_refs_rewrite.py b/tests/test_artifact_refs_rewrite.py
-index 4d7401242..0134d0099 100644
+index 4d7401242..6b2e228f0 100644
 --- a/tests/test_artifact_refs_rewrite.py
 +++ b/tests/test_artifact_refs_rewrite.py
-@@ -699,71 +699,6 @@ class TestArtifactRefsRewrite(_RepoTestCase):
+@@ -22,8 +22,8 @@ from pathlib import Path
+ 
+ import pytest
+ 
+-from agent_workflows import artifact_refs, cli
+-from tests.record_builder import RecordBuilder
++from agent_workflows import artifact_meta, artifact_refs, cli
++from tests.record_builder import RecordBuilder, assert_field
+ 
+ 
+ class _RepoTestCase(unittest.TestCase):
+@@ -50,7 +50,7 @@ class _RepoTestCase(unittest.TestCase):
+         self.config_dir.mkdir(parents=True, exist_ok=True)
+ 
+         (self.config_dir / "project.json").write_text(
+-            '{"cutovers": {"spec_id6": "2026-08-28"}}',
++            '{"metadata_schema": 2, "cutovers": {"spec_id6": "2026-08-28"}}',
+             encoding="utf-8",
+         )
+         self.spec_name = "20260701-1200-01-legacy.spec.md"
+@@ -209,13 +209,15 @@ class TestArtifactRefsRewrite(_RepoTestCase):
+         self.assertEqual(content, initial_plan_text)
+ 
+     def test_call_site_group_generic_rewrites_tests_and_reviews(self):
+-        spec2 = self.specs / "20260701-grp-01-s11111-my-spec.spec.md"
+-        spec2.write_text(
+-            RecordBuilder().spec(
+-                when="2026-07-01", id6="s11111", status="draft", text_only=True
+-            ),
+-            encoding="utf-8",
+-        )
++        spec2 = RecordBuilder(self.tmp).spec(
++            when="2026-07-01",
++            set="grp",
++            order=1,
++            id6="s11111",
++            slug="my-spec",
++            status="draft",
++        )
++        assert isinstance(spec2, Path)
+         rev = self.reviews / "20260701-rev-01-r11111-rev.review.md"
+         rev.write_text(f"Cites {spec2.name}\n", encoding="utf-8")
+         tst = self.tests_dir / "test_group.py"
+@@ -240,19 +242,23 @@ class TestArtifactRefsRewrite(_RepoTestCase):
+ 
+     def test_call_site_plans_refs_shared_prefix_warning_and_reviews_rewrite(self):
+         # Shared prefix with self.spec_name (20260701-1200-01)
+-        plan = self.plans / "20260701-1200-01-legacy.ipd.md"
+-        plan.write_text(
+-            RecordBuilder().plan(
+-                when="2026-07-01",
+-                id6="p11111",
+-                set="p11111",
+-                order=0,
+-                kind="orchestrator",
+-                status="draft",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        ctx = artifact_meta.legacy_context(self.tmp)
++        artifact_meta.create(
++            "p11111",
++            "ipd",
++            {
++                "title": "Legacy Plan",
++                "plan_role": "orchestrator",
++                "status": "draft",
++                "set": "p11111",
++                "order": 0,
++            },
++            "# IPD: Legacy Plan\n",
++            destination="plans/pending/20260701-1200-01-legacy.ipd.md",
++            project_context=ctx,
++            dry_run=False,
+         )
++        plan = self.plans / "20260701-1200-01-legacy.ipd.md"
+         rev = self.reviews / "20260701-rev-02-r22222-rev.review.md"
+         rev.write_text(f"Cites {plan.name}\n", encoding="utf-8")
+ 
+@@ -281,8 +287,27 @@ class TestArtifactRefsRewrite(_RepoTestCase):
+     def test_call_site_research_refs_reviews_and_tests_rewrite(self):
+         research_dir = self.tmp / ".aw" / "records" / "research"
+         research_dir.mkdir(parents=True, exist_ok=True)
++        ctx = artifact_meta.legacy_context(self.tmp)
++        artifact_meta.create(
++            "r33333",
++            "research",
++            {
++                "created": "20260701",
++                "set": "seta",
++                "order": 1,
++                "topic": [],
++                "research_kind": "reference-research",
++                "status": "todo",
++                "outcome": "none-yet",
++                "summary": "rsch",
++                "consumed_by": [],
++            },
++            "# Research\n",
++            destination="research/20260701-seta-01-r33333-rsch.reference-research.md",
++            project_context=ctx,
++            dry_run=False,
++        )
+         rsch = research_dir / "20260701-seta-01-r33333-rsch.reference-research.md"
+-        rsch.write_text("# Research\n", encoding="utf-8")
+         rev = self.reviews / "20260701-rev-03-r33333-rev.review.md"
+         rev.write_text(f"Cites {rsch.name}\n", encoding="utf-8")
+         tst = self.tests_dir / "test_rsch.py"
+@@ -305,16 +330,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
+         self.assertIn(new_name, tst.read_text(encoding="utf-8"))
+ 
+     def test_facetless_1_backlog_prose_rewritten_and_preview_shows_kind(self):
+-        plan = self.plans / "20260701-testset-01-p11111-old-slug.ipd.md"
+-        plan.write_text(
+-            RecordBuilder().plan(
+-                when="2026-07-01",
+-                id6="p11111",
+-                set="testset",
+-                status="draft",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(self.tmp).plan(
++            when="2026-07-01",
++            id6="p11111",
++            set="testset",
++            order=1,
++            slug="old-slug",
++            status="draft",
+         )
+         backlog_dir = self.tmp / ".aw" / "records" / "backlog" / "open"
+         backlog_dir.mkdir(parents=True, exist_ok=True)
+@@ -348,16 +370,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
+         )
+ 
+     def test_facetless_2_all_three_forms_rewritten_no_doubled_suffix(self):
+-        plan = self.plans / "20260701-testset-01-p22222-old-slug.ipd.md"
+-        plan.write_text(
+-            RecordBuilder().plan(
+-                when="2026-07-01",
+-                id6="p22222",
+-                set="testset",
+-                status="draft",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(self.tmp).plan(
++            when="2026-07-01",
++            id6="p22222",
++            set="testset",
++            order=1,
++            slug="old-slug",
++            status="draft",
+         )
+         rev = self.reviews / "20260701-rev-02-r22222-rev.review.md"
+         rev.write_text(
+@@ -387,16 +406,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
+         self.assertNotIn("old-slug", content)
+ 
+     def test_facetless_3_sibling_shared_stem_skipped_and_warned(self):
+-        plan = self.plans / "20260701-testset-01-p33333-plan-slug.ipd.md"
+-        plan.write_text(
+-            RecordBuilder().plan(
+-                when="2026-07-01",
+-                id6="p33333",
+-                set="testset",
+-                status="draft",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(self.tmp).plan(
++            when="2026-07-01",
++            id6="p33333",
++            set="testset",
++            order=1,
++            slug="plan-slug",
++            status="draft",
+         )
+         sibling = self.reviews / "20260701-testset-01-p33333-plan-slug.review.md"
+         sibling.write_text("# Review\n", encoding="utf-8")
+@@ -432,16 +448,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
+     def test_facetless_4_fenced_preserved_outside_rewritten_and_bare_slug_unchanged(
+         self,
+     ):
+-        plan = self.plans / "20260701-testset-01-p44444-my-plan.ipd.md"
+-        plan.write_text(
+-            RecordBuilder().plan(
+-                when="2026-07-01",
+-                id6="p44444",
+-                set="testset",
+-                status="draft",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(self.tmp).plan(
++            when="2026-07-01",
++            id6="p44444",
++            set="testset",
++            order=1,
++            slug="my-plan",
++            status="draft",
+         )
+         citing_file = self.reviews / "20260701-rev-04-r44444-rev.review.md"
+         initial_content = (
+@@ -529,16 +542,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
+     def test_readme_1_plan_facetless_stem_rewritten_in_research_bundle_readme_and_preview_lists_it(
+         self,
+     ):
+-        plan = self.plans / "20260701-testset-01-p10001-old-plan.ipd.md"
+-        plan.write_text(
+-            RecordBuilder().plan(
+-                when="2026-07-01",
+-                id6="p10001",
+-                set="testset",
+-                status="draft",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(self.tmp).plan(
++            when="2026-07-01",
++            id6="p10001",
++            set="testset",
++            order=1,
++            slug="old-plan",
++            status="draft",
+         )
+         bundle_dir = self.tmp / ".aw" / "records" / "research" / "20260701-0001-bundle"
+         bundle_dir.mkdir(parents=True, exist_ok=True)
+@@ -576,15 +586,25 @@ class TestArtifactRefsRewrite(_RepoTestCase):
+     ):
+         bundle_dir = self.tmp / ".aw" / "records" / "research" / "20260701-0001-bundle"
+         bundle_dir.mkdir(parents=True, exist_ok=True)
+-        rsch = bundle_dir / "20260701-seta-01-r10002-old-rep.research-report.md"
+-        rsch.write_text(
+-            RecordBuilder().research(
+-                when="2026-07-01",
+-                id6="r10002",
+-                raw_fields={"Status": "draft"},
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        ctx = artifact_meta.legacy_context(self.tmp)
++        artifact_meta.create(
++            "r10002",
++            "research",
++            {
++                "created": "20260701",
++                "set": "seta",
++                "order": 1,
++                "topic": [],
++                "research_kind": "research-report",
++                "status": "todo",
++                "outcome": "none-yet",
++                "summary": "old rep",
++                "consumed_by": [],
++            },
++            "# Research\n",
++            destination="research/20260701-0001-bundle/20260701-seta-01-r10002-old-rep.research-report.md",
++            project_context=ctx,
++            dry_run=False,
+         )
+         records_readme = self.tmp / ".aw" / "records" / "research" / "README.md"
+         records_readme.write_text(
+@@ -628,16 +648,13 @@ class TestArtifactRefsRewrite(_RepoTestCase):
+     def test_readme_3_plan_citation_rewritten_in_root_readme_with_fenced_and_permalink_preserved(
+         self,
+     ):
+-        plan = self.plans / "20260701-testset-01-p10003-my-plan.ipd.md"
+-        plan.write_text(
+-            RecordBuilder().plan(
+-                when="2026-07-01",
+-                id6="p10003",
+-                set="testset",
+-                status="draft",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(self.tmp).plan(
++            when="2026-07-01",
++            id6="p10003",
++            set="testset",
++            order=1,
++            slug="my-plan",
++            status="draft",
+         )
+         root_readme = self.tmp / "README.md"
+         fence_block = (
+@@ -699,71 +716,6 @@ class TestArtifactRefsRewrite(_RepoTestCase):
          self.assertIn(f"`{expected_short}`", content)
          self.assertNotIn("20260701-1200-01", content)
  
@@ -26240,6 +27364,1440 @@ index 4d7401242..0134d0099 100644
  
  class TestScopePathCitationRewriteHelper(_RepoTestCase):
      """Behavior tests for Scope-Paths citation rewrite helper and in-flight guard (IPD 5h3qyy E-07)."""
+@@ -776,10 +728,13 @@ class TestScopePathCitationRewriteHelper(_RepoTestCase):
+             ".aw/records/backlog/graduated/20261001-bk0001-01-bk0001-item.backlog.md"
+         )
+ 
+-        plan_file = self.plans / "20261001-test-01-pl0001-plan.ipd.md"
+-        plan_content = RecordBuilder().plan(
++        plan_file = RecordBuilder(self.tmp).plan(
+             title="Test Plan",
++            when="2026-10-01",
++            set="test",
++            order=1,
+             id6="pl0001",
++            slug="plan",
+             scope_paths=f"{old_p}, other.py",
+             body=(
+                 f"Prose citation: {old_p} in analysis.\n\n"
+@@ -787,9 +742,8 @@ class TestScopePathCitationRewriteHelper(_RepoTestCase):
+                 f"fenced code: {old_p}\n"
+                 f"```\n"
+             ),
+-            text_only=True,
+         )
+-        plan_file.write_text(plan_content, encoding="utf-8")
++        assert isinstance(plan_file, Path)
+ 
+         rewritten, skipped = artifact_refs.rewrite_scope_path_citations(
+             self.tmp, {old_p: new_p}
+@@ -797,8 +751,8 @@ class TestScopePathCitationRewriteHelper(_RepoTestCase):
+         self.assertIn(plan_file, rewritten)
+         self.assertEqual(skipped, [])
+ 
++        assert_field(plan_file, "scope_paths", [new_p, "other.py"])
+         updated = plan_file.read_text(encoding="utf-8")
+-        self.assertIn(f"- Scope-Paths: {new_p}, other.py", updated)
+         self.assertIn(f"Prose citation: {old_p} in analysis.", updated)
+         self.assertIn(f"fenced code: {old_p}", updated)
+ 
+@@ -857,14 +811,17 @@ class TestScopePathCitationRewriteHelper(_RepoTestCase):
+         old_p = ".aw/records/specs/approved/20261001-sp0001-01-sp0001-spec.spec.md"
+         new_p = ".aw/records/specs/implementing/20261001-sp0001-01-sp0001-spec.spec.md"
+ 
+-        plan_file = self.plans / "20261001-test-01-fwd001-forward.ipd.md"
+-        plan_orig = RecordBuilder().plan(
++        plan_file = RecordBuilder(self.tmp).plan(
+             title="Forward Declaring",
++            when="2026-10-01",
++            set="test",
++            order=1,
+             id6="fwd001",
++            slug="forward",
+             scope_paths=f"{old_p}, {new_p}",
+-            text_only=True,
+         )
+-        plan_file.write_text(plan_orig, encoding="utf-8")
++        assert isinstance(plan_file, Path)
++        plan_orig = plan_file.read_text(encoding="utf-8")
+ 
+         rewritten, skipped = artifact_refs.rewrite_scope_path_citations(
+             self.tmp, {old_p: new_p}
+diff --git a/tests/test_artifact_rename.py b/tests/test_artifact_rename.py
+index 98c1c70aa..518d5a64b 100644
+--- a/tests/test_artifact_rename.py
++++ b/tests/test_artifact_rename.py
+@@ -66,25 +66,28 @@ class TestArtifactRename(unittest.TestCase):
+         return rc, out.getvalue() + err.getvalue()
+ 
+     def test_rename_backlog_preview_and_apply(self):
+-        bkl = self.backlog_dir / "20260823-bklset-01-bk1234-old-task.backlog.md"
+-        bkl.write_text(
+-            RecordBuilder().backlog(
+-                id6="bk1234",
+-                set="bklset",
+-                order=1,
+-                status="open",
+-                summary="Old Task",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        bkl = RecordBuilder(self.tmp_dir).backlog(
++            id6="bk1234",
++            when="2026-08-23",
++            set="bklset",
++            order=1,
++            slug="old-task",
++            status="open",
++            summary="Old Task",
+         )
++        assert isinstance(bkl, Path)
+ 
+         # Referencing doc in plans
+-        ref_doc = self.plans_dir / "20260823-planset-01-pl1234-ref.ipd.md"
+-        ref_doc.write_text(
+-            "Citing 20260823-bklset-01-bk1234-old-task.backlog.md here.\n",
+-            encoding="utf-8",
++        ref_doc = RecordBuilder(self.tmp_dir).plan(
++            id6="pl1234",
++            when="2026-08-23",
++            set="planset",
++            order=1,
++            slug="ref",
++            status="draft",
++            body="Citing 20260823-bklset-01-bk1234-old-task.backlog.md here.\n",
+         )
++        assert isinstance(ref_doc, Path)
+ 
+         subprocess.run(["git", "add", "-A"], cwd=self.tmp_dir, check=True)
+         subprocess.run(["git", "commit", "-qm", "init"], cwd=self.tmp_dir, check=True)
+diff --git a/tests/test_attempt_lane_facts.py b/tests/test_attempt_lane_facts.py
+index 193be9765..c9e0b1cf2 100644
+--- a/tests/test_attempt_lane_facts.py
++++ b/tests/test_attempt_lane_facts.py
+@@ -25,7 +25,7 @@ from unittest import mock
+ from agent_workflows import agy_runipd, lane_containment, oc_runipd, runner_shared
+ from tests import support
+ from tests.test_agy_runipd_cli import _init_repo_with_conforming_plan as _init_agy_plan
+-from tests.test_oc_runipd import _init_repo_with_conforming_plan as _init_oc_plan
++from tests.test_agy_runipd_cli import _init_repo_with_conforming_plan as _init_oc_plan
+ 
+ 
+ class AttemptLaneFactsTests(unittest.TestCase):
+diff --git a/tests/test_attempt_model_identity.py b/tests/test_attempt_model_identity.py
+index ce58c3569..16662b2df 100644
+--- a/tests/test_attempt_model_identity.py
++++ b/tests/test_attempt_model_identity.py
+@@ -68,20 +68,17 @@ def _setup_test_repo(root: Path) -> tuple[Path, Path]:
+         ["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True
+     )
+ 
+-    plan_dir = root / ".aw/records/plans/pending"
+-    plan_dir.mkdir(parents=True, exist_ok=True)
+-    plan_file = plan_dir / "20261001-test-01-tst001-test.ipd.md"
+-    plan_file.write_text(
+-        RecordBuilder().plan(
+-            title="Test",
+-            id6="tst001",
+-            set="test",
+-            status="approved",
+-            scope_paths="file.txt",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    plan_file = RecordBuilder(root).plan(
++        title="Test",
++        when="2026-10-01",
++        id6="tst001",
++        set="test",
++        order=1,
++        slug="test",
++        status="approved",
++        scope_paths="file.txt",
+     )
++    assert isinstance(plan_file, Path)
+     return root, plan_file
+ 
+ 
+@@ -378,20 +375,18 @@ class TestAttemptModelIdentity(unittest.TestCase):
+         with tempfile.TemporaryDirectory() as td:
+             repo_root, _ = _setup_test_repo(Path(td))
+             # Create a plan with a vanished/stale scope path
+-            plan_dir = repo_root / ".aw/records/plans/pending"
+-            plan_file = plan_dir / "20261001-test-02-stale1-stale.ipd.md"
+             # Reference a path under .aw/records/ that does not exist (vanished)
+-            plan_file.write_text(
+-                RecordBuilder().plan(
+-                    title="Stale",
+-                    id6="stale1",
+-                    set="test",
+-                    status="approved",
+-                    scope_paths=".aw/records/plans/pending/20261001-nonexistent-99-nonex-vanished.ipd.md",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            plan_file = RecordBuilder(repo_root).plan(
++                title="Stale",
++                when="2026-10-01",
++                id6="stale1",
++                set="test",
++                order=2,
++                slug="stale",
++                status="approved",
++                scope_paths=".aw/records/plans/pending/20261001-nonexistent-99-nonex-vanished.ipd.md",
+             )
++            assert isinstance(plan_file, Path)
+             run_dir = repo_root / ".aw/runs/run-stale"
+             run_dir.mkdir(parents=True, exist_ok=True)
+             item: dict[str, Any] = {
+diff --git a/tests/test_attention.py b/tests/test_attention.py
+index 622416566..bfee20b25 100644
+--- a/tests/test_attention.py
++++ b/tests/test_attention.py
+@@ -20,11 +20,13 @@ from pathlib import Path
+ from unittest import mock
+ from typing import Any
+ 
++from agent_workflows import artifact_meta as _meta
+ from agent_workflows import attention as att
+ from agent_workflows import attention_contract as A
+ from agent_workflows import agent_schema
+ from agent_workflows import backlog as backlog_mod
+ from agent_workflows.artifact_core import Drift as core_Drift
++from agent_workflows.migrations import chain as _chain
+ from tests.record_builder import RecordBuilder
+ 
+ # This repository's own root, for the few cases that legitimately measure the REAL corpus (the E-08
+@@ -35,42 +37,39 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
+ def _mk_repo(tmp: Path):
+     """Build a tiny tracked-tree repo: one clean spec, one plan, one research doc."""
+ 
+-    specs = tmp / ".agents" / "docs" / "specs"
+-    research = tmp / ".agents" / "docs" / "research"
+-    plans = tmp / ".agents" / "plans" / "pending"
+-    for d in (specs, research, plans):
+-        d.mkdir(parents=True, exist_ok=True)
+-    (specs / "s.md").write_text(
+-        RecordBuilder().spec(
+-            title="s",
+-            when="2026-08-08",
+-            status="approved",
+-            author="t",
+-            history=["- 2026-08-08 draft (t): created."],
+-            body="## Body\n\nx",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    _chain.write_metadata_schema(tmp, 2)
++    rb = RecordBuilder(tmp)
++    rb.spec(
++        id6="spc001",
++        title="s",
++        when="2026-08-08",
++        set="s",
++        order=1,
++        slug="s",
++        status="approved",
++        author="t",
++        history=["- 2026-08-08 draft (t): created."],
++        body="## Body\n\nx",
+     )
+-    (plans / "20260808-x-01-abc123-p.md").write_text(
+-        RecordBuilder().plan(
+-            title="p",
+-            status="draft",
+-            id6="abc123",
+-            history=["- 2026-08-08 draft (t): created."],
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    rb.plan(
++        title="p",
++        when="2026-08-08",
++        set="x",
++        order=1,
++        slug="p",
++        status="draft",
++        id6="abc123",
++        history=["- 2026-08-08 draft (t): created."],
+     )
+-    (research / "20260808-r-00-def456-r.survey.md").write_text(
+-        RecordBuilder().research(
+-            id6="def456",
+-            status="active",
+-            research_kind="survey",
+-            body="\n# r\n\n## Workflow history\n- 2026-08-08 draft (t): x.\n",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    rb.research(
++        id6="def456",
++        when="2026-08-08",
++        set="rset",
++        order=0,
++        slug="r",
++        status="active",
++        research_kind="survey",
++        body="\n# r\n\n## Workflow history\n- 2026-08-08 draft (t): x.\n",
+     )
+     return tmp
+ 
+@@ -119,14 +118,15 @@ class ScanTests(unittest.TestCase):
+             self.assertEqual(set(before), set(after))
+ 
+             # unclassified and violations
+-            (root / ".agents" / "docs" / "specs" / "bad.md").write_text(
+-                RecordBuilder().spec(
+-                    title="bad",
+-                    history=["- 2026-08-08 x (t): y."],
+-                    raw_fields={"Status": "frobnicated"},
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(root).spec(
++                id6="bad001",
++                title="bad",
++                when="2026-08-08",
++                set="bad001",
++                order=1,
++                slug="bad",
++                history=["- 2026-08-08 x (t): y."],
++                raw_fields={"Status": "frobnicated"},
+             )
+             odd = root / ".agents" / "docs" / "weird"
+             odd.mkdir(parents=True)
+@@ -153,14 +153,15 @@ class ScanTests(unittest.TestCase):
+             with redirect_stdout(io.StringIO()):
+                 self.assertEqual(att.run(args), 0)
+ 
+-            (root / ".agents" / "docs" / "specs" / "bad.md").write_text(
+-                RecordBuilder().spec(
+-                    title="bad",
+-                    status="deferred",
+-                    history=["- 2026-08-08 x (t): y."],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(root).spec(
++                id6="bad002",
++                title="bad",
++                when="2026-08-08",
++                set="bad002",
++                order=1,
++                slug="bad",
++                status="deferred",
++                history=["- 2026-08-08 x (t): y."],
+             )
+             args_bad = argparse.Namespace(
+                 dir=str(root), check=True, agent=True, format=None, all=False
+@@ -171,14 +172,15 @@ class ScanTests(unittest.TestCase):
+             self.assertIn("attention.gate-missing", buf.getvalue())
+ 
+             # board hides done/parked by default
+-            (root / ".agents" / "docs" / "specs" / "done.md").write_text(
+-                RecordBuilder().spec(
+-                    title="done",
+-                    status="implemented",
+-                    history=["- 2026-08-08 x (t): y."],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(root).spec(
++                id6="don001",
++                title="done",
++                when="2026-08-08",
++                set="don001",
++                order=1,
++                slug="done",
++                status="implemented",
++                history=["- 2026-08-08 x (t): y."],
+             )
+             items_d, drift_d = att.scan(root)
+             self.assertIn(
+@@ -241,27 +243,17 @@ class StaleResearchReclassifyTests(unittest.TestCase):
+                 topic=["t"],
+                 summary="s",
+             )
+-            (
+-                root
+-                / ".aw"
+-                / "records"
+-                / "research"
+-                / "20260801-runset-01-recon01-recon.reconciliation-report.md"
+-            ).write_text(
+-                RecordBuilder().research(
+-                    set="runset",
+-                    order=1,
+-                    slug="recon",
+-                    status="reference",
+-                    research_kind="reconciliation-report",
+-                    outcome="none-yet",
+-                    when="2026-08-01",
+-                    topic=["t"],
+-                    summary="s",
+-                    raw_fields={"id": "recon01"},
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            builder.research(
++                set="runset",
++                order=1,
++                id6="rcn001",
++                slug="recon",
++                status="reference",
++                research_kind="reconciliation-report",
++                outcome="none-yet",
++                when="2026-08-01",
++                topic=["t"],
++                summary="s",
+             )
+             builder.research(
+                 set="runset",
+@@ -463,7 +455,7 @@ class StaleResearchReclassifyTests(unittest.TestCase):
+             self.assertEqual(
+                 len(att.filter_items_by_selectors(items, ["abc123"], root)), 1
+             )
+-            self.assertEqual(len(att.filter_items_by_selectors(items, ["r"], root)), 1)
++            self.assertEqual(len(att.filter_items_by_selectors(items, ["rset"], root)), 1)
+             self.assertEqual(
+                 len(att.filter_items_by_selectors(items, ["specs"], root)), 1
+             )
+@@ -474,7 +466,7 @@ class StaleResearchReclassifyTests(unittest.TestCase):
+                 len(att.filter_items_by_selectors(items, ["abc123", "def456"], root)), 2
+             )
+             self.assertEqual(
+-                len(att.filter_items_by_selectors(items, ["s.md"], root)), 1
++                len(att.filter_items_by_selectors(items, ["spc001"], root)), 1
+             )
+ 
+             # run with selectors
+@@ -547,18 +539,12 @@ class StaleResearchReclassifyTests(unittest.TestCase):
+         # run with --details
+         with tempfile.TemporaryDirectory() as td:
+             root = _mk_repo(Path(td))
+-            (
+-                root / ".agents" / "plans" / "pending" / "20260808-x-01-abc123-p.md"
+-            ).write_text(
+-                RecordBuilder().plan(
+-                    title="p",
+-                    status="draft",
+-                    id6="abc123",
+-                    history=["- 2026-08-08 draft (t): created."],
+-                    raw_fields={"Scope": "Build test subsystem."},
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            _meta.append(
++                "abc123",
++                [{"op": "set", "fields": {"short_description": "Build test subsystem."}}],
++                project_context=_meta.legacy_context(root),
++                actor={"tool": "test"},
++                dry_run=False,
+             )
+             args = argparse.Namespace(
+                 dir=str(root),
+@@ -573,7 +559,7 @@ class StaleResearchReclassifyTests(unittest.TestCase):
+             buf = io.StringIO()
+             with mock.patch("sys.stdout", buf):
+                 self.assertEqual(att.run(args), 0)
+-            self.assertIn("scope: Build test subsystem.", buf.getvalue())
++            self.assertIn("summary: Build test subsystem.", buf.getvalue())
+ 
+     def test_type_filters_parsing_and_execution(self):
+         self.assertEqual(att.parse_type_filters(None), set())
+@@ -627,30 +613,22 @@ class StaleResearchReclassifyTests(unittest.TestCase):
+     def test_release_blockers_and_interactive_headers(self):
+         with tempfile.TemporaryDirectory() as td:
+             root = _mk_repo(Path(td))
+-            rel_dir = root / ".aw" / "records" / "releases"
+-            rel_dir.mkdir(parents=True, exist_ok=True)
+-            (rel_dir / "20260830-rel001-01-rel001-release.release.md").write_text(
+-                RecordBuilder().release(
+-                    version="1.0.0",
+-                    id6="rel001",
+-                    status="planned",
+-                    summary="Test",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(root).release(
++                version="1.0.0",
++                id6="rel001",
++                when="2026-08-30",
++                set="rel001",
++                order=1,
++                slug="release",
++                status="planned",
++                summary="Test",
+             )
+-            (root / ".agents" / "docs" / "specs" / "s.md").write_text(
+-                RecordBuilder().spec(
+-                    title="s",
+-                    when="2026-08-08",
+-                    status="approved",
+-                    blocks_release="next",
+-                    author="t",
+-                    history=["- 2026-08-08 draft (t): created."],
+-                    body="## Body\n\nx",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            _meta.append(
++                "spc001",
++                [{"op": "set", "fields": {"blocks_release": "next"}}],
++                project_context=_meta.legacy_context(root),
++                actor={"tool": "test"},
++                dry_run=False,
+             )
+             args = argparse.Namespace(
+                 dir=str(root),
+@@ -668,7 +646,7 @@ class StaleResearchReclassifyTests(unittest.TestCase):
+                 self.assertEqual(att.run(args), 0)
+             output = buf.getvalue()
+             self.assertIn("## release-blockers", output)
+-            self.assertIn(".agents/docs/specs/s.md", output)
++            self.assertIn("spc001", output)
+             self.assertNotIn("## ready", output)
+ 
+             from agent_workflows import engine
+@@ -1237,50 +1215,38 @@ class AttentionFilteringTests(unittest.TestCase):
+         # Open questions filter and research blocks release frontmatter vs body
+         with tempfile.TemporaryDirectory() as td:
+             root = Path(td)
+-            (root / ".aw").mkdir(parents=True)
+-            plans_dir = root / ".aw" / "records" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True)
+-
+-            p1 = plans_dir / "20260901-test-01-aaaaaa-has-oq.ipd.md"
+-            p1.write_text(
+-                RecordBuilder().plan(
+-                    title="has oq",
+-                    status="to-review",
+-                    set="test",
+-                    order=1,
+-                    id6="aaaaaa",
+-                    open_questions="### OQ-01: Open\n- Status: open",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            rb = RecordBuilder(root)
++
++            rb.plan(
++                title="has oq",
++                when="2026-09-01",
++                status="to-review",
++                set="test",
++                order=1,
++                slug="has-oq",
++                id6="aaaaaa",
++                open_questions="### OQ-01: Open\n- Status: open",
+             )
+-            p2 = plans_dir / "20260901-test-02-bbbbbb-resolved-oq.ipd.md"
+-            p2.write_text(
+-                RecordBuilder().plan(
+-                    title="resolved oq",
+-                    status="to-review",
+-                    set="test",
+-                    order=2,
+-                    id6="bbbbbb",
+-                    open_questions="### OQ-01: Resolved\n- Status: resolved",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            rb.plan(
++                title="resolved oq",
++                when="2026-09-01",
++                status="to-review",
++                set="test",
++                order=2,
++                slug="resolved-oq",
++                id6="bbbbbb",
++                open_questions="### OQ-01: Resolved\n- Status: resolved",
+             )
+-            executed_dir = root / ".aw" / "records" / "plans" / "executed"
+-            executed_dir.mkdir(parents=True)
+-            p3 = executed_dir / "20260901-test-03-cccccc-executed-with-oq.ipd.md"
+-            p3.write_text(
+-                RecordBuilder().plan(
+-                    title="executed with oq",
+-                    status="executed",
+-                    set="test",
+-                    order=3,
+-                    id6="cccccc",
+-                    open_questions="### OQ-01: Still open in old plan\n- Status: open",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            rb.plan(
++                title="executed with oq",
++                when="2026-09-01",
++                status="executed",
++                disposition="executed",
++                set="test",
++                order=3,
++                slug="executed-with-oq",
++                id6="cccccc",
++                open_questions="### OQ-01: Still open in old plan\n- Status: open",
+             )
+ 
+             args_oq = argparse.Namespace(
+@@ -1332,39 +1298,35 @@ class AttentionFilteringTests(unittest.TestCase):
+             self.assertNotIn("cccccc", human_out)
+             self.assertIn("hidden; use --all", human_out)
+ 
+-            # Research doc frontmatter vs quoted body
+-            research_dir = root / ".aw" / "records" / "research"
+-            research_dir.mkdir(parents=True)
+-            releases_dir = root / ".aw" / "records" / "releases"
+-            releases_dir.mkdir(parents=True)
+-            (releases_dir / "20260901-rel001-01-rel001-1-0-0.release.md").write_text(
+-                RecordBuilder().release(
+-                    version="1.0.0",
+-                    id6="rel001",
+-                    status="planned",
+-                    body="# Release: 1.0.0\n\n## Summary\n\nfixture release.",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            # Research doc metadata vs quoted body
++            rb.release(
++                version="1.0.0",
++                id6="rel001",
++                when="2026-09-01",
++                set="rel001",
++                order=1,
++                slug="1-0-0",
++                status="planned",
++                body="# Release: 1.0.0\n\n## Summary\n\nfixture release.",
+             )
+-            (research_dir / "20260901-test-01-res001-real.md").write_text(
+-                RecordBuilder().research(
+-                    id6="res001",
+-                    status="todo",
+-                    body="\n# Real research blocker\n",
+-                    raw_fields={"blocks-release": "next"},
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            rb.research(
++                id6="res001",
++                when="2026-09-01",
++                set="test",
++                order=1,
++                slug="real",
++                status="todo",
++                blocks_release="next",
++                body="\n# Real research blocker\n",
+             )
+-            (research_dir / "20260901-test-02-res002-quote.md").write_text(
+-                RecordBuilder().research(
+-                    id6="res002",
+-                    status="todo",
+-                    body="\n# Prompt quoting an IPD\n\n```markdown\n- Blocks-Release: next\n```\n",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            rb.research(
++                id6="res002",
++                when="2026-09-01",
++                set="test",
++                order=2,
++                slug="quote",
++                status="todo",
++                body="\n# Prompt quoting an IPD\n\n```markdown\n- Blocks-Release: next\n```\n",
+             )
+ 
+             items, _drift = att.scan(root)
+@@ -2669,39 +2631,41 @@ class DriftSurvivesEveryNarrowingTests(unittest.TestCase):
+     """
+ 
+     def _fixture(self, tmp: Path) -> Path:
+-        plans = tmp / ".aw" / "records" / "plans" / "pending"
++        _chain.write_metadata_schema(tmp, 2)
++        rb = RecordBuilder(tmp)
+         # A GOOD plan, so the plans tree has a surviving item and the narrowing is not vacuous.
+-        _mk_plan(
+-            plans,
+-            setid="fix",
+-            order="01",
++        rb.plan(
++            title="good",
++            when="2026-01-01",
++            set="fix",
++            order=1,
+             id6="aaaaaa",
+             slug="good",
+-            body="# IPD: good\n\n- Status: to-review\n- Id: aaaaaa\n\n"
+-            "## Workflow history\n- 2026-01-01 draft (t): created.\n",
+-        )
+-        # The UNPARSEABLE plan: an unknown status yields drift and NO item.
+-        _mk_plan(
+-            plans,
+-            setid="fix",
+-            order="02",
++            status="to-review",
++            history=["- 2026-01-01 draft (t): created."],
++        )
++        # The UNPARSEABLE plan: an unknown status yields drift and a degraded item.
++        rb.plan(
++            title="bad",
++            when="2026-01-01",
++            set="fix",
++            order=2,
+             id6="bbbbbb",
+             slug="bad",
+-            body="# IPD: bad\n\n- Status: frobnicated\n- Id: bbbbbb\n\n"
+-            "## Workflow history\n- 2026-01-01 draft (t): created.\n",
+-        )
+-        specs = tmp / ".aw" / "records" / "specs"
+-        specs.mkdir(parents=True, exist_ok=True)
+-        (specs / "20260101-cccccc-01-cccccc-s.spec.md").write_text(
+-            RecordBuilder().spec(
+-                title="s",
+-                status="approved",
+-                id6="cccccc",
+-                history=["- 2026-01-01 draft (t): created."],
+-                body="## Body\n\nx",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++            status="to-review",
++            history=["- 2026-01-01 draft (t): created."],
++            raw_fields={"Status": "frobnicated"},
++        )
++        rb.spec(
++            title="s",
++            when="2026-01-01",
++            set="cccccc",
++            order=1,
++            slug="s",
++            status="approved",
++            id6="cccccc",
++            history=["- 2026-01-01 draft (t): created."],
++            body="## Body\n\nx",
+         )
+         return tmp
+ 
+@@ -2732,21 +2696,15 @@ class DriftSurvivesEveryNarrowingTests(unittest.TestCase):
+                 self.assertIn("bbbbbb", out)
+ 
+             # Drift from unselected tree pruned
+-            (
+-                root
+-                / ".aw"
+-                / "records"
+-                / "specs"
+-                / "20260101-dddddd-01-dddddd-bad.spec.md"
+-            ).write_text(
+-                RecordBuilder().spec(
+-                    title="bad",
+-                    id6="dddddd",
+-                    history=["- 2026-01-01 draft (t): created."],
+-                    raw_fields={"Status": "frobnicated"},
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(root).spec(
++                title="bad",
++                when="2026-01-01",
++                set="dddddd",
++                order=1,
++                slug="bad",
++                id6="dddddd",
++                history=["- 2026-01-01 draft (t): created."],
++                raw_fields={"Status": "frobnicated"},
+             )
+             rc_p, out_p = self._run_check(root, types=["plans"])
+             self.assertEqual(rc_p, 1, out_p)
+@@ -2806,6 +2764,7 @@ class SpecDriftLocationIsRepoRelativeTests(unittest.TestCase):
+             self.assertEqual(drift_rel[0].location, "s.md")
+ 
+             # Human and JSON surfaces
++            _chain.write_metadata_schema(root, 2)
+             human = io.StringIO()
+             with mock.patch.object(att, "stranded_lane_drift", return_value=[]):
+                 with redirect_stdout(human):
+@@ -2827,48 +2786,44 @@ class SpecDriftLocationIsRepoRelativeTests(unittest.TestCase):
+ 
+ class BlockingNextResolvesAgainstThePlannedReleaseTests(unittest.TestCase):
+     def _fixture(self, tmp: Path, *, planned: bool = True) -> Path:
+-        releases = tmp / ".aw" / "records" / "releases"
+-        releases.mkdir(parents=True)
+-        (releases / "20260101-pppppp-01-pppppp-1-0-0.release.md").write_text(
+-            RecordBuilder().release(
+-                version="1.0.0",
+-                id6="pppppp",
+-                status="planned" if planned else "shipped",
+-                body="# Release: 1.0.0\n\n## Summary\n\nx.",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
+-        )
+-        (releases / "20251201-ssssss-01-ssssss-0-9-0.release.md").write_text(
+-            RecordBuilder().release(
+-                version="0.9.0",
+-                id6="ssssss",
+-                status="shipped",
+-                body="# Release: 0.9.0\n\n## Summary\n\nx.",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        rb = RecordBuilder(tmp)
++        rb.release(
++            version="1.0.0",
++            id6="pppppp",
++            when="2026-01-01",
++            set="pppppp",
++            order=1,
++            slug="1-0-0",
++            status="planned" if planned else "shipped",
++            body="# Release: 1.0.0\n\n## Summary\n\nx.",
++        )
++        rb.release(
++            version="0.9.0",
++            id6="ssssss",
++            when="2025-12-01",
++            set="ssssss",
++            order=1,
++            slug="0-9-0",
++            status="shipped",
++            body="# Release: 0.9.0\n\n## Summary\n\nx.",
+         )
+-        backlog = tmp / ".aw" / "records" / "backlog" / "open"
+-        backlog.mkdir(parents=True)
+         for order, id6, gate in (
+-            ("01", "aaaaaa", "next"),
+-            ("02", "bbbbbb", "ssssss"),
+-            ("03", "cccccc", "pppppp"),
++            (1, "aaaaaa", "next"),
++            (2, "bbbbbb", "ssssss"),
++            (3, "cccccc", "pppppp"),
+         ):
+-            (backlog / f"20260101-b-{order}-{id6}-gate.backlog.md").write_text(
+-                RecordBuilder().backlog(
+-                    id6=id6,
+-                    status="open",
+-                    set="b",
+-                    priority="high",
+-                    work_kind="chore",
+-                    blocks_release=gate,
+-                    summary="fixture",
+-                    history=["- 2026-01-01 created (aw backlog): fixture"],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            rb.backlog(
++                id6=id6,
++                when="2026-01-01",
++                status="open",
++                set="b",
++                order=order,
++                slug="gate",
++                priority="high",
++                work_kind="chore",
++                blocks_release=gate,
++                summary="fixture",
++                history=["- 2026-01-01 created (aw backlog): fixture"],
+             )
+         return tmp
+ 
+@@ -2906,14 +2861,6 @@ class BlockingNextResolvesAgainstThePlannedReleaseTests(unittest.TestCase):
+ 
+ 
+ class DispositionMismatchFiresUnderTheModernLayoutTests(unittest.TestCase):
+-    _TERMINAL_MISMATCH = RecordBuilder().plan(
+-        title="mismatch",
+-        status="superseded",
+-        history=["- 2026-01-01 draft (t): created."],
+-        raw_fields={"Id": "{id6}"},
+-        text_only=True,
+-    )
+-
+     def _rules_for(self, root: Path):
+         items, drift = att.scan(root)
+         return [(d.location, d.rule) for d in drift]
+@@ -2921,13 +2868,18 @@ class DispositionMismatchFiresUnderTheModernLayoutTests(unittest.TestCase):
+     def test_disposition_mismatch_fires_under_modern_layout(self):
+         with tempfile.TemporaryDirectory() as td:
+             root = Path(td)
+-            _mk_plan(
+-                root / ".aw" / "records" / "plans" / "executed",
+-                setid="d",
+-                order="01",
++            _chain.write_metadata_schema(root, 2)
++            rb = RecordBuilder(root)
++            rb.plan(
++                title="mismatch",
++                when="2026-01-01",
++                set="d",
++                order=1,
+                 id6="aaaaaa",
+                 slug="mismatch",
+-                body=self._TERMINAL_MISMATCH.format(id6="aaaaaa"),
++                status="superseded",
++                disposition="executed",
++                history=["- 2026-01-01 draft (t): created."],
+             )
+             found = self._rules_for(root)
+             self.assertIn(
+@@ -2939,13 +2891,21 @@ class DispositionMismatchFiresUnderTheModernLayoutTests(unittest.TestCase):
+             )
+ 
+             # Archive sharded plan
+-            _mk_plan(
+-                root / ".aw" / "records" / "plans" / "executed" / "202609",
+-                setid="d",
+-                order="02",
+-                id6="bbbbbb",
+-                slug="shard",
+-                body=self._TERMINAL_MISMATCH.format(id6="bbbbbb"),
++            ctx = _meta.legacy_context(root)
++            _meta.create(
++                "bbbbbb",
++                "ipd",
++                {
++                    "title": "mismatch",
++                    "plan_role": "child",
++                    "status": "superseded",
++                    "set": "d",
++                    "order": 2,
++                },
++                "# IPD: mismatch\n",
++                destination="plans/executed/202609/20260101-d-02-bbbbbb-shard.ipd.md",
++                project_context=ctx,
++                dry_run=False,
+             )
+             found_shard = self._rules_for(root)
+             self.assertIn(
+@@ -2957,22 +2917,27 @@ class DispositionMismatchFiresUnderTheModernLayoutTests(unittest.TestCase):
+             )
+ 
+             # Matching status and non-terminal status emit nothing
+-            plans = root / ".aw" / "records" / "plans"
+-            _mk_plan(
+-                plans / "superseded",
+-                setid="d",
+-                order="03",
++            rb.plan(
++                title="ok",
++                when="2026-01-01",
++                set="d",
++                order=3,
+                 id6="cccccc",
+                 slug="ok",
+-                body=self._TERMINAL_MISMATCH.format(id6="cccccc"),
++                status="superseded",
++                disposition="superseded",
++                history=["- 2026-01-01 draft (t): created."],
+             )
+-            _mk_plan(
+-                plans / "executed",
+-                setid="d",
+-                order="04",
++            rb.plan(
++                title="draft",
++                when="2026-01-01",
++                set="d",
++                order=4,
+                 id6="dddddd",
+                 slug="draft-in-executed",
+-                body="# IPD: draft\n\n- Status: draft\n- Id: dddddd\n\n## Workflow history\n- 2026-01-01 draft (t): created.\n",
++                status="draft",
++                disposition="executed",
++                history=["- 2026-01-01 draft (t): created."],
+             )
+             mismatches = [
+                 loc
+@@ -3086,43 +3051,21 @@ class BlocksReleaseDashSortsAsAbsentTests(unittest.TestCase):
+ 
+ class UnbulletedFrontmatterDetailTests(unittest.TestCase):
+     def test_unbulleted_frontmatter_detail(self):
+-        text = RecordBuilder().research(
+-            id6="aaaaaa",
+-            status="todo",
+-            summary="The real summary.",
+-            body="\n# Research: a title\n",
+-            text_only=True,
+-        )
++        # Legacy frontmatter and bullet parsing is the subject of _extract_detail.
++        text = "---\nid: aaaaaa\nstatus: todo\nsummary: The real summary.\n---\n\n# Research: a title\n"
+         self.assertEqual(att._extract_detail(text), ("summary", "The real summary."))
+ 
+-        text_noh1 = RecordBuilder().research(
+-            id6="aaaaaa",
+-            status="todo",
+-            summary="Only the summary exists.",
+-            body="\nbody text\n",
+-            text_only=True,
+-        )
++        text_noh1 = "---\nid: aaaaaa\nstatus: todo\nsummary: Only the summary exists.\n---\n\nbody text\n"
+         self.assertEqual(
+             att._extract_detail(text_noh1), ("summary", "Only the summary exists.")
+         )
+ 
+-        text_body = RecordBuilder().research(
+-            id6="aaaaaa",
+-            status="todo",
+-            body="\n# Real Title\n\n```yaml\nsummary: THIS IS QUOTED PROSE\n```\n",
+-            text_only=True,
+-        )
++        text_body = "---\nid: aaaaaa\nstatus: todo\n---\n\n# Real Title\n\n```yaml\nsummary: THIS IS QUOTED PROSE\n```\n"
+         kind, val = att._extract_detail(text_body)
+         self.assertEqual((kind, val), ("title", "Real Title"))
+         self.assertNotIn("QUOTED PROSE", val or "")
+ 
+-        plan = RecordBuilder().plan(
+-            title="p",
+-            status="to-review",
+-            id6="aaaaaa",
+-            raw_fields={"Scope": "the declared scope"},
+-            text_only=True,
+-        )
++        plan = "# IPD: p\n\n- Status: to-review\n- Id: aaaaaa\n- Scope: the declared scope\n"
+         self.assertEqual(att._extract_detail(plan), ("scope", "the declared scope"))
+         both = "---\nid: aaaaaa\nsummary: the frontmatter one\n---\n\n# T\n\n- Summary: the bulleted one\n"
+         self.assertEqual(att._extract_detail(both), ("summary", "the bulleted one"))
+@@ -3282,57 +3225,51 @@ class NoProjectAgentEnvelopeTests(unittest.TestCase):
+ 
+ 
+ def _attsel_repo(tmp: Path) -> Path:
+-    specs = tmp / ".aw" / "records" / "specs"
+-    research = tmp / ".aw" / "records" / "research"
+-    plans = tmp / ".aw" / "records" / "plans" / "pending"
+-    backlog = tmp / ".aw" / "records" / "backlog" / "parked"
+-    for d in (specs, research, plans, backlog):
+-        d.mkdir(parents=True, exist_ok=True)
+-    (specs / "20260808-s-01-spc001-s.spec.md").write_text(
+-        RecordBuilder().spec(
+-            title="s",
+-            when="2026-08-08",
+-            status="approved",
+-            id6="spc001",
+-            author="t",
+-            history=["- 2026-08-08 draft (t): created."],
+-            body="## Body\n\nx",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    _chain.write_metadata_schema(tmp, 2)
++    rb = RecordBuilder(tmp)
++    rb.spec(
++        title="s",
++        when="2026-08-08",
++        set="s",
++        order=1,
++        slug="s",
++        status="approved",
++        id6="spc001",
++        author="t",
++        history=["- 2026-08-08 draft (t): created."],
++        body="## Body\n\nx",
+     )
+-    (plans / "20260808-x-01-abc123-p.ipd.md").write_text(
+-        RecordBuilder().plan(
+-            title="p",
+-            status="draft",
+-            id6="abc123",
+-            history=["- 2026-08-08 draft (t): created."],
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    rb.plan(
++        title="p",
++        when="2026-08-08",
++        set="x",
++        order=1,
++        slug="p",
++        status="draft",
++        id6="abc123",
++        history=["- 2026-08-08 draft (t): created."],
+     )
+-    (research / "20260808-r-00-def456-r.survey.md").write_text(
+-        RecordBuilder().research(
+-            id6="def456",
+-            status="active",
+-            research_kind="survey",
+-            body="\n# r\n\n## Workflow history\n- 2026-08-08 draft (t): x.\n",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    rb.research(
++        id6="def456",
++        when="2026-08-08",
++        set="rset",
++        order=0,
++        slug="r",
++        status="active",
++        research_kind="survey",
++        body="\n# r\n\n## Workflow history\n- 2026-08-08 draft (t): x.\n",
+     )
+-    (backlog / "20260808-b-01-prk001-b.backlog.md").write_text(
+-        RecordBuilder().backlog(
+-            id6="prk001",
+-            status="parked",
+-            set="b",
+-            priority="medium",
+-            work_kind="chore",
+-            summary="a parked maybe",
+-            history=["- 2026-08-08 parked (t): created."],
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    rb.backlog(
++        id6="prk001",
++        when="2026-08-08",
++        status="parked",
++        set="b",
++        order=1,
++        slug="b",
++        priority="medium",
++        work_kind="chore",
++        summary="a parked maybe",
++        history=["- 2026-08-08 parked (t): created."],
+     )
+     return tmp
+ 
+@@ -3658,17 +3595,17 @@ class AttentionMatchingArtifactsCountTests(unittest.TestCase):
+         return rc, buf.getvalue()
+ 
+     def _add_done_spec(self, root):
+-        (root / ".agents" / "docs" / "specs" / "done.md").write_text(
+-            RecordBuilder().spec(
+-                title="done",
+-                when="2026-08-08",
+-                status="implemented",
+-                author="t",
+-                history=["- 2026-08-08 draft (t): created."],
+-                body="## Body\n\nx",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(root).spec(
++            id6="don002",
++            title="done",
++            when="2026-08-08",
++            set="don002",
++            order=1,
++            slug="done",
++            status="implemented",
++            author="t",
++            history=["- 2026-08-08 draft (t): created."],
++            body="## Body\n\nx",
+         )
+ 
+     def test_count_all_visible(self):
+@@ -3713,15 +3650,11 @@ class PlansIdWindowTests(unittest.TestCase):
+     """
+ 
+     def _text_with_id_at(self, offset: int, id6: str) -> str:
+-        builder = RecordBuilder()
+-        base = builder.plan(
+-            title="p", id6=id6, raw_fields={"Concern": ""}, text_only=True
+-        )
+-        id_line_start = base.rfind("\n", 0, base.index(id6)) + 1
+-        pad = "x" * (offset - id_line_start)
+-        text = builder.plan(
+-            title="p", id6=id6, raw_fields={"Concern": pad}, text_only=True
+-        )
++        # Legacy bullet parsing is the subject of _plans_id window tests.
++        prefix = "# IPD: p\n\n- Concern: "
++        suffix = f"\n- Id: {id6}\n"
++        pad = "x" * (offset - len(prefix) - 1)
++        text = f"{prefix}{pad}{suffix}"
+         self.assertEqual(text.index(f"- Id: {id6}"), offset)
+         return text
+ 
+@@ -3969,6 +3902,7 @@ class InboxFooterNudgeTests(unittest.TestCase):
+ 
+     def test_rendering_the_board_creates_nothing(self):
+         (self._inbox() / "drop.md").write_text("x", encoding="utf-8")
++        att.scan(self.root)
+         before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+         self._human()
+         after = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+@@ -4400,153 +4334,87 @@ class SelectorDirectIdentityVisibilityTests(unittest.TestCase):
+     """Option 4 visibility: sets hide done/parked without --all; directly named IDs/paths always show."""
+ 
+     def _build_fixture_repo(self, root: Path) -> dict[str, Path]:
+-        (root / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
+-        (root / ".aw" / "records" / "plans" / "executed").mkdir(parents=True)
+-        (root / ".aw" / "records" / "plans" / "superseded").mkdir(parents=True)
+-        (root / ".aw" / "records" / "specs" / "implemented").mkdir(parents=True)
+-
+-        rb = RecordBuilder()
+-        p_open = (
+-            root
+-            / ".aw"
+-            / "records"
+-            / "plans"
+-            / "pending"
+-            / "20261120-demo-01-aaa111-open-work.ipd.md"
+-        )
+-        p_open.write_text(
+-            rb.plan(
+-                title="Open work",
+-                id6="aaa111",
+-                status="approved",
+-                set_name="demo",
+-                order=1,
+-                when="2026-11-20",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
+-        )
+-        p_exec = (
+-            root
+-            / ".aw"
+-            / "records"
+-            / "plans"
+-            / "executed"
+-            / "20261120-demo-02-bbb222-done-work.ipd.md"
+-        )
+-        p_exec.write_text(
+-            rb.plan(
+-                title="Done work",
+-                id6="bbb222",
+-                status="executed",
+-                set_name="demo",
+-                order=2,
+-                when="2026-11-20",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
+-        )
+-        p_sup = (
+-            root
+-            / ".aw"
+-            / "records"
+-            / "plans"
+-            / "superseded"
+-            / "20261120-demo-03-ccc333-parked-work.ipd.md"
+-        )
+-        p_sup.write_text(
+-            rb.plan(
+-                title="Parked work",
+-                id6="ccc333",
+-                status="superseded",
+-                set_name="demo",
+-                order=3,
+-                when="2026-11-20",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        _chain.write_metadata_schema(root, 2)
++        rb = RecordBuilder(root)
++        p_open = rb.plan(
++            title="Open work",
++            id6="aaa111",
++            status="approved",
++            set_name="demo",
++            order=1,
++            slug="open-work",
++            when="2026-11-20",
++        )
++        p_exec = rb.plan(
++            title="Done work",
++            id6="bbb222",
++            status="executed",
++            disposition="executed",
++            set_name="demo",
++            order=2,
++            slug="done-work",
++            when="2026-11-20",
++        )
++        p_sup = rb.plan(
++            title="Parked work",
++            id6="ccc333",
++            status="superseded",
++            disposition="superseded",
++            set_name="demo",
++            order=3,
++            slug="parked-work",
++            when="2026-11-20",
+         )
+         # 6-char setid that collides with a done spec's own id6 ("spc999")
+-        s_done = (
+-            root
+-            / ".aw"
+-            / "records"
+-            / "specs"
+-            / "implemented"
+-            / "20261120-spc999-01-spc999-legacy-spec.spec.md"
+-        )
+-        s_done.write_text(
+-            rb.spec(
+-                title="Legacy spec",
+-                id6="spc999",
+-                status="implemented",
+-                when="2026-11-20",
+-                history=["- 2026-11-20 implemented (t): done."],
+-                body="## Body\n\nok",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
+-        )
+-        p_child_exec = (
+-            root
+-            / ".aw"
+-            / "records"
+-            / "plans"
+-            / "executed"
+-            / "20261120-spc999-01-ddd444-spec-child-done.ipd.md"
+-        )
+-        p_child_exec.write_text(
+-            rb.plan(
+-                title="Spec child done",
+-                id6="ddd444",
+-                status="executed",
+-                set_name="spc999",
+-                order=1,
+-                when="2026-11-20",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
+-        )
+-        p_child_open = (
+-            root
+-            / ".aw"
+-            / "records"
+-            / "plans"
+-            / "pending"
+-            / "20261120-spc999-02-eee555-spec-child-open.ipd.md"
+-        )
+-        p_child_open.write_text(
+-            rb.plan(
+-                title="Spec child open",
+-                id6="eee555",
+-                status="approved",
+-                set_name="spc999",
+-                order=2,
+-                when="2026-11-20",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        s_done = rb.spec(
++            title="Legacy spec",
++            id6="spc999",
++            set="spc999",
++            order=1,
++            slug="legacy-spec",
++            status="implemented",
++            when="2026-11-20",
++            history=["- 2026-11-20 implemented (t): done."],
++            body="## Body\n\nok",
++        )
++        p_child_exec = rb.plan(
++            title="Spec child done",
++            id6="ddd444",
++            status="executed",
++            disposition="executed",
++            set_name="spc999",
++            order=1,
++            slug="spec-child-done",
++            when="2026-11-20",
++        )
++        p_child_open = rb.plan(
++            title="Spec child open",
++            id6="eee555",
++            status="approved",
++            set_name="spc999",
++            order=2,
++            slug="spec-child-open",
++            when="2026-11-20",
+         )
+         # Completed-only 6-char setid ("attcor") with zero open items
+-        p_attcor_done = (
+-            root
+-            / ".aw"
+-            / "records"
+-            / "plans"
+-            / "executed"
+-            / "20261120-attcor-01-fff666-finished-set.ipd.md"
+-        )
+-        p_attcor_done.write_text(
+-            rb.plan(
+-                title="Finished set item",
+-                id6="fff666",
+-                status="executed",
+-                set_name="attcor",
+-                order=1,
+-                when="2026-11-20",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        p_attcor_done = rb.plan(
++            title="Finished set item",
++            id6="fff666",
++            status="executed",
++            disposition="executed",
++            set_name="attcor",
++            order=1,
++            slug="finished-set",
++            when="2026-11-20",
++        )
++        assert (
++            isinstance(p_open, Path)
++            and isinstance(p_exec, Path)
++            and isinstance(p_sup, Path)
++            and isinstance(s_done, Path)
++            and isinstance(p_child_exec, Path)
++            and isinstance(p_child_open, Path)
++            and isinstance(p_attcor_done, Path)
+         )
+         return {
+             "open": p_open,
+diff --git a/tests/test_attention_blind_spot.py b/tests/test_attention_blind_spot.py
+index 148adbb3d..f629d33a6 100644
+--- a/tests/test_attention_blind_spot.py
++++ b/tests/test_attention_blind_spot.py
+@@ -24,6 +24,7 @@ from agent_workflows import artifact_core as core
+ from agent_workflows import attention as att
+ from agent_workflows import attention_contract as A
+ from agent_workflows import cli
++from agent_workflows.migrations import chain as _chain
+ 
+ REPO_ROOT = Path(__file__).resolve().parent.parent
+ 
+@@ -35,6 +36,7 @@ class AttentionBlindSpotHolesTests(unittest.TestCase):
+         """Hole 1: .aw/records/newtype/x.md forced into scan roots yields attention.unclassified-tree."""
+         with tempfile.TemporaryDirectory() as td:
+             repo = Path(td)
++            _chain.write_metadata_schema(repo, 2)
+             # Modern path under .aw/records/
+             modern_dir = repo / ".aw" / "records" / "newtype"
+             modern_dir.mkdir(parents=True)
+@@ -86,6 +88,7 @@ class AttentionBlindSpotHolesTests(unittest.TestCase):
+         """Hole 2: .aw/records/newtype/ without scan roots yields attention.uninventoried-tree and valid: False."""
+         with tempfile.TemporaryDirectory() as td:
+             repo = Path(td)
++            _chain.write_metadata_schema(repo, 2)
+             new_tree = repo / ".aw" / "records" / "newtype"
+             new_tree.mkdir(parents=True)
+             (new_tree / "x.md").write_text("# Test\n", encoding="utf-8")
+@@ -147,6 +150,7 @@ class AttentionExemptionsAndNonRegressionsTests(unittest.TestCase):
+         """Non-regression (a): Excluded trees yield neither an attention item nor drift."""
+         with tempfile.TemporaryDirectory() as td:
+             repo = Path(td)
++            _chain.write_metadata_schema(repo, 2)
+             for tree_name in (
+                 "walkthroughs",
+                 "roadmaps",
+@@ -205,6 +209,7 @@ class AttentionExemptionsAndNonRegressionsTests(unittest.TestCase):
+         """Non-regression (d in V-04): fallback to .agents discovers uninventoried trees when .aw/records absent."""
+         with tempfile.TemporaryDirectory() as td:
+             repo = Path(td)
++            _chain.write_metadata_schema(repo, 2)
+             new_leg = repo / ".agents" / "newtype"
+             new_leg.mkdir(parents=True)
+             (new_leg / "x.md").write_text("# Legacy test\n", encoding="utf-8")
+@@ -288,6 +293,7 @@ class AttentionExemptionsAndNonRegressionsTests(unittest.TestCase):
+         """Legacy fallback still flags unrecognized .agents/newtype while skipping .agents/workflows."""
+         with tempfile.TemporaryDirectory() as td:
+             repo = Path(td)
++            _chain.write_metadata_schema(repo, 2)
+             workflows_dir = repo / ".agents" / "workflows"
+             workflows_dir.mkdir(parents=True)
+             (workflows_dir / "index.md").write_text("# Workflows\n", encoding="utf-8")
 diff --git a/tests/test_attention_contract.py b/tests/test_attention_contract.py
 index f70fbffa5..2b3d4f208 100644
 --- a/tests/test_attention_contract.py
@@ -26498,6 +29056,303 @@ index f70fbffa5..2b3d4f208 100644
              )
              items, drift = ATT.scan(root)
              return [i for i in items if i.tree == "releases"], drift, rel
+diff --git a/tests/test_attention_degraded_item.py b/tests/test_attention_degraded_item.py
+index 15e74ab3e..251153ae6 100644
+--- a/tests/test_attention_degraded_item.py
++++ b/tests/test_attention_degraded_item.py
+@@ -46,7 +46,12 @@ class AttentionDegradedItemTests(unittest.TestCase):
+         cfg_dir.mkdir(parents=True, exist_ok=True)
+         (cfg_dir / "project.json").write_text(
+             json.dumps(
+-                {"schema_version": 2, "preset": "private-target", "role": "target"}
++                {
++                    "schema_version": 2,
++                    "metadata_schema": 2,
++                    "preset": "private-target",
++                    "role": "target",
++                }
+             ),
+             encoding="utf-8",
+         )
+@@ -55,45 +60,37 @@ class AttentionDegradedItemTests(unittest.TestCase):
+         self.plans_dir = self.root / ".aw" / "records" / "plans" / "pending"
+         self.plans_dir.mkdir(parents=True, exist_ok=True)
+ 
+-        # 1. Malformed plan: no - Status: bullet (id6: ab12cd)
+-        self.malformed_plan = self.plans_dir / "20260929-set-01-ab12cd-malformed.ipd.md"
+-        self.malformed_plan.write_text(
+-            RecordBuilder().plan(
+-                title="Malformed plan",
+-                when="2026-09-29",
+-                plan_role="child",
+-                scope_paths="none",
+-                item_dependencies="none",
+-                set="set",
+-                order=1,
+-                id6="ab12cd",
+-                body="## Goal\nTest malformed.",
+-                raw_fields={"Status": None},
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
+-        )
+-
+-        # 2. Well-formed plan: has - Status: to-review (id6: ef34gh)
+-        self.wellformed_plan = (
+-            self.plans_dir / "20260929-set-02-ef34gh-wellformed.ipd.md"
++        # 1. Malformed plan: missing status in metadata log (id6: ab12cd)
++        self.malformed_plan = RecordBuilder(self.root).plan(
++            title="Malformed plan",
++            when="2026-09-29",
++            plan_role="child",
++            scope_paths="none",
++            item_dependencies="none",
++            set="set",
++            order=1,
++            id6="ab12cd",
++            slug="malformed",
++            body="## Goal\nTest malformed.",
++            raw_fields={"Status": None},
+         )
+-        self.wellformed_plan.write_text(
+-            RecordBuilder().plan(
+-                title="Wellformed plan",
+-                when="2026-09-29",
+-                plan_role="child",
+-                scope_paths="none",
+-                item_dependencies="none",
+-                status="to-review",
+-                set="set",
+-                order=2,
+-                id6="ef34gh",
+-                body="## Goal\nTest wellformed.",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        assert isinstance(self.malformed_plan, Path)
++
++        # 2. Well-formed plan: status to-review (id6: ef34gh)
++        self.wellformed_plan = RecordBuilder(self.root).plan(
++            title="Wellformed plan",
++            when="2026-09-29",
++            plan_role="child",
++            scope_paths="none",
++            item_dependencies="none",
++            status="to-review",
++            set="set",
++            order=2,
++            id6="ef34gh",
++            slug="wellformed",
++            body="## Goal\nTest wellformed.",
+         )
++        assert isinstance(self.wellformed_plan, Path)
+ 
+     def tearDown(self):
+         self.temp_dir.cleanup()
+@@ -215,22 +212,18 @@ class AttentionDegradedItemTests(unittest.TestCase):
+ 
+     def test_unknown_status_also_synthesizes_degraded_item(self):
+         """Confirm fatal status rule attention.unknown-status also produces degraded Item."""
+-        unknown_plan = self.plans_dir / "20260929-set-03-cd56ef-unknown.ipd.md"
+-        unknown_plan.write_text(
+-            RecordBuilder().plan(
+-                title="Unknown status plan",
+-                when="2026-09-29",
+-                plan_role="child",
+-                scope_paths="none",
+-                item_dependencies="none",
+-                set="set",
+-                order=3,
+-                id6="cd56ef",
+-                body="## Goal\nTest unknown status.",
+-                raw_fields={"Status": "completely-bogus-status"},
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(self.root).plan(
++            title="Unknown status plan",
++            when="2026-09-29",
++            plan_role="child",
++            scope_paths="none",
++            item_dependencies="none",
++            set="set",
++            order=3,
++            id6="cd56ef",
++            slug="unknown",
++            body="## Goal\nTest unknown status.",
++            raw_fields={"Status": "completely-bogus-status"},
+         )
+         items, drift = att.scan(self.root)
+         by_id = {it.id: it for it in items}
+diff --git a/tests/test_attention_excluded_tree_selector.py b/tests/test_attention_excluded_tree_selector.py
+index 715cc1f03..e1a0becf4 100644
+--- a/tests/test_attention_excluded_tree_selector.py
++++ b/tests/test_attention_excluded_tree_selector.py
+@@ -14,7 +14,7 @@ import unittest
+ from contextlib import redirect_stderr, redirect_stdout
+ from pathlib import Path
+ 
+-from agent_workflows import agent_schema
++from agent_workflows import agent_schema, artifact_meta
+ from agent_workflows import attention as att
+ from agent_workflows import attention_contract as A
+ from tests.record_builder import RecordBuilder
+@@ -29,30 +29,39 @@ def _make_constructed_repo(root: Path) -> Path:
+     for d in (plans, walkthroughs, roadmaps, config):
+         d.mkdir(parents=True, exist_ok=True)
+ 
+-    (config / "project.json").write_text("{}", encoding="utf-8")
++    (config / "project.json").write_text('{"metadata_schema": 2}', encoding="utf-8")
+ 
+     # One tracked artifact: a pending IPD with id6 'pln001'
+-    (plans / "20260901-test-01-pln001-sample.ipd.md").write_text(
+-        RecordBuilder().plan(
+-            title="sample plan",
+-            status="draft",
+-            id6="pln001",
+-            history=["- 2026-09-01 draft (t): created."],
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    RecordBuilder(root).plan(
++        title="sample plan",
++        when="2026-09-01",
++        set="test",
++        order=1,
++        slug="sample",
++        status="draft",
++        id6="pln001",
++        history=["- 2026-09-01 draft (t): created."],
+     )
+ 
+     # One excluded artifact: a walkthrough with id6 'wlk001'
+-    (walkthroughs / "20260901-test-01-wlk001-sample.walkthrough.md").write_text(
+-        "# Walkthrough: sample\n\nNarrative record of execution.\n",
+-        encoding="utf-8",
++    RecordBuilder(root).walkthrough(
++        id6="wlk001",
++        when="2026-09-01",
++        set="test",
++        order=1,
++        slug="sample",
++        body="# Walkthrough: sample\n\nNarrative record of execution.\n",
+     )
+ 
+     # An additional excluded artifact: a roadmap with id6 'rdm001'
+-    (roadmaps / "20260901-test-01-rdm001-sample.roadmap.md").write_text(
+-        "# Roadmap: sample\n\n- **Status:** DRAFT FOR CONSIDERATION\n\nRoadmap draft.\n",
+-        encoding="utf-8",
++    artifact_meta.create(
++        "rdm001",
++        "roadmap",
++        {"set": "test", "order": 1, "target_id": "pln001"},
++        "# Roadmap: sample\n\nRoadmap draft.\n",
++        destination="roadmaps/20260901-test-01-rdm001-sample.roadmap.md",
++        project_context=artifact_meta.legacy_context(root),
++        dry_run=False,
+     )
+ 
+     return root
+diff --git a/tests/test_attention_output_safety.py b/tests/test_attention_output_safety.py
+index 9eaf5b76f..073717c86 100644
+--- a/tests/test_attention_output_safety.py
++++ b/tests/test_attention_output_safety.py
+@@ -188,24 +188,22 @@ class AttentionOutputSafetyTests(unittest.TestCase):
+         with tempfile.TemporaryDirectory() as td:
+             tmp = Path(td)
+             # F-1 plan
+-            p1 = tmp / "plan_f1.ipd.md"
+-            p1.write_text(
+-                RecordBuilder().plan(
+-                    title="p1",
+-                    status="approved",
+-                    raw_fields={"Scope": "a | b | c [link](http://x) ![img](http://y)"},
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            p1 = RecordBuilder(tmp).plan(
++                id6="p10001",
++                title="a | b | c [link](http://x) ![img](http://y)",
++                status="approved",
+             )
+-            # F-3 plan
+-            p3 = tmp / "plan_f3.ipd.md"
++            assert isinstance(p1, Path)
++            # F-3 plan (inject raw ANSI/BEL into markdown heading to exercise renderer neutralization)
++            p3 = RecordBuilder(tmp).plan(
++                id6="p30001",
++                title="p3",
++                status="approved",
++            )
++            assert isinstance(p3, Path)
+             p3.write_text(
+-                RecordBuilder().plan(
+-                    title="p3",
+-                    status="approved",
+-                    raw_fields={"Scope": "red \x1b[31mANSI\x1b[0m \x07bell"},
+-                    text_only=True,
++                p3.read_text(encoding="utf-8").replace(
++                    "# IPD: p3", "# IPD: red \x1b[31mANSI\x1b[0m \x07bell", 1
+                 ),
+                 encoding="utf-8",
+             )
+@@ -240,19 +238,15 @@ class AttentionOutputSafetyTests(unittest.TestCase):
+     def test_end_to_end_run_details(self):
+         with tempfile.TemporaryDirectory() as td:
+             root = Path(td)
+-            plans_dir = root / ".agents" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True, exist_ok=True)
+-            plan_file = plans_dir / "20260808-test-01-abc123-p.ipd.md"
+-            plan_file.write_text(
+-                RecordBuilder().plan(
+-                    title="p",
+-                    status="draft",
+-                    id6="abc123",
+-                    history=["- 2026-08-08 draft (t): created."],
+-                    raw_fields={"Scope": "a | b [link](http://x)"},
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(root).plan(
++                title="a | b [link](http://x)",
++                when="2026-08-08",
++                set="test",
++                order=1,
++                slug="p",
++                status="draft",
++                id6="abc123",
++                history=["- 2026-08-08 draft (t): created."],
+             )
+             args = argparse.Namespace(
+                 dir=str(root),
+@@ -273,18 +267,15 @@ class AttentionOutputSafetyTests(unittest.TestCase):
+     def test_format_markdown_cli_no_ansi(self):
+         with tempfile.TemporaryDirectory() as td:
+             root = Path(td)
+-            plans_dir = root / ".agents" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True, exist_ok=True)
+-            plan_file = plans_dir / "20260808-test-01-abc123-p.ipd.md"
+-            plan_file.write_text(
+-                RecordBuilder().plan(
+-                    title="p",
+-                    status="draft",
+-                    id6="abc123",
+-                    history=["- 2026-08-08 draft (t): created."],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(root).plan(
++                title="p",
++                when="2026-08-08",
++                set="test",
++                order=1,
++                slug="p",
++                status="draft",
++                id6="abc123",
++                history=["- 2026-08-08 draft (t): created."],
+             )
+             args = argparse.Namespace(
+                 dir=str(root),
 diff --git a/tests/test_attention_priority_blocker.py b/tests/test_attention_priority_blocker.py
 index b6e2ed047..3e88cc107 100644
 --- a/tests/test_attention_priority_blocker.py
@@ -28487,6 +31342,285 @@ index f980be656..ecdcf6dde 100644
  
  
  if __name__ == "__main__":
+diff --git a/tests/test_backlog_already_complete.py b/tests/test_backlog_already_complete.py
+index 0ee619c30..92e9f0af6 100644
+--- a/tests/test_backlog_already_complete.py
++++ b/tests/test_backlog_already_complete.py
+@@ -28,6 +28,7 @@ from pathlib import Path
+ from unittest import mock
+ 
+ from agent_workflows import (
++    artifact_meta,
+     oc_runipd,
+     production_checks,
+     runner_shared,
+@@ -35,13 +36,202 @@ from agent_workflows import (
+ from tests.record_builder import RecordBuilder, assert_field
+ from tests.test_backlog_production import (
+     _HOSTS,
+-    _make_test_repo,
+     _patch_host_agent,
+-    _write_backlog_item,
+-    _write_conforming_plan,
+ )
+ 
+ 
++def _make_test_repo(path: Path) -> Path:
++    from tests.repo_template import copy_template_repo
++
++    copy_template_repo(path)
++    (path / ".gitignore").write_text(
++        ".aw/state/\n.aw/records/runs/\n.aw/worktrees/\n",
++        encoding="utf-8",
++    )
++    (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
++    RecordBuilder(path).release(
++        version="1.0.0",
++        id6="rel001",
++        when="2026-09-01",
++        set="rel001",
++        order=1,
++        slug="v1",
++        status="planned",
++    )
++    subprocess.run(["git", "add", "."], cwd=path, check=True)
++    subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
++    return path
++
++
++def _write_backlog_item(
++    repo: Path,
++    *,
++    id6: str,
++    status: str = "open",
++    summary: str = "Test backlog item",
++    slug: str = "test-item",
++    gate: str | None = None,
++    work_kind: str = "feature",
++    priority: str = "high",
++    setid: str | None = None,
++) -> Path:
++    eff_set = id6 if setid is None else setid
++    extra: dict[str, str] = {}
++    if gate:
++        extra["blocks_release"] = gate
++    out = RecordBuilder(repo).backlog(
++        id6=id6,
++        status=status,
++        set=eff_set,
++        order=1,
++        slug=slug,
++        priority=priority,
++        work_kind=work_kind,
++        summary=summary,
++        when="2026-09-27",
++        history=[f"- 2026-09-27 {status} (tester): created item"],
++        **extra,
++    )
++    assert isinstance(out, Path)
++    return out
++
++
++def _write_conforming_plan(
++    repo: Path,
++    *,
++    id6: str,
++    backlog_id6: str | None = "bkl001",
++    spec_id6: str | None = None,
++    setid: str = "demo",
++    order: int = 1,
++    status: str | None = None,
++    gate: str | None = None,
++    scope_paths: str = "README.md",
++    dependencies: str = "none",
++    bucket: str = "pending",
++) -> Path:
++    eff_status = status
++    if eff_status is None:
++        eff_status = (
++            bucket
++            if bucket in ("executed", "superseded", "not-executed", "reusable")
++            else "to-review"
++        )
++    extra: dict[str, str] = {}
++    if backlog_id6:
++        extra["from_backlog"] = backlog_id6
++    if spec_id6:
++        extra["from_spec"] = spec_id6
++    if gate:
++        extra["blocks_release"] = gate
++    plan_body = (
++        f"## Goal\n\nTest goal for plan {id6}.\n\n"
++        "## Detailed Implementation Checklist (TODO)\n\n"
++        "### Task group 1: work\n\n"
++        "- [ ] E-01 Work item\n"
++        "  - Depends on: none\n"
++        "  - Expected outcome: done\n"
++        "  - Execution state: pending\n\n"
++        "## Project conventions discovered (Step 0)\n\n"
++        "None.\n\n"
++        "## Findings\n\n"
++        "None.\n\n"
++        "## Proposed changes (ordered, validatable)\n\n"
++        "1. E-01 do work.\n\n"
++        "## Deferred / out of scope (with reason)\n\n"
++        "None.\n\n"
++        "## Scope check\n\n"
++        "- None.\n\n"
++        "## Required tests / validation\n\n"
++        "- None.\n\n"
++        "## Spec / documentation sync\n\n"
++        "- None.\n\n"
++        "## Open questions\n\n"
++        "- None.\n\n"
++        "## Validation and cross-check (verify before reporting done)\n\n"
++        "- [ ] V-01 validates E-01\n"
++        "  - Required evidence: check.\n"
++        "  - Observed evidence:\n"
++        "  - Result: pending\n\n"
++        "## Approval and execution gate\n\n"
++        "- Size assessment: standard\n"
++        "- Cohesion rationale: not required\n"
++    )
++    out = RecordBuilder(repo).plan(
++        id6=id6,
++        title=f"Test Plan {id6}",
++        when="2026-09-27",
++        slug="test-plan",
++        status=eff_status,
++        disposition=bucket,
++        set=setid,
++        order=order,
++        scope_paths=scope_paths,
++        item_dependencies=dependencies,
++        priority="high",
++        work_kind="feature",
++        author="tester",
++        history=[f"- 2026-09-27 {eff_status} (tester): created"],
++        raw_fields={
++            "Concern": f"Test concern for plan {id6}.",
++            "Scope": f"Test scope for plan {id6}.",
++        },
++        body=plan_body,
++        **extra,
++    )
++    assert isinstance(out, Path)
++    return out
++
++
++def _mark_plan_executed(repo: Path, id6: str, src: Path) -> Path:
++    exec_dir = repo / ".aw" / "records" / "plans" / "executed"
++    exec_dir.mkdir(parents=True, exist_ok=True)
++    dest = exec_dir / src.name
++    shutil.move(str(src), str(dest))
++    ctx = artifact_meta.legacy_context(repo)
++    st = artifact_meta.read(id6, project_context=ctx)
++    cur = st.fields["status"]
++    if cur == "to-review":
++        artifact_meta.append(
++            id6,
++            [
++                {"op": "transition", "from": "to-review", "to": "reviewed"},
++            ],
++            project_context=ctx,
++            actor={"tool": "test"},
++            dry_run=False,
++        )
++        cur = "reviewed"
++    if cur == "reviewed":
++        artifact_meta.append(
++            id6,
++            [
++                {"op": "transition", "from": "reviewed", "to": "approved"},
++                {"op": "set", "fields": {"approval": "2026-09-27, test approved"}},
++            ],
++            project_context=ctx,
++            actor={"tool": "test"},
++            dry_run=False,
++        )
++        cur = "approved"
++    artifact_meta.append(
++        id6,
++        [
++            {
++                "op": "transition",
++                "from": cur,
++                "to": "executed",
++                "path": f"plans/executed/{src.name}",
++            },
++            {"op": "unset", "fields": ["approval"]},
++        ],
++        project_context=ctx,
++        actor={"tool": "test"},
++        dry_run=False,
++    )
++    return dest
++
++
+ class TestBacklogAlreadyCompleteUnitE02(unittest.TestCase):
+     """Direct unit tests for backlog_item_already_complete predicate (E-02, V-02)."""
+ 
+@@ -114,24 +304,24 @@ class TestBacklogAlreadyCompleteUnitE02(unittest.TestCase):
+             self.assertIn("spec carrier(s) not implemented", res_spc.reason)
+ 
+             # 6. Item with only non-IPD carriers (spec only) -> NO_IPD_CARRIER
+-            _write_backlog_item(repo, id6="bklnoipd", status="open")
++            _write_backlog_item(repo, id6="bklnip", status="open")
+             RecordBuilder(repo).spec(
+                 id6="spc002",
+                 status="implemented",
+-                from_backlog="bklnoipd",
++                from_backlog="bklnip",
+                 when="2026-09-01",
+                 slug="test",
+                 author="tester",
+                 title="Test Spec spc002",
+                 history=["- 2026-09-01 implemented (tester): created."],
+             )
+-            res_noipd = runner_shared.backlog_item_already_complete(repo, "bklnoipd")
++            res_noipd = runner_shared.backlog_item_already_complete(repo, "bklnip")
+             self.assertEqual(res_noipd.status, "NO_IPD_CARRIER")
+             self.assertFalse(res_noipd.is_complete)
+ 
+             # 7. Item with no carriers at all -> NO_IPD_CARRIER
+-            _write_backlog_item(repo, id6="bklnone", status="open")
+-            res_none = runner_shared.backlog_item_already_complete(repo, "bklnone")
++            _write_backlog_item(repo, id6="bklnon", status="open")
++            res_none = runner_shared.backlog_item_already_complete(repo, "bklnon")
+             self.assertEqual(res_none.status, "NO_IPD_CARRIER")
+             self.assertFalse(res_none.is_complete)
+ 
+@@ -965,10 +1155,7 @@ class TestBacklogAlreadyCompleteIntegrationE05(unittest.TestCase):
+                         state, rdir, item, plan_path, prompt_path, attempt_no, **kwargs
+                     ):
+                         # Carrier becomes executed during turn (e.g. concurrent or completed carrier move)
+-                        exec_dir = repo / ".aw" / "records" / "plans" / "executed"
+-                        exec_dir.mkdir(parents=True, exist_ok=True)
+-                        dest = exec_dir / p_path.name
+-                        shutil.move(str(p_path), str(dest))
++                        _mark_plan_executed(repo, "plni01", p_path)
+                         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+                         subprocess.run(
+                             ["git", "commit", "-qm", "carrier executed"],
+@@ -1039,8 +1226,6 @@ class TestBacklogAlreadyCompleteIntegrationE05(unittest.TestCase):
+                         state, rdir, item, plan_path, prompt_path, attempt_no, **kwargs
+                     ):
+                         work_dir = Path(kwargs["work_dir"])
+-                        exec_dir = work_dir / ".aw" / "records" / "plans" / "executed"
+-                        exec_dir.mkdir(parents=True, exist_ok=True)
+                         source = (
+                             work_dir
+                             / ".aw"
+@@ -1049,8 +1234,7 @@ class TestBacklogAlreadyCompleteIntegrationE05(unittest.TestCase):
+                             / "pending"
+                             / p_path.name
+                         )
+-                        dest = exec_dir / p_path.name
+-                        shutil.move(str(source), str(dest))
++                        _mark_plan_executed(work_dir, "plnj01", source)
+                         subprocess.run(["git", "add", "-A"], cwd=work_dir, check=True)
+                         subprocess.run(
+                             ["git", "commit", "-qm", "carrier executed in lane"],
 diff --git a/tests/test_backlog_handoff_close.py b/tests/test_backlog_handoff_close.py
 index 1e4d17264..d22344589 100644
 --- a/tests/test_backlog_handoff_close.py

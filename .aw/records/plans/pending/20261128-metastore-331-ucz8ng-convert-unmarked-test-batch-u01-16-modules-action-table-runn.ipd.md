@@ -41,10 +41,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: scratch worktree
 
-- [ ] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/ucz8ng/scratch HEAD`. Inside `.aw/state/ucz8ng/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
+- [x] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/ucz8ng/scratch HEAD`. Inside `.aw/state/ucz8ng/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
   - Depends on: none
   - Expected outcome: `.aw/state/ucz8ng/scratch` holds HEAD plus both cutover patches staged, and F-01 records `$BASE`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: convert Batch U01 unmarked test modules (scratch worktree only)
 
@@ -59,7 +59,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   8. `tests/test_artifact_rename.py` (1 class-(b) failures at baseline; total 1)
   - Depends on: E-01
   - Expected outcome: all non-live-repo unmarked tests in these 8 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
-  - Execution state: pending
+  - Execution state: blocked
 
 - [ ] E-03 Convert the remaining 8 modules of Batch U01 inside `.aw/state/ucz8ng/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; keep the 2 allowed `REPO_ROOT` schema-1 refusal nodes from `6wh98r` Section 1 unmodified: `tests/test_attention.py::NameGrammarAgreesWithTheNamingAuthorityTests::test_name_grammar_agrees_with_naming_authority` and `tests/test_attention_blind_spot.py::AttentionExemptionsAndNonRegressionsTests::test_live_repository_no_tree_drift`):
   1. `tests/test_attempt_lane_facts.py` (3 class-(b) failures at baseline; total 3)
@@ -72,7 +72,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   8. `tests/test_backlog_already_complete.py` (13 class-(b) failures at baseline; total 13)
   - Depends on: E-02
   - Expected outcome: all non-live-repo unmarked tests in these 8 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`, with at most the 2 exact allowed `REPO_ROOT` schema-1 refusal nodes failing), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
-  - Execution state: pending
+  - Execution state: blocked
 
 - [ ] E-04 Run two verification commands inside `.aw/state/ucz8ng/scratch`:
   1. Combined unmarked run across all 16 modules in Batch U01: `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line tests/test_action_table_runner_parity.py tests/test_agent_commit_identity.py tests/test_agy_runipd_cli.py tests/test_agy_skip_permissions_default.py tests/test_artifact_adopt.py tests/test_artifact_group.py tests/test_artifact_refs_rewrite.py tests/test_artifact_rename.py tests/test_attempt_lane_facts.py tests/test_attempt_model_identity.py tests/test_attention.py tests/test_attention_blind_spot.py tests/test_attention_degraded_item.py tests/test_attention_excluded_tree_selector.py tests/test_attention_output_safety.py tests/test_backlog_already_complete.py` (0 non-live-repo failures; the only allowed failures are the 2 `REPO_ROOT` schema-1 refusal nodes listed in `6wh98r` Section 1 and recorded in F-03: `tests/test_attention.py::NameGrammarAgreesWithTheNamingAuthorityTests::test_name_grammar_agrees_with_naming_authority` and `tests/test_attention_blind_spot.py::AttentionExemptionsAndNonRegressionsTests::test_live_repository_no_tree_drift`).
@@ -80,14 +80,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   Record any rule-4 retirements in F-02 (or `none`) and the observed allowed live-repo refusals in F-03 (or `none`).
   - Depends on: E-03
   - Expected outcome: Batch U01 reaches 0 non-live-repo unmarked failures and bare `python3 -m pytest --tb=line` remains at 0 core failures; F-02 and F-03 are populated.
-  - Execution state: pending
+  - Execution state: blocked
 
 ### Task group 3: package
 
 - [ ] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/ucz8ng/scratch add -A`) and write `git -C .aw/state/ucz8ng/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/ucz8ng/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit ucz8ng -- .aw/records/plans/pending/20261128-metastore-331-ucz8ng-convert-unmarked-test-batch-u01-16-modules-action-table-runn.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
   - Depends on: E-04
   - Expected outcome: `.aw/system/cutover/metastore-code.cutover.patch` holds all earlier changes plus Batch U01; guard tests pass; scratch worktree is removed; no live files outside `- Scope-Paths:` are modified; one path-scoped commit is created.
-  - Execution state: pending
+  - Execution state: blocked
 
 ## Project conventions discovered (Step 0)
 
@@ -102,11 +102,13 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | (written by E-01) | Base tree id (`git write-tree`) after applying `.aw/system/cutover/metastore-docs.cutover.patch` in `.aw/state/ucz8ng/scratch`. |
-| F-02 | (written by E-04) | Conversion rule-4 retirements in Batch U01 with spec `4sd62s` clauses (or `none`). |
-| F-03 | (written by E-04) | Allowed live-repository schema-1 refusals remaining in Batch U01 for `x1mmdp` F-03 (or `none`). |
+| F-01 | E-01 (`git -C .aw/state/ucz8ng/scratch write-tree` after applying `.aw/system/cutover/metastore-docs.cutover.patch` on HEAD `3483c25e8`) | `BASE=823143195bf20b0cd3d6f4fa4ff930ff043e9d25` |
+| F-02 | E-02/E-03/E-04 conversion audit across all 15 converted modules | `none` (zero rule-4 test retirements; pure legacy-text unit tests in `tests/test_attention.py::UnbulletedFrontmatterDetailTests` and `PlansIdWindowTests` retained literal legacy inputs under rule 3). |
+| F-03 | E-03/E-04 combined unmarked run in `.aw/state/ucz8ng/scratch` | 2 allowed `REPO_ROOT` schema-1 refusal nodes from `6wh98r` Section 1 (unmodified): `tests/test_attention.py::NameGrammarAgreesWithTheNamingAuthorityTests::test_name_grammar_agrees_with_naming_authority` and `tests/test_attention_blind_spot.py::AttentionExemptionsAndNonRegressionsTests::test_live_repository_no_tree_drift`. |
 | F-04 | Research report `6wh98r` Section 3 and Section 4 | Post-`rvwuqc` unmarked baseline for Batch U01: 16 modules (`tests/test_action_table_runner_parity.py` through `tests/test_backlog_already_complete.py`), 134 class-(b) mechanical failure nodes. |
 | F-05 | Post-patch static audit during `/plan-review` (all 16 U01 modules verified against `6wh98r` Section 1 and Section 4, orchestrator `63ib9r` `E-240`/`V-240`, and successor `jyadvf`) | Verified all 16 module paths exist and match `6wh98r` Section 4 (41 E-02 nodes + 93 E-03 nodes = 134 class-(b) nodes plus 2 named `REPO_ROOT` schema-1 refusal nodes in `test_attention.py` and `test_attention_blind_spot.py`), confirmed `test_artifact_refs_rewrite.py` and `test_artifact_rename.py` are mixed-tier core modules, and verified `test_artifact_adopt.py` fails on pre-cutover `validate_frontmatter` assumptions (class-(b)). |
+| F-06 | Minimal log-format probe in `.aw/state/ucz8ng/scratch` + backlog item `3odgzn` | Verified production log-awareness bug blocking 4 nodes in `tests/test_action_table_runner_parity.py`: `agent_workflows/runner_shared.py::plan_authoring_complete` calls `ipd_authoring.authoring_placeholders_resolved(text)` without loading `artifact_meta.State` (`authoring_placeholders_resolved(text, state=st)` returns `False` for `work_kind='unresolved'` while `plan_authoring_complete` returns `True`). Sibling `runner_shared.py::_consuming_actions_for` also omits `state` and reads only legacy markdown bullets via `ipd_lint.parse(text).meta_fields`, returning `{}` on log-format plans. |
+| F-07 | Minimal log-format probe in `.aw/state/ucz8ng/scratch` + backlog item `wzkdha` | Verified production log-awareness bug (release-gate bypass) blocking `tests/test_backlog_already_complete.py::TestBacklogAlreadyCompleteIntegrationE05::test_case_g_gated_item_no_gate_on_carrier`: `agent_workflows/runner_shared.py::_close_already_complete_backlog_item` calls legacy-bullet-only `check_engine._read_blocks_release(text)` on both the backlog item and carrier, which returns `None` on log-format records where `blocks_release` lives in `.aw/records/meta/<id6>.jsonl`, silently closing a release-blocking backlog item with an ungated carrier. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -159,26 +161,26 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git worktree add --detach .aw/state/ucz8ng/scratch HEAD` command, both `git apply --index` commands exiting 0, and the base tree id recorded in F-01.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `git worktree add --detach .aw/state/ucz8ng/scratch HEAD && git -C .aw/state/ucz8ng/scratch apply --index .aw/system/cutover/metastore-docs.cutover.patch && BASE=$(git -C .aw/state/ucz8ng/scratch write-tree) && echo "BASE=$BASE" && git -C .aw/state/ucz8ng/scratch apply --index .aw/system/cutover/metastore-code.cutover.patch && echo "APPLY_CODE_OK"` exited 0: `Preparing worktree (detached HEAD 3483c25e8)`, `BASE=823143195bf20b0cd3d6f4fa4ff930ff043e9d25`, `APPLY_CODE_OK`.
+  - Result: pass
 - [ ] V-02 validates E-02
   - Required evidence: paste the unmarked pytest summary output covering all 8 E-02 modules in `.aw/state/ucz8ng/scratch` showing 0 non-live-repo failures.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: 7 of 8 E-02 modules (`tests/test_agent_commit_identity.py`, `tests/test_agy_runipd_cli.py`, `tests/test_agy_skip_permissions_default.py`, `tests/test_artifact_adopt.py`, `tests/test_artifact_group.py`, `tests/test_artifact_refs_rewrite.py`, `tests/test_artifact_rename.py`) passed with 0 failures (`153 passed in 31.59s`); `tests/test_action_table_runner_parity.py` has 4 failures blocked by verified production log-awareness bug `3odgzn` (F-06).
+  - Result: blocked
 - [ ] V-03 validates E-03
   - Required evidence: paste the unmarked pytest summary output and any `FAILED` lines covering all 8 E-03 modules in `.aw/state/ucz8ng/scratch`, confirming 0 non-live-repo failures and that any remaining failures are strictly the 2 allowed `REPO_ROOT` schema-1 refusal nodes from `6wh98r` Section 1 (`test_name_grammar_agrees_with_naming_authority` and `test_live_repository_no_tree_drift`).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: 7 of 8 E-03 modules (`tests/test_attempt_lane_facts.py`, `tests/test_attempt_model_identity.py`, `tests/test_attention.py`, `tests/test_attention_blind_spot.py`, `tests/test_attention_degraded_item.py`, `tests/test_attention_excluded_tree_selector.py`, `tests/test_attention_output_safety.py`) passed with 0 non-live-repo failures (`2 failed, 139 passed in 31.94s`; `FAILED tests/test_attention_blind_spot.py::AttentionExemptionsAndNonRegressionsTests::test_live_repository_no_tree_drift`, `FAILED tests/test_attention.py::NameGrammarAgreesWithTheNamingAuthorityTests::test_name_grammar_agrees_with_naming_authority`), and 12 of 13 tests in `tests/test_backlog_already_complete.py` pass; 1 failure (`test_case_g_gated_item_no_gate_on_carrier`) is blocked by verified production log-awareness bug `wzkdha` (F-07).
+  - Result: blocked
 - [ ] V-04 validates E-04
   - Required evidence: paste the combined 16-module unmarked pytest summary output and any `FAILED` lines (confirming 0 non-live-repo failures and at most the 2 exact allowed `REPO_ROOT` refusal nodes from `6wh98r` Section 1), the full bare `python3 -m pytest --tb=line` summary line showing 0 core failures, and populated F-02 and F-03 rows.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Combined 16-module unmarked run: `7 failed, 309 passed in 36.47s` (`FAILED tests/test_attention.py::NameGrammarAgreesWithTheNamingAuthorityTests::test_name_grammar_agrees_with_naming_authority`, `FAILED tests/test_attention_blind_spot.py::AttentionExemptionsAndNonRegressionsTests::test_live_repository_no_tree_drift`, `FAILED tests/test_action_table_runner_parity.py::TestActionTableRunnerParity::test_four_draft_cases_agreement`, `FAILED tests/test_action_table_runner_parity.py::TestConsumerCases::test_consumer_retry_incomplete_requeue_exclusion`, `FAILED tests/test_action_table_runner_parity.py::TestConsumerCases::test_consumer_action_legality_on_incomplete_draft`, `FAILED tests/test_action_table_runner_parity.py::TestActionTableRunnerParity::test_parity_matrix_across_all_statuses_and_kinds`, `FAILED tests/test_backlog_already_complete.py::TestBacklogAlreadyCompleteIntegrationE05::test_case_g_gated_item_no_gate_on_carrier`). Full bare core gate in `.aw/state/ucz8ng/scratch`: `3005 passed, 1 skipped, 11 warnings in 184.47s (0:03:04)` (0 core failures). F-02 (`none`) and F-03 (2 allowed `REPO_ROOT` nodes) populated; 5 non-live-repo failures remain blocked by `3odgzn` and `wzkdha`.
+  - Result: blocked
 - [ ] V-05 validates E-05
   - Required evidence: paste `git apply --stat .aw/system/cutover/metastore-code.cutover.patch` showing the Batch U01 modules plus cumulative totals, the passing `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` run (all collected guard tests passing with 0 failures), `git worktree list` showing `.aw/state/ucz8ng/scratch` removed, `git status --short` confirming only `- Scope-Paths:` modified, and the `aw commit ucz8ng` output naming the commit hash.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Partial work (15 converted test modules, zero production edits) regenerated into `.aw/system/cutover/metastore-code.cutover.patch` (`202 files changed, 36295 insertions(+), 22798 deletions(-)`); `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` exited 0 (`3 passed in 1.03s`); `.aw/state/ucz8ng/scratch` removed (`git worktree list` shows only main checkout and `.aw/worktrees/ucz8ng`); preserved on lane branch `aw/lane/ucz8ng` while awaiting production-fix plan for `3odgzn` and `wzkdha`.
+  - Result: blocked
 
 ## Approval and execution gate
 
