@@ -407,3 +407,177 @@ def test_resolve_exhausted_deferrals_parks_unparked_deferred_review(
     assert item.get("review_parked_off_sweep_lane") == parked
     assert _git(lane_path, "rev-parse", "HEAD") == base
     assert "unparked deferred review" in _git(repo, "log", "--oneline", parked)
+
+
+@pytest.mark.parametrize("runner_name", ["oc", "agy"])
+def test_failed_answer_resumed_review_re_parks_and_next_review_integrates(
+    tmp_path: Path, runner_name: str
+) -> None:
+    """When an answer-resumed review merges aw/parked/<run_id>/<id6> onto the shared sweep lane
+    and then ends in fail-gate, its merged commit must be re-parked and the sweep lane reset to
+    review_lane_sweep_tip_before_resume so subsequent unrelated reviews do not inherit its
+    unmerged open-question edits and fail-merge."""
+    repo = _create_test_repo(tmp_path)
+    fake_bin = _make_fake_agent_script(tmp_path)
+    run_id = f"run-rev-ansfail-{runner_name}"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
+    (run_dir / "prompts").mkdir(parents=True, exist_ok=True)
+
+    plans = [
+        _create_plan_file(
+            repo,
+            id6,
+            setid=setid,
+            order=1,
+            status="to-review",
+            action="review",
+            commit=False,
+        )
+        for id6, setid in (("af0001", "seta"), ("af0002", "setb"))
+    ]
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "add review plans"], cwd=repo, check=True)
+    main_base = _git(repo, "rev-parse", "HEAD")
+
+    # Seed a parked branch aw/parked/<run_id>/af0001 holding an open blocking question (IPD-Q501),
+    # simulating attempt 1 parking at awaiting-human and resetting the sweep lane to main.
+    parked_branch = f"aw/parked/{run_id}/af0001"
+    park_wt = tmp_path / "park-seed-wt"
+    subprocess.run(
+        ["git", "worktree", "add", "-b", parked_branch, str(park_wt), main_base],
+        cwd=repo,
+        check=True,
+    )
+    parked_plan = park_wt / plans[0].relative_to(repo)
+    orig_txt = parked_plan.read_text(encoding="utf-8")
+    oq_block = (
+        "## Open questions\n\n"
+        "- OQ-01: Unresolved blocking question\n"
+        "  - Blocking: yes\n"
+        "  - Status: open\n"
+        "  - Answer:\n"
+    )
+    if "## Open questions" in orig_txt:
+        parked_txt = orig_txt.replace("## Open questions", oq_block, 1)
+    else:
+        parked_txt = orig_txt + "\n\n" + oq_block
+    assert parked_txt != orig_txt
+    parked_plan.write_text(parked_txt, encoding="utf-8")
+    subprocess.run(
+        ["git", "add", str(plans[0].relative_to(repo))], cwd=park_wt, check=True
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "af0001 parked with open OQ-01"],
+        cwd=park_wt,
+        check=True,
+    )
+    subprocess.run(
+        ["git", "worktree", "remove", "--force", str(park_wt)], cwd=repo, check=True
+    )
+
+    items: list[dict[str, Any]] = [
+        {
+            "id6": "af0001",
+            "setid": "seta",
+            "position": 1,
+            "action": "review",
+            "review_handler": "plan-review",
+            "status": "queued",
+            "resume_with_answers": True,
+            "answers_pending": [
+                {"question_id": "q1", "question": "OQ-01", "answer": "Use option A"}
+            ],
+            "preserved_branch": parked_branch,
+            "configured_file": str(plans[0]),
+            "attempts": [
+                {
+                    "number": 1,
+                    "disposition": "awaiting-human",
+                    "session_id": None,
+                }
+            ],
+        },
+        {
+            "id6": "af0002",
+            "setid": "setb",
+            "position": 2,
+            "action": "review",
+            "review_handler": "plan-review",
+            "status": "queued",
+            "configured_file": str(plans[1]),
+            "attempts": [],
+        },
+    ]
+    state: dict[str, Any] = {
+        "repo": str(repo),
+        "run_id": run_id,
+        "queue": items,
+        "options": {
+            "no_verify": True,
+            "validate": False,
+            "self_finalize": False,
+            "isolate_review": True,
+            "output_mode": "quiet",
+        },
+    }
+    from tests import support
+
+    fake_fail_bin = support.make_fake_executable(
+        tmp_path / "fake_fail_agent",
+        r"""#!/usr/bin/env python3
+import json, sys
+if any(a in sys.argv for a in ("--version", "-v", "version", "--help", "-h")):
+    print("1.0.0")
+    sys.exit(0)
+print(json.dumps({"event": "error", "error": {"name": "ERROR", "message": "simulated host turn error"}}), flush=True)
+sys.exit(1)
+""",
+    )
+
+    driver = oc_runipd if runner_name == "oc" else agy_runipd
+    bin_key = "opencode" if runner_name == "oc" else "agy"
+    state["options"][bin_key] = str(fake_fail_bin)
+    runner_shared.save_state(run_dir, state)
+
+    outcome_ok = {
+        "disposition": "reviewed",
+        "verdict": "APPROVE WITH REVISIONS APPLIED",
+        "defect_report": {"state": "none-found", "findings": []},
+        "pushed": False,
+    }
+    payload_map = {
+        "af0002": {
+            "commit": "review 2 clean after af0001 fail-gate",
+            "commit_plan_edit": True,
+            "outcome": outcome_ok,
+        },
+    }
+
+    def run(item: dict[str, Any], *, use_bin: Path) -> None:
+        state["options"][bin_key] = str(use_bin)
+        with (
+            mock.patch.dict(
+                os.environ, {"FAKE_PAYLOAD_MAP_JSON": json.dumps(payload_map)}
+            ),
+            coordinator_role(),
+        ):
+            driver.execute_item(run_dir, state, item, recovery=False)
+
+    # 1. af0001 answer-resume merges aw/parked/.../af0001 onto the sweep lane, then fails (exit 1).
+    run(items[0], use_bin=fake_fail_bin)
+    assert items[0]["status"] == "fail-gate"
+    assert items[0].get("preserved_branch") == parked_branch
+    assert items[0].get("review_parked_off_sweep_lane") == parked_branch
+    sweep = runner_shared.review_sweep_lane_handle(state)
+    assert sweep is not None
+    # The shared sweep lane MUST be reset back to main_base (NOT left on the merge commit!).
+    assert _git(Path(sweep.path), "rev-parse", "HEAD") == main_base
+    assert _git(Path(sweep.path), "status", "--porcelain") == ""
+
+    # 2. Unrelated af0002 runs on the clean sweep lane and integrates onto main cleanly.
+    run(items[1], use_bin=fake_bin)
+    assert items[1]["status"] == "reviewed", items[1].get("review_integration_refusal")
+    log_main = _git(repo, "log", "--oneline", "main")
+    assert "review 2 clean after af0001 fail-gate" in log_main
+    assert "af0001 parked with open OQ-01" not in log_main

@@ -831,7 +831,8 @@ class RunViewerTests(TestCase):
             log_p.write_text("\n".join(lines), encoding="utf-8")
             cost, toks = run_viewer.extract_log_metrics(log_p)
             self.assertAlmostEqual(cost, 0.15)
-            self.assertEqual(toks["total"], 3500)
+            # Normalized to include cache (3000 + 500 + 180 = 3680)
+            self.assertEqual(toks["total"], 3680)
             self.assertEqual(toks["input"], 3000)
             self.assertEqual(toks["output"], 500)
             self.assertEqual(toks["cache"], 180)
@@ -878,11 +879,96 @@ class RunViewerTests(TestCase):
             log_p.write_text("\n".join(lines_ag), encoding="utf-8")
             cost_ag, toks_ag = run_viewer.extract_log_metrics(log_p)
             self.assertAlmostEqual(cost_ag, 0.075)
-            self.assertEqual(toks_ag["total"], 3550)
+            # Antigravity emits total_tokens = input + output (excluding cache_read_tokens);
+            # extract_log_metrics normalizes total to include cache so it matches OpenCode
+            # rows and the run summary Total row (3000 + 550 + 9000 = 12550).
+            self.assertEqual(toks_ag["total"], 12550)
             self.assertEqual(toks_ag["input"], 3000)
             self.assertEqual(toks_ag["output"], 550)
             self.assertEqual(toks_ag["cache"], 9000)
             self.assertEqual(toks_ag["reasoning"], 200)
+
+    def test_format_run_summary_normalizes_agy_total_tokens_and_omits_unrecorded_spend(
+        self,
+    ):
+        from agent_workflows import render_stream
+
+        state = {
+            "run_id": "run-20261129T052613Z-1471752",
+            "driver": {"id": "agy_runipd"},
+            "started_at": "2026-11-29T05:26:13+00:00",
+            "queue": [
+                {
+                    "position": 1,
+                    "id6": "1vjfcg",
+                    "setid": "a1128-usecase",
+                    "action": "review",
+                    "status": "reviewed",
+                    "attempts": [
+                        {
+                            "number": 1,
+                            "started_at": "2026-11-29T05:26:13+00:00",
+                            "ended_at": "2026-11-29T05:36:13+00:00",
+                            "cost": 11.96,
+                            "tokens": {
+                                "input": 262,
+                                "output": 42600,
+                                "cache": 13200000,
+                                "total": 13242862,
+                            },
+                        }
+                    ],
+                },
+                {
+                    "position": 2,
+                    "id6": "6i97se",
+                    "setid": "a1128-perf",
+                    "action": "review",
+                    "status": "reviewed",
+                    "attempts": [
+                        {
+                            "number": 1,
+                            "started_at": "2026-11-29T10:30:00+00:00",
+                            "ended_at": "2026-11-29T10:42:55+00:00",
+                            "cost": None,
+                            # Legacy pre-fix agy attempt where stored total excluded cache
+                            "tokens": {
+                                "input": 348977,
+                                "output": 74300,
+                                "cache": 9771133,
+                                "total": 423277,
+                            },
+                        }
+                    ],
+                },
+            ],
+        }
+        out = render_stream.render_run_summary_table(
+            state,
+            pal=render_stream.Palette(False),
+            driver_label="antigravity",
+            use_unicode=True,
+        )
+        rows = {
+            line.split("│")[3].strip(): [c.strip() for c in line.split("│")]
+            for line in out.splitlines()
+            if "│" in line and len(line.split("│")) >= 13
+        }
+        # OpenCode row keeps its recorded spend and cache-inclusive total
+        oc_row = rows["1vjfcg"]
+        self.assertEqual(oc_row[9], "$11.96")
+        self.assertEqual(oc_row[10], "13.2m")
+        # Antigravity row renders '-' for unrecorded cost (not '$0.00') and includes cache in Tok tot
+        agy_row = rows["6i97se"]
+        self.assertEqual(agy_row[9], "-")
+        self.assertEqual(agy_row[10], "10.2m")
+        self.assertEqual(agy_row[13], "9.8m")
+        # Total row agrees with sum of item totals (13.24m + 10.19m = 23.4m)
+        total_line = next(
+            line for line in out.splitlines() if "Total (2/2 items run)" in line
+        )
+        self.assertIn("$11.96", total_line)
+        self.assertIn("23.4m", total_line)
 
     def test_multi_run_summary_and_json(self):
         term = Term(color=False)

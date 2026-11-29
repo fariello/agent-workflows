@@ -724,9 +724,10 @@ def extract_log_metrics(log_path: Path | str) -> tuple[float | None, dict[str, i
                             cache_val = int(cache_raw)
                         else:
                             cache_val = 0
+                        min_tot = int(inp) + int(out) + int(cache_val)
                         tot = toks.get("total")
-                        if tot is None:
-                            tot = inp + out + cache_val
+                        if tot is None or int(tot) < min_tot:
+                            tot = min_tot
                         tokens_agg["total"] += int(tot)
                         tokens_agg["input"] += int(inp)
                         tokens_agg["output"] += int(out)
@@ -778,9 +779,10 @@ def extract_log_metrics(log_path: Path | str) -> tuple[float | None, dict[str, i
                             or usage.get("reasoning_tokens")
                             or 0
                         )
+                        min_tot = int(inp) + int(out) + int(cache_val)
                         tot = usage.get("total_tokens")
-                        if tot is None:
-                            tot = inp + out + cache_val
+                        if tot is None or int(tot) < min_tot:
+                            tot = min_tot
                         tokens_agg["total"] += int(tot)
                         tokens_agg["input"] += int(inp)
                         tokens_agg["output"] += int(out)
@@ -865,8 +867,20 @@ def extract_step_usage(
             if att_cost is not None:
                 exec_cost = (exec_cost or 0.0) + float(att_cost)
             if isinstance(att_toks, dict):
+                a_in = int(att_toks.get("input", 0) or 0)
+                a_out = int(att_toks.get("output", 0) or 0)
+                a_cache = int(att_toks.get("cache", 0) or 0)
                 for k, v in att_toks.items():
-                    exec_tokens[k] = exec_tokens.get(k, 0) + int(v)
+                    if k == "total":
+                        exec_tokens[k] = exec_tokens.get(k, 0) + max(
+                            int(v), a_in + a_out + a_cache
+                        )
+                    else:
+                        exec_tokens[k] = exec_tokens.get(k, 0) + int(v)
+                if "total" not in att_toks and (a_in + a_out + a_cache) > 0:
+                    exec_tokens["total"] = exec_tokens.get("total", 0) + (
+                        a_in + a_out + a_cache
+                    )
         else:
             log_path = att.get("log")
             if log_path:
@@ -892,8 +906,20 @@ def extract_step_usage(
             if v_cost is not None:
                 verify_cost = (verify_cost or 0.0) + float(v_cost)
             if isinstance(v_toks, dict):
+                v_in = int(v_toks.get("input", 0) or 0)
+                v_out = int(v_toks.get("output", 0) or 0)
+                v_cache = int(v_toks.get("cache", 0) or 0)
                 for k, v in v_toks.items():
-                    verify_tokens[k] = verify_tokens.get(k, 0) + int(v)
+                    if k == "total":
+                        verify_tokens[k] = verify_tokens.get(k, 0) + max(
+                            int(v), v_in + v_out + v_cache
+                        )
+                    else:
+                        verify_tokens[k] = verify_tokens.get(k, 0) + int(v)
+                if "total" not in v_toks and (v_in + v_out + v_cache) > 0:
+                    verify_tokens["total"] = verify_tokens.get("total", 0) + (
+                        v_in + v_out + v_cache
+                    )
         else:
             v_log_path = att.get("verify_log")
             v_file = None

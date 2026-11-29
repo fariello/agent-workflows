@@ -4362,21 +4362,28 @@ def park_refused_review_off_sweep_lane(
     handle: Any,
     reason: str,
     append_jsonl: Callable[..., Any],
+    retention_reasons: Sequence[str] | None = None,
 ) -> str | None:
-    """Move a terminally refused review's commits off the shared sweep lane (backlog `cm36w7`).
+    """Move a non-integrated review's commits off the shared sweep lane (backlog `cm36w7`).
 
     Every review in a run shares one sweep lane, and the integration gate checks every file the lane
-    changed against main. A refused review left on the lane therefore made every LATER review's
-    integration refuse with the first review's reason, and the diverged lane could no longer
-    fast-forward to main. So the refused review is parked on `aw/parked/<run_id>/<id6>` (the same
-    branch shape a review awaiting a human uses) and the lane is reset to the tip it had before this
-    review's turn. Nothing is lost: the parked branch holds the review's commits.
+    changed against main. A refused, orchestrator-rejected, or failed answer-resumed review left on
+    the lane therefore made every LATER review's integration refuse with the first review's reason,
+    and the diverged lane could no longer fast-forward to main. So the unmerged review is parked on
+    `aw/parked/<run_id>/<id6>` (the same branch shape a review awaiting a human uses) and the lane
+    is reset to the tip it had before this review's turn (preferring
+    `review_lane_sweep_tip_before_resume` when an answer-resume merged a parked branch onto the
+    sweep lane). Nothing is lost: the parked branch holds the review's commits.
 
     Returns the parked branch, or None when parking was not safe and the lane was left untouched: no
     recorded starting tip, a lane that is not a descendant of it, or a dirty lane.
     """
     wt_path = Path(str(getattr(handle, "path", "") or ""))
-    base_tip = str(attempt.get("review_lane_tip_before") or "")
+    base_tip = str(
+        attempt.get("review_lane_sweep_tip_before_resume")
+        or attempt.get("review_lane_tip_before")
+        or ""
+    )
     if not base_tip or not wt_path.is_dir():
         return None
     rc, head_out, _ = _run_git(wt_path, ["rev-parse", "HEAD"])
@@ -4396,8 +4403,13 @@ def park_refused_review_off_sweep_lane(
     rc_reset, _, _ = _run_git(wt_path, ["reset", "--hard", base_tip])
     if rc_reset != 0:
         return None
+    reasons_list = (
+        list(retention_reasons)
+        if retention_reasons
+        else [RETENTION_REVIEW_INTEGRATION_REFUSED]
+    )
     preserved_reason = (
-        f"review {item['id6']} was refused integration, so its commits were moved to {parked} "
+        f"review {item['id6']} did not integrate, so its commits were moved to {parked} "
         f"and the shared review lane was reset so later reviews are not blocked by it: {reason}"
     )
     item["preserved_branch"] = parked
@@ -4405,7 +4417,7 @@ def park_refused_review_off_sweep_lane(
     item["preserved_base"] = base_tip
     item["preserved_lane_id"] = f"parked-{item['id6']}"
     item["preserved_reason"] = preserved_reason
-    item["preserved_retention_reasons"] = [RETENTION_REVIEW_INTEGRATION_REFUSED]
+    item["preserved_retention_reasons"] = reasons_list
     item["review_parked_off_sweep_lane"] = parked
     attempt["preserved_branch"] = parked
     attempt["preserved_base"] = base_tip
@@ -4423,7 +4435,7 @@ def park_refused_review_off_sweep_lane(
             "base_commit": base_tip,
             "status": item.get("status"),
             "reason": preserved_reason,
-            "retention_reasons": [RETENTION_REVIEW_INTEGRATION_REFUSED],
+            "retention_reasons": reasons_list,
         },
     )
     return parked
@@ -52637,18 +52649,32 @@ def execute_item_core(
                 disposition = "fail-gate"
                 attempt["disposition"] = "fail-gate"
                 item["status"] = "fail-gate"
-                lane_containment.record_lane_preserved(
+                orch_reason = "review orchestrator readiness failed; lane preserved for inspection"
+                orch_codes = (lane_containment.RETENTION_REVIEW_ORCHESTRATOR_FAILED,)
+                parked_orch = park_refused_review_off_sweep_lane(
                     run_dir=run_dir,
+                    state=state,
                     item=item,
+                    attempt=attempt,
                     handle=wt_handle,
-                    reason="review orchestrator readiness failed; lane preserved for inspection",
-                    reason_codes=(
-                        lane_containment.RETENTION_REVIEW_ORCHESTRATOR_FAILED,
-                    ),
+                    reason=orch_reason,
+                    append_jsonl=append_jsonl,
+                    retention_reasons=orch_codes,
                 )
+                if not parked_orch:
+                    lane_containment.record_lane_preserved(
+                        run_dir=run_dir,
+                        item=item,
+                        handle=wt_handle,
+                        reason=orch_reason,
+                        reason_codes=orch_codes,
+                    )
                 save_state(run_dir, state)
             elif disposition == "fail-gate":
-                # Preserved lane with actual cause (ckxypc E-01)
+                # Preserved lane with actual cause (ckxypc E-01). Park any commits on the shared
+                # sweep lane (including a merged aw/parked/<run_id>/<id6> branch from answer-resume)
+                # off onto aw/parked/<run_id>/<id6> and reset the sweep lane so later unrelated
+                # reviews are not poisoned by this failed review's unmerged commit.
                 host_err_val = attempt.get("host_error")
                 if host_err_val:
                     h_name = host_err_val.get("name", "error")
@@ -52665,13 +52691,24 @@ def execute_item_core(
                 else:
                     pres_reason = f"review turn ended {disposition}"
                     pres_codes = (lane_containment.RETENTION_REVIEW_TURN_FAILED,)
-                lane_containment.record_lane_preserved(
+                parked_fg = park_refused_review_off_sweep_lane(
                     run_dir=run_dir,
+                    state=state,
                     item=item,
+                    attempt=attempt,
                     handle=wt_handle,
                     reason=pres_reason,
-                    reason_codes=pres_codes,
+                    append_jsonl=append_jsonl,
+                    retention_reasons=pres_codes,
                 )
+                if not parked_fg:
+                    lane_containment.record_lane_preserved(
+                        run_dir=run_dir,
+                        item=item,
+                        handle=wt_handle,
+                        reason=pres_reason,
+                        reason_codes=pres_codes,
+                    )
                 save_state(run_dir, state)
             else:
                 # runconcur-01 (`vddpml`) E-03: a REVIEW's publish is serialized too. It skips the

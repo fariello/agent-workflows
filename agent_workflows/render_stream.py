@@ -5001,6 +5001,7 @@ def render_run_summary_table(
         # Calculate item duration, cost, tokens
         item_dur = 0.0
         item_cost = 0.0
+        has_cost = False
         item_tok = 0
         item_in = 0
         item_out = 0
@@ -5021,23 +5022,31 @@ def render_run_summary_table(
             c = att.get("cost")
             if c is not None:
                 item_cost += float(c)
+                has_cost = True
             vc = att.get("verification_cost")
             if vc is not None:
                 item_cost += float(vc)
+                has_cost = True
 
             toks = att.get("tokens") or {}
             if toks:
-                item_tok += toks.get("total", 0)
-                item_in += toks.get("input", 0)
-                item_out += toks.get("output", 0)
-                item_cache += toks.get("cache", 0)
+                a_in = toks.get("input", 0)
+                a_out = toks.get("output", 0)
+                a_cache = toks.get("cache", 0)
+                item_tok += max(toks.get("total", 0), a_in + a_out + a_cache)
+                item_in += a_in
+                item_out += a_out
+                item_cache += a_cache
 
             v_toks = att.get("verification_tokens") or {}
             if v_toks:
-                item_tok += v_toks.get("total", 0)
-                item_in += v_toks.get("input", 0)
-                item_out += v_toks.get("output", 0)
-                item_cache += v_toks.get("cache", 0)
+                v_in = v_toks.get("input", 0)
+                v_out = v_toks.get("output", 0)
+                v_cache = v_toks.get("cache", 0)
+                item_tok += max(v_toks.get("total", 0), v_in + v_out + v_cache)
+                item_in += v_in
+                item_out += v_out
+                item_cache += v_cache
 
         tot_item_dur += item_dur
         tot_item_cost += item_cost
@@ -5047,7 +5056,7 @@ def render_run_summary_table(
         tot_item_cache += item_cache
 
         dur_str = format_duration(item_dur) if has_run else "-"
-        cost_str = f"${item_cost:.2f}" if has_run else "-"
+        cost_str = f"${item_cost:.2f}" if (has_run and has_cost) else "-"
         tok_tot_str = (
             format_compact_tokens(item_tok) if (has_run and item_tok > 0) else "-"
         )
