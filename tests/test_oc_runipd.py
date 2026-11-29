@@ -300,8 +300,26 @@ class ReviewPlanRoutingTests(unittest.TestCase):
                             p = pathlib.Path.cwd() / p
                         if p.is_file():
                             content = p.read_text()
-                            content = content.replace("- Status: to-review", "- Status: reviewed")
+                            content = content.replace(
+                                "- Status: to-review",
+                                "- Status: reviewed\\n- Readiness: go-pending-approval",
+                            )
                             p.write_text(content)
+                            id6 = p.name.split("-")[3]
+                            rev_dir = pathlib.Path.cwd() / ".aw" / "records" / "reviews"
+                            rev_dir.mkdir(parents=True, exist_ok=True)
+                            (rev_dir / f"20260824-demo-01-{id6}-test.review.md").write_text(
+                                f"# Review findings: ipd {id6}\\n\\n"
+                                f"- Subject-Id: {id6}\\n"
+                                f"- Subject-Type: ipd\\n"
+                                f"- Reviewed-At: 2026-08-24\\n"
+                                f"- Reviewer: opencode\\n"
+                                f"- Verdict: APPROVE\\n\\n"
+                                "## Round 1\\n\\n"
+                                "### Findings\\n\\n"
+                                "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\\n"
+                                "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\\n"
+                            )
 
                     print(json.dumps({'type':'text','sessionID':session,'part':{'text':'review complete'}}))
                     """
@@ -2111,6 +2129,15 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
                 '            "## Workflow history\\n- 2026-08-24 /plan-review (opencode): APPROVE; no defects.\\n",',
                 "        )",
                 "        p.write_text(content)",
+                '        rev_dir = pathlib.Path.cwd() / ".aw" / "records" / "reviews"',
+                "        rev_dir.mkdir(parents=True, exist_ok=True)",
+                '        (rev_dir / "20260824-demo-01-fa0001-test.review.md").write_text(',
+                '            "# Review findings: ipd fa0001\\n\\n- Subject-Id: fa0001\\n- Subject-Type: ipd\\n'
+                "- Reviewed-At: 2026-08-24\\n- Reviewer: opencode\\n- Verdict: APPROVE\\n\\n"
+                "## Round 1\\n\\n### Findings\\n\\n"
+                "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\\n"
+                '| --- | --- | --- | --- | --- | --- | --- | --- | --- |\\n"',
+                "        )",
                 '    print(json.dumps({"type": "text", "sessionID": session, "part": {"text": "review done"}}))',
                 'elif "Required JSON outcome:" in prompt:',
                 '    outcome = pathlib.Path(re.search(r"Required JSON outcome: (.+)", prompt).group(1).strip())',
@@ -2224,9 +2251,26 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
                             p = pathlib.Path.cwd() / p
                         if p.is_file():
                             content = p.read_text()
-                            content = content.replace("- Status: to-review", "- Status: reviewed")
+                            content = content.replace(
+                                "- Status: to-review",
+                                "- Status: reviewed\\n- Readiness: go-pending-approval",
+                            )
                             content += "\\n- 2026-08-24 /plan-review (opencode): APPROVE; no defects. Readiness: GO - PENDING HUMAN APPROVAL.\\n"
                             p.write_text(content)
+                            rev_dir = pathlib.Path.cwd() / ".aw" / "records" / "reviews"
+                            rev_dir.mkdir(parents=True, exist_ok=True)
+                            (rev_dir / "20260824-demo-01-nofa01-test.review.md").write_text(
+                                "# Review findings: ipd nofa01\\n\\n"
+                                "- Subject-Id: nofa01\\n"
+                                "- Subject-Type: ipd\\n"
+                                "- Reviewed-At: 2026-08-24\\n"
+                                "- Reviewer: opencode\\n"
+                                "- Verdict: APPROVE\\n\\n"
+                                "## Round 1\\n\\n"
+                                "### Findings\\n\\n"
+                                "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\\n"
+                                "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\\n"
+                            )
                         print(json.dumps({'type':'text','sessionID':session,'part':{'text':'review done'}}))
                     """
                 ),

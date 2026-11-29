@@ -665,6 +665,17 @@ def test_reconcile_disposition_review_and_execute(tmp_path: Path) -> None:
     log_file.write_text(
         json.dumps({"type": "text", "text": "reviewed"}) + "\n", encoding="utf-8"
     )
+    from agent_workflows import review_findings as _rf
+
+    _rf.write_review(
+        repo / ".aw" / "records" / "reviews" / "20261101-rc-01-rc0001-rev.review.md",
+        subject_id="rc0001",
+        subject_type="ipd",
+        reviewed_at="2026-11-01",
+        reviewer="reviewer",
+        verdict="APPROVE",
+        rounds=[_rf.Round(number=1, findings=(), decisions=())],
+    )
     rev_item = {
         "id6": "rc0001",
         "position": 1,

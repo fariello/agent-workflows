@@ -676,10 +676,25 @@ class ReviewTurnLeavesStatusBehindTests(_Repo):
         "- Id: rv0001\n\n## Workflow history\n{history}\n## Goal\n\nx\n"
     )
 
-    def _reconcile(self, text: str):
+    def _reconcile(self, text: str, *, with_review_record: bool = True):
+        from agent_workflows import review_findings as RF
         from agent_workflows import runner_shared as RS
 
         plan = self.write_plan(text, "20261101-rv-01-rv0001-r.ipd.md")
+        if with_review_record:
+            RF.write_review(
+                self.root
+                / ".aw"
+                / "records"
+                / "reviews"
+                / "20261101-rv-01-rv0001-r.review.md",
+                subject_id="rv0001",
+                subject_type="ipd",
+                reviewed_at="2026-11-06",
+                reviewer="m",
+                verdict="APPROVE WITH REVISIONS APPLIED",
+                rounds=[RF.Round(number=1, findings=(), decisions=())],
+            )
         self.commit("seed")
         run_dir = self.root / ".aw/state/run"
         (run_dir / "outcomes").mkdir(parents=True)
@@ -699,7 +714,8 @@ class ReviewTurnLeavesStatusBehindTests(_Repo):
             self.BASE.format(
                 readiness="- Readiness: go-pending-approval\n",
                 history="- 2026-11-06 /plan-review (m): APPROVE WITH REVISIONS APPLIED; PR-001 FIXED\n",
-            )
+            ),
+            with_review_record=True,
         )
         self.assertEqual(disp, "reviewed")
         self.assertIn("- Status: reviewed", text)
@@ -710,7 +726,8 @@ class ReviewTurnLeavesStatusBehindTests(_Repo):
             self.BASE.format(
                 readiness="",
                 history="- 2026-11-06 /plan-review (m): APPROVE WITH REVISIONS APPLIED\n",
-            )
+            ),
+            with_review_record=False,
         )
-        self.assertEqual(disp, "reviewed")
+        self.assertEqual(disp, "fail-gate")
         self.assertIn("- Status: to-review", text)

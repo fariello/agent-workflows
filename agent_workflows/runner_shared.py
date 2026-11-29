@@ -46019,6 +46019,14 @@ def outcome_precedence_disposition(
 #: Refusal code for a review turn that exited 0 without producing positive evidence (r0iob3 E-04).
 REVIEW_ZERO_OUTPUT_REFUSAL_CODE: str = "review-zero-output-refused"
 
+#: Refusal code for an IPD review turn that exited 0 without advancing the plan to `reviewed`
+#: with a populated `- Readiness:` field.
+IPD_REVIEW_INCOMPLETE_REFUSAL_CODE: str = "ipd-review-incomplete"
+
+#: Refusal code for an IPD review turn that advanced the plan without writing a conforming
+#: gate review attestation record (`.review.md`).
+IPD_REVIEW_ATTESTATION_REFUSAL_CODE: str = "ipd-review-missing-attestation"
+
 
 def review_has_positive_evidence(
     source: Path,
@@ -46195,6 +46203,51 @@ def _promote_reviewed_plan(
     return None
 
 
+def _review_attestation_missing_in_tree(
+    repo: Path, source: Path, id6: str, subject_type: str
+) -> str | None:
+    """Return why `id6` has no conforming gate review record in `source`, or None.
+
+    Delegates to `review_findings.review_attestation_missing(source, id6, subject_type)` and,
+    in companion-records mode, also recognizes an uncommitted conforming gate review record
+    staged under `source/.aw/records/reviews/`.
+    """
+    from agent_workflows import review_findings
+
+    missing = review_findings.review_attestation_missing(source, id6, subject_type)
+    if (
+        missing is not None
+        and _is_companion_records_context(_resolve_companion_context(repo))
+        and (source / ".aw" / "records" / "reviews").is_dir()
+    ):
+        from agent_workflows import artifact_meta as _meta
+
+        want_type = (subject_type or "").strip().lower()
+        lane_reviews = source / ".aw" / "records" / "reviews"
+        for rev_p in sorted(lane_reviews.glob("*.review.md")):
+            doc = review_findings.parse_review_file(rev_p)
+            if (
+                (doc.subject_id or "").strip() == id6
+                and (doc.subject_type or "").strip().lower() == want_type
+                and not doc.diagnostics
+            ):
+                try:
+                    r_state = _meta.read_text(
+                        rev_p.read_text(encoding="utf-8"),
+                        record_type="review",
+                    )
+                    r_kind = (
+                        (getattr(r_state, "review_kind", None) or "gate")
+                        .strip()
+                        .lower()
+                    )
+                except Exception:
+                    r_kind = "gate"
+                if r_kind == "gate":
+                    return None
+    return missing
+
+
 def reconcile_disposition(
     repo: Path,
     item: dict[str, Any],
@@ -46244,8 +46297,6 @@ def reconcile_disposition(
             # and is location-independent, so it finds the moved file; a cheaper
             # repo / item["configured_file"] read would produce a spurious fail-gate on
             # exactly the successful path.
-            from agent_workflows import review_findings
-
             id6 = str(item.get("id6") or "").strip()
             spec_path = None
             try:
@@ -46265,39 +46316,9 @@ def reconcile_disposition(
                 status = None
 
             if exit_code == 0:
-                missing_attestation = review_findings.review_attestation_missing(
-                    source, id6, "spec"
+                missing_attestation = _review_attestation_missing_in_tree(
+                    repo, source, id6, "spec"
                 )
-                if (
-                    missing_attestation is not None
-                    and _is_companion_records_context(_resolve_companion_context(repo))
-                    and (source / ".aw" / "records" / "reviews").is_dir()
-                ):
-                    from agent_workflows import artifact_meta as _meta
-
-                    lane_reviews = source / ".aw" / "records" / "reviews"
-                    for rev_p in sorted(lane_reviews.glob("*.review.md")):
-                        doc = review_findings.parse_review_file(rev_p)
-                        if (
-                            (doc.subject_id or "").strip() == id6
-                            and (doc.subject_type or "").strip().lower() == "spec"
-                            and not doc.diagnostics
-                        ):
-                            try:
-                                r_state = _meta.read_text(
-                                    rev_p.read_text(encoding="utf-8"),
-                                    record_type="review",
-                                )
-                                r_kind = (
-                                    (getattr(r_state, "review_kind", None) or "gate")
-                                    .strip()
-                                    .lower()
-                                )
-                            except Exception:
-                                r_kind = "gate"
-                            if r_kind == "gate":
-                                missing_attestation = None
-                                break
                 if status == "reviewed" and missing_attestation is None:
                     return "reviewed", None
                 if status != "reviewed":
@@ -46328,10 +46349,20 @@ def reconcile_disposition(
 
         text: str | None = None
         plan_state: Any | None = None
+        plan_tree = source
         try:
-            current_plan = resolve_plan_path(
-                source, item.get("configured_file", ""), item["id6"]
-            )
+            try:
+                current_plan = resolve_plan_path(
+                    source, item.get("configured_file", ""), item["id6"]
+                )
+            except DriverError:
+                if source != repo:
+                    current_plan = resolve_plan_path(
+                        repo, item.get("configured_file", ""), item["id6"]
+                    )
+                    plan_tree = repo
+                else:
+                    raise
             from agent_workflows import lane_containment as _lc
 
             staged_read = _lc.resolve_companion_lane_path(
@@ -46339,8 +46370,9 @@ def reconcile_disposition(
             )
             if staged_read is not None and staged_read.is_file():
                 current_plan = staged_read
+                plan_tree = source
             plan_state, _raw_plan = _read_state_for_path(
-                source, current_plan, record_type="ipd", id6=item.get("id6")
+                plan_tree, current_plan, record_type="ipd", id6=item.get("id6")
             )
             text = (
                 _raw_plan
@@ -46366,45 +46398,87 @@ def reconcile_disposition(
                     remedy=f"re-run review for {item.get('id6', '<unknown>')}",
                 )
                 return "fail-gate", None
+            id6_val = str(item.get("id6") or "").strip()
+            id6_label = id6_val or "<unknown>"
+            fields_map = (
+                getattr(plan_state, "fields", None) if plan_state is not None else None
+            ) or {}
+            raw_readiness = fields_map.get("readiness")
+            has_readiness = bool(
+                raw_readiness is not None and str(raw_readiness).strip()
+            )
+            if not has_readiness and text:
+                loose_st = _read_text_with_loose(text, record_type="ipd")
+                raw_loose_r = (getattr(loose_st, "fields", None) or {}).get("readiness")
+                has_readiness = bool(
+                    raw_loose_r is not None and str(raw_loose_r).strip()
+                )
             if item.get("rereview"):
-                fields_map = (
-                    getattr(plan_state, "fields", None)
-                    if plan_state is not None
-                    else None
-                ) or {}
-                has_readiness = fields_map.get("readiness") is not None
-                if not has_readiness and text:
-                    loose_st = _read_text_with_loose(text, record_type="ipd")
-                    has_readiness = (getattr(loose_st, "fields", None) or {}).get(
-                        "readiness"
-                    ) is not None
                 if status != "reviewed" or not has_readiness:
                     reason = (
-                        f"re-review of {item.get('id6', '<unknown>')} produced no fresh review "
+                        f"re-review of {id6_label} produced no fresh review "
                         f"(status is {status!r}, readiness present: {has_readiness})"
                     )
                     record_refusal(
                         item,
                         code="rereview-no-fresh-review",
                         reason=reason,
-                        remedy=f"re-run review for {item.get('id6', '<unknown>')}",
+                        remedy=f"re-run review for {id6_label}",
+                    )
+                    return "fail-gate", None
+                missing_attestation = _review_attestation_missing_in_tree(
+                    repo, source, id6_val, "ipd"
+                )
+                if missing_attestation is not None:
+                    record_refusal(
+                        item,
+                        code=IPD_REVIEW_ATTESTATION_REFUSAL_CODE,
+                        reason=missing_attestation,
+                        remedy=(
+                            f"re-run review for {id6_label} and write a conforming "
+                            ".review.md record"
+                        ),
                     )
                     return "fail-gate", None
                 return "reviewed", None
-            if status in ("reviewed", "approved"):
-                return status, None
-            # A CLEAN REVIEW THAT LEFT THE STATUS BEHIND (backlog-free fix, 2026-11-07). Measured:
-            # runs run-20261106T033613Z-1047571 and run-20261106T170833Z-1417128 each reviewed sfez3e
-            # and uog8nc, wrote the verdict and `- Readiness: go-pending-approval`, scored them
-            # `reviewed`, and left `- Status: to-review` on disk. The run's own dependency check then
-            # read the FIELD (`check_dep_edge_satisfied`) and blocked 381ml6 permanently, twice, so the
-            # score and the record disagreed. When the turn left a recognized readiness attested by a
-            # review history record, the driver now performs the transition the review owed, through
-            # the setter, in the tree the review lane commits from. Anything else keeps the old score,
-            # and the record stays honest: no readiness, no promotion.
-            promoted = _promote_reviewed_plan(source, item, text)
-            if promoted is not None:
-                return promoted, None
+            if status == "approved":
+                return "approved", None
+            if status != "reviewed":
+                # A CLEAN REVIEW THAT LEFT THE STATUS BEHIND (backlog-free fix, 2026-11-07).
+                # When the turn left a recognized readiness attested by a review history record,
+                # the driver performs the transition the review owed through the setter in the
+                # tree the review lane commits from. Otherwise fail closed rather than scoring an
+                # unreviewed `to-review` plan as `reviewed`.
+                promoted = _promote_reviewed_plan(plan_tree, item, text)
+                if promoted == "reviewed":
+                    status = "reviewed"
+                    has_readiness = True
+            if status != "reviewed" or not has_readiness:
+                reason = (
+                    f"review of {id6_label} did not complete "
+                    f"(status is {status!r}, readiness present: {has_readiness})"
+                )
+                record_refusal(
+                    item,
+                    code=IPD_REVIEW_INCOMPLETE_REFUSAL_CODE,
+                    reason=reason,
+                    remedy=f"re-run review for {id6_label}",
+                )
+                return "fail-gate", None
+            missing_attestation = _review_attestation_missing_in_tree(
+                repo, source, id6_val, "ipd"
+            )
+            if missing_attestation is not None:
+                record_refusal(
+                    item,
+                    code=IPD_REVIEW_ATTESTATION_REFUSAL_CODE,
+                    reason=missing_attestation,
+                    remedy=(
+                        f"re-run review for {id6_label} and write a conforming "
+                        ".review.md record"
+                    ),
+                )
+                return "fail-gate", None
             return "reviewed", None
         return "fail-gate", None
 
@@ -52860,78 +52934,87 @@ def execute_item_core(
                         )
                     )
         elif is_review and wt_handle is None:
-            extra_allowed = []
-            if queue_entry_type(item) != "ipd":
-                with contextlib.suppress(DriverError, ValueError):
-                    art_p = queue_artifact_path(repo, item)
-                    extra_allowed.append(
-                        str(art_p.relative_to(repo)).replace("\\", "/")
-                    )
-            review_commit, review_committed_paths = commit_review_shared_output(
-                repo,
-                item["id6"],
-                host_label=host_labels.command,
-                allowed_paths=extra_allowed,
-                run_id=str(state.get("run_id") or "") or None,
-                review_mode=options.get("review_mode", "single"),
-            )
-            if review_commit:
-                attempt["review_shared_commit"] = review_commit
-                attempt["review_shared_committed_paths"] = list(review_committed_paths)
-                attempt["review_integrated"] = True
-                item["review_integrated"] = True
-                append_jsonl(
-                    run_dir / "events.jsonl",
-                    {
-                        "at": utc_now(),
-                        "event": "review-shared-output-committed",
-                        "id6": item["id6"],
-                        "attempt": attempt_no,
-                        "commit": review_commit,
-                        "paths": list(review_committed_paths),
-                    },
-                )
-                print(
-                    pal(
-                        f"  \u2713 review {item['id6']} output committed to shared checkout ({review_commit[:8]})",
-                        "cyan",
-                    )
-                )
-            elif review_committed_paths:
-                attempt["review_shared_commit_refused"] = list(review_committed_paths)
+            if disposition == "fail-gate":
                 attempt["review_integrated"] = False
                 item["review_integrated"] = False
-                item["review_integration_refusal"] = (
-                    "review output commit refused by hooks"
-                )
-            else:
-                attempt["review_integrated"] = True
-                item["review_integrated"] = True
-            save_state(run_dir, state)
-
-            review_orch_res = handle_review_orchestrator_readiness(
-                tree=repo,
-                item=item,
-                attempt=attempt,
-                state=state,
-                run_dir=run_dir,
-                attempt_no=attempt_no,
-                raw_launcher=raw_launcher,
-                host_labels=host_labels,
-                tracker=tracker,
-                work_dir=None,
-                wt_handle=None,
-                plan_path=plan_path,
-                disposition=disposition,
-                exit_code=exit_code,
-                save_state=save_state,
-                append_jsonl=append_jsonl,
-            )
-            if review_orch_res.refused:
-                disposition = "fail-gate"
-                attempt["disposition"] = "fail-gate"
-                item["status"] = "fail-gate"
                 save_state(run_dir, state)
+            else:
+                extra_allowed = []
+                if queue_entry_type(item) != "ipd":
+                    with contextlib.suppress(DriverError, ValueError):
+                        art_p = queue_artifact_path(repo, item)
+                        extra_allowed.append(
+                            str(art_p.relative_to(repo)).replace("\\", "/")
+                        )
+                review_commit, review_committed_paths = commit_review_shared_output(
+                    repo,
+                    item["id6"],
+                    host_label=host_labels.command,
+                    allowed_paths=extra_allowed,
+                    run_id=str(state.get("run_id") or "") or None,
+                    review_mode=options.get("review_mode", "single"),
+                )
+                if review_commit:
+                    attempt["review_shared_commit"] = review_commit
+                    attempt["review_shared_committed_paths"] = list(
+                        review_committed_paths
+                    )
+                    attempt["review_integrated"] = True
+                    item["review_integrated"] = True
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "review-shared-output-committed",
+                            "id6": item["id6"],
+                            "attempt": attempt_no,
+                            "commit": review_commit,
+                            "paths": list(review_committed_paths),
+                        },
+                    )
+                    print(
+                        pal(
+                            f"  \u2713 review {item['id6']} output committed to shared checkout ({review_commit[:8]})",
+                            "cyan",
+                        )
+                    )
+                elif review_committed_paths:
+                    attempt["review_shared_commit_refused"] = list(
+                        review_committed_paths
+                    )
+                    attempt["review_integrated"] = False
+                    item["review_integrated"] = False
+                    item["review_integration_refusal"] = (
+                        "review output commit refused by hooks"
+                    )
+                else:
+                    attempt["review_integrated"] = True
+                    item["review_integrated"] = True
+                save_state(run_dir, state)
+
+                review_orch_res = handle_review_orchestrator_readiness(
+                    tree=repo,
+                    item=item,
+                    attempt=attempt,
+                    state=state,
+                    run_dir=run_dir,
+                    attempt_no=attempt_no,
+                    raw_launcher=raw_launcher,
+                    host_labels=host_labels,
+                    tracker=tracker,
+                    work_dir=None,
+                    wt_handle=None,
+                    plan_path=plan_path,
+                    disposition=disposition,
+                    exit_code=exit_code,
+                    save_state=save_state,
+                    append_jsonl=append_jsonl,
+                )
+                if review_orch_res.refused:
+                    disposition = "fail-gate"
+                    attempt["disposition"] = "fail-gate"
+                    item["status"] = "fail-gate"
+                    save_state(run_dir, state)
         elif is_spec_production:
             target_tree = Path(work_dir) if work_dir else repo
             from agent_workflows import check_engine as _ce

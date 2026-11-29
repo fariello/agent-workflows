@@ -545,6 +545,21 @@ class TestRereviewExecutionTurn(unittest.TestCase):
                     ),
                     repo_root=Path(st["repo"]),
                 )
+                from agent_workflows import review_findings as _rf
+
+                _rf.write_review(
+                    Path(st["repo"])
+                    / ".aw"
+                    / "records"
+                    / "reviews"
+                    / f"20261016-rereview-01-{it['id6']}-test-plan.review.md",
+                    subject_id=it["id6"],
+                    subject_type="ipd",
+                    reviewed_at="2026-10-16",
+                    reviewer="opencode",
+                    verdict="APPROVE",
+                    rounds=[_rf.Round(number=1, findings=(), decisions=())],
+                )
                 return 0, "ses1", str(rd / "log"), ["oc"]
 
             with mock.patch.object(oc_runipd, "run_opencode", fake_run):
@@ -659,6 +674,21 @@ class TestRereviewExecutionTurn(unittest.TestCase):
                         history=True,
                     ),
                     repo_root=Path(st["repo"]),
+                )
+                from agent_workflows import review_findings as _rf
+
+                _rf.write_review(
+                    Path(st["repo"])
+                    / ".aw"
+                    / "records"
+                    / "reviews"
+                    / f"20261016-rereview-01-{it['id6']}-test-plan.review.md",
+                    subject_id=it["id6"],
+                    subject_type="ipd",
+                    reviewed_at="2026-10-16",
+                    reviewer="opencode",
+                    verdict="APPROVE",
+                    rounds=[_rf.Round(number=1, findings=(), decisions=())],
                 )
                 return 0, "ses1", str(rd / "log"), ["oc"]
 

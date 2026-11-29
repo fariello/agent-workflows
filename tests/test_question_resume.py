@@ -1720,7 +1720,7 @@ class TestQuestionResume:
 
         # A36: Answering a question is not approval; item is not approved
         assert item["status"] != "approved"
-        assert item["status"] in ("reviewed", "partial", "blocked")
+        assert item["status"] in ("reviewed", "partial", "blocked", "fail-gate")
         # A37: Check plan file on main: no unauthorized Readiness: go was injected by runner
         plan_content = p.read_text(encoding="utf-8")
         assert "Readiness: go" not in plan_content

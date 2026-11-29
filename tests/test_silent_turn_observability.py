@@ -307,6 +307,48 @@ class ReviewEvidenceAndDispositionTests(unittest.TestCase):
 
             # NORMAL OUTPUT turns (uncommitted change made)
             (repo / "README").write_text("modified by review\n", encoding="utf-8")
+
+            # Partial edit leaving rev001 at to-review with no Readiness fails closed as incomplete
+            # (not zero-output).
+            item_tr_incomplete = {
+                "id6": "rev001",
+                "action": "review",
+                "path": str(p_toreview),
+            }
+            disp_tr_inc, _ = runner_shared.reconcile_disposition(
+                repo, item_tr_incomplete, run_dir, exit_code=0
+            )
+            self.assertEqual("fail-gate", disp_tr_inc)
+            self.assertEqual(
+                (item_tr_incomplete.get("refusal") or {}).get("code"),
+                runner_shared.IPD_REVIEW_INCOMPLETE_REFUSAL_CODE,
+            )
+
+            # Completed review of rev001 (Status: reviewed + Readiness + .review.md) passes.
+            from agent_workflows import review_findings as _rf
+
+            p_toreview.write_text(
+                RecordBuilder().plan(
+                    id6="rev001",
+                    status="reviewed",
+                    readiness="go-pending-approval",
+                    text_only=True,
+                ),
+                encoding="utf-8",
+            )
+            _rf.write_review(
+                repo
+                / ".aw"
+                / "records"
+                / "reviews"
+                / "20260928-demo-01-rev001-test.review.md",
+                subject_id="rev001",
+                subject_type="ipd",
+                reviewed_at="2026-09-28",
+                reviewer="tester",
+                verdict="APPROVE",
+                rounds=[_rf.Round(number=1, findings=(), decisions=())],
+            )
             item_tr_ok = {"id6": "rev001", "action": "review", "path": str(p_toreview)}
             item_ap_ok = {"id6": "rev002", "action": "review", "path": str(p_approved)}
 

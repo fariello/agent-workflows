@@ -254,15 +254,44 @@ try:
                 pf.rename(exec_dir / pf.name)
     elif data.get("disposition") == "reviewed" and data.get("verdict") and "APPROVE" in data.get("verdict", ""):
         m_plan = re.search(r"Plan file at launch: (\S+)", all_text)
+        if not m_plan:
+            m_cmd = re.search(r"^/plan-review\s+(\S+)", all_text, re.MULTILINE)
+            if m_cmd:
+                m_plan = m_cmd
         if m_plan:
             pf = Path(m_plan.group(1))
+            if not pf.is_absolute():
+                pf = Path.cwd() / pf
             if pf.is_file():
                 t = pf.read_text(encoding="utf-8")
                 t = t.replace("- Status: to-review", "- Status: reviewed\n- Readiness: go-pending-approval")
-                t += f"\n## Workflow history\n- 2026-10-17 reviewed: {data.get('verdict')}\n"
+                if "## Workflow history\n" in t:
+                    t = t.replace(
+                        "## Workflow history\n",
+                        f"## Workflow history\n- 2026-10-17 /plan-review (test): {data.get('verdict')}; no defects.\n",
+                        1,
+                    )
+                else:
+                    t += f"\n## Workflow history\n- 2026-10-17 /plan-review (test): {data.get('verdict')}; no defects.\n"
                 pf.write_text(t, encoding="utf-8")
+                rev_dir = Path(".aw/records/reviews")
+                rev_dir.mkdir(parents=True, exist_ok=True)
+                rev_file = rev_dir / f"20261017-revq-{pos:02d}-{id6}-plan.review.md"
+                rev_file.write_text(
+                    f"# Review findings: ipd {id6}\n\n"
+                    f"- Subject-Id: {id6}\n"
+                    f"- Subject-Type: ipd\n"
+                    f"- Reviewed-At: 2026-10-17\n"
+                    f"- Reviewer: test-reviewer\n"
+                    f"- Verdict: {data.get('verdict')}\n\n"
+                    "## Round 1\n\n"
+                    "### Findings\n\n"
+                    "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+                    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
+                    encoding="utf-8",
+                )
                 if item_cfg and isinstance(item_cfg, dict) and item_cfg.get("commit_plan_edit"):
-                    subprocess.run(["git", "add", str(pf)], check=True)
+                    subprocess.run(["git", "add", str(pf), str(rev_file)], check=True)
                     subprocess.run(["git", "commit", "-qm", f"review {id6} update plan"], check=True)
 except Exception:
     pass
