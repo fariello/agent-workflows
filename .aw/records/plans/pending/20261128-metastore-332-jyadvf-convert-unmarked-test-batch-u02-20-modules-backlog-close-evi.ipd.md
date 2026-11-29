@@ -41,14 +41,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: scratch worktree
 
-- [ ] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/jyadvf/scratch HEAD`. Inside `.aw/state/jyadvf/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
+- [x] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/jyadvf/scratch HEAD`. Inside `.aw/state/jyadvf/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
   - Depends on: none
   - Expected outcome: `.aw/state/jyadvf/scratch` holds HEAD plus both cutover patches staged, and F-01 records `$BASE`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: convert Batch U02 unmarked test modules (scratch worktree only)
 
-- [ ] E-02 Convert the first 10 modules of Batch U02 inside `.aw/state/jyadvf/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; note `tests/test_backlog_metadata_duplicate_and_gate_summary.py` is a mixed-tier module carrying `@pytest.mark.core` tests that must stay green):
+- [x] E-02 Convert the first 10 modules of Batch U02 inside `.aw/state/jyadvf/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; note `tests/test_backlog_metadata_duplicate_and_gate_summary.py` is a mixed-tier module carrying `@pytest.mark.core` tests that must stay green):
   1. `tests/test_backlog_close_evidence_plan_disposition.py` (25 class-(b) failures at baseline; total 25)
   2. `tests/test_backlog_close_host_label.py` (3 class-(b) failures at baseline; total 3)
   3. `tests/test_backlog_descriptive_safety.py` (1 class-(b) failures at baseline; total 1)
@@ -61,9 +61,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   10. `tests/test_backlog_positional_close_gate.py` (23 class-(b) failures at baseline; total 23)
   - Depends on: E-01
   - Expected outcome: all unmarked tests in these 10 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`, exit 0), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Convert the remaining 10 modules of Batch U02 inside `.aw/state/jyadvf/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature):
+- [x] E-03 Convert the remaining 10 modules of Batch U02 inside `.aw/state/jyadvf/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature):
   1. `tests/test_backlog_production.py` (15 class-(b) failures at baseline; total 15)
   2. `tests/test_backlog_set_adapter.py` (6 class-(b) failures at baseline; total 6)
   3. `tests/test_backlog_transition_authority.py` (8 class-(b) failures at baseline; total 8)
@@ -76,22 +76,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   10. `tests/test_check_engine_metadata_region.py` (1 class-(b) failures at baseline; total 1)
   - Depends on: E-02
   - Expected outcome: all unmarked tests in these 10 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`, exit 0), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run two verification commands inside `.aw/state/jyadvf/scratch`:
+- [x] E-04 Run two verification commands inside `.aw/state/jyadvf/scratch`:
   1. Combined unmarked run across all 20 modules in Batch U02: `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line tests/test_backlog_close_evidence_plan_disposition.py tests/test_backlog_close_host_label.py tests/test_backlog_descriptive_safety.py tests/test_backlog_duplicate_guard.py tests/test_backlog_gate_follows_status.py tests/test_backlog_history_dedup_parity.py tests/test_backlog_history_empty_rule.py tests/test_backlog_metadata_duplicate_and_gate_summary.py tests/test_backlog_new_gate_vocabulary.py tests/test_backlog_positional_close_gate.py tests/test_backlog_production.py tests/test_backlog_set_adapter.py tests/test_backlog_transition_authority.py tests/test_backlog_transition_gate.py tests/test_budget_only_combined_red_e2e.py tests/test_carrier_finished_verification.py tests/test_carrier_reverse_lookup.py tests/test_carrier_ungated_rule.py tests/test_check_ci_local_parity.py tests/test_check_engine_metadata_region.py` (0 failures, exit 0; no live-repository `REPO_ROOT` schema-1 refusals exist in Batch U02).
   2. Full bare core gate (`python3 -m pytest --tb=line`), confirming 0 core failures (no regressions introduced into `@pytest.mark.core` tests inside mixed-tier module `tests/test_backlog_metadata_duplicate_and_gate_summary.py`).
   Record any rule-4 retirements in F-02 (or `none`) and `none` in F-03.
   - Depends on: E-03
   - Expected outcome: Batch U02 reaches 0 unmarked failures (exit 0) and bare `python3 -m pytest --tb=line` remains at 0 core failures; F-02 and F-03 are populated.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: package
 
-- [ ] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/jyadvf/scratch add -A`) and write `git -C .aw/state/jyadvf/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/jyadvf/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit jyadvf -- .aw/records/plans/pending/20261128-metastore-332-jyadvf-convert-unmarked-test-batch-u02-20-modules-backlog-close-evi.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
+- [x] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/jyadvf/scratch add -A`) and write `git -C .aw/state/jyadvf/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/jyadvf/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit jyadvf -- .aw/records/plans/pending/20261128-metastore-332-jyadvf-convert-unmarked-test-batch-u02-20-modules-backlog-close-evi.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
   - Depends on: E-04
   - Expected outcome: `.aw/system/cutover/metastore-code.cutover.patch` holds all earlier changes plus Batch U02; guard tests pass; scratch worktree is removed; no live files outside `- Scope-Paths:` are modified; one path-scoped commit is created.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -106,9 +106,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | (written by E-01) | Base tree id (`git write-tree`) after applying `.aw/system/cutover/metastore-docs.cutover.patch` in `.aw/state/jyadvf/scratch`. |
-| F-02 | (written by E-04) | Conversion rule-4 retirements in Batch U02 with spec `4sd62s` clauses (or `none`). |
-| F-03 | (written by E-04) | Allowed live-repository schema-1 refusals remaining in Batch U02 for `x1mmdp` F-03 (expected `none`). |
+| F-01 | E-01 (`git -C .aw/state/jyadvf/scratch write-tree` after applying `.aw/system/cutover/metastore-docs.cutover.patch` on HEAD `8609dfade`) | `BASE=b95e0051e0b93929bde7afe89d9c021f1a509984` |
+| F-02 | E-02/E-03/E-04 conversion audit across all 20 modules | `none` (zero rule-4 test retirements; pure legacy-text unit tests in `tests/test_backlog_history_empty_rule.py`, `tests/test_backlog_metadata_duplicate_and_gate_summary.py`, and `tests/test_check_engine_metadata_region.py` retained literal legacy inputs under rule 3; `tests/test_backlog_history_dedup_parity.py::test_f_sidecar_behavior_suppressed_call_adds_no_line` checks `.aw/records/meta/bk0001.jsonl` per spec `4sd62s` Sections 4.1-4.2). |
+| F-03 | E-04 combined unmarked run in `.aw/state/jyadvf/scratch` | `none` (zero allowed live-repository `REPO_ROOT` schema-1 refusals in Batch U02). |
 | F-04 | Research report `6wh98r` Section 3 and Section 4 | Post-`rvwuqc` unmarked baseline for Batch U02: 20 modules (`tests/test_backlog_close_evidence_plan_disposition.py` through `tests/test_check_engine_metadata_region.py`), 136 class-(b) mechanical failure nodes. |
 | F-05 | Post-patch static audit during `/plan-review` (all 20 U02 modules verified against `6wh98r` Sections 1 and 4, orchestrator `63ib9r` `E-241`/`V-241`, and successor `g1hcns`) | Verified all 20 module paths exist and match `6wh98r` Section 4 (90 E-02 + 46 E-03 = 136 class-(b) nodes, 0 live-repo refusals), confirmed `tests/test_backlog_metadata_duplicate_and_gate_summary.py` is a mixed-tier `@pytest.mark.core` module, and verified `tests/test_check_ci_local_parity.py` and `tests/test_check_engine_metadata_region.py` failures are class-(b) `text_only=True` / inline-text fixtures. |
 
@@ -163,26 +163,26 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git worktree add --detach .aw/state/jyadvf/scratch HEAD` command, both `git apply --index` commands exiting 0, and the base tree id recorded in F-01.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: `git worktree add --detach .aw/state/jyadvf/scratch HEAD && git -C .aw/state/jyadvf/scratch apply --index .aw/system/cutover/metastore-docs.cutover.patch && BASE=$(git -C .aw/state/jyadvf/scratch write-tree) && echo "BASE=$BASE" && git -C .aw/state/jyadvf/scratch apply --index .aw/system/cutover/metastore-code.cutover.patch && echo "APPLY_CODE_OK"` exited 0: `Preparing worktree (detached HEAD 8609dfade)`, `BASE=b95e0051e0b93929bde7afe89d9c021f1a509984`, `APPLY_CODE_OK`.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste the unmarked pytest summary output covering all 10 E-02 modules in `.aw/state/jyadvf/scratch` showing 0 failures (exit 0).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line tests/test_backlog_close_evidence_plan_disposition.py tests/test_backlog_close_host_label.py tests/test_backlog_descriptive_safety.py tests/test_backlog_duplicate_guard.py tests/test_backlog_gate_follows_status.py tests/test_backlog_history_dedup_parity.py tests/test_backlog_history_empty_rule.py tests/test_backlog_metadata_duplicate_and_gate_summary.py tests/test_backlog_new_gate_vocabulary.py tests/test_backlog_positional_close_gate.py` in `.aw/state/jyadvf/scratch` exited 0: `125 passed in 18.16s` (0 failures; 2 `@pytest.mark.core` tests in `tests/test_backlog_metadata_duplicate_and_gate_summary.py` separately verified `2 passed, 8 deselected in 0.22s` and included in V-04 bare core gate).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the unmarked pytest summary output covering all 10 E-03 modules in `.aw/state/jyadvf/scratch` showing 0 failures (exit 0).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line tests/test_backlog_production.py tests/test_backlog_set_adapter.py tests/test_backlog_transition_authority.py tests/test_backlog_transition_gate.py tests/test_budget_only_combined_red_e2e.py tests/test_carrier_finished_verification.py tests/test_carrier_reverse_lookup.py tests/test_carrier_ungated_rule.py tests/test_check_ci_local_parity.py tests/test_check_engine_metadata_region.py` in `.aw/state/jyadvf/scratch` exited 0: `77 passed in 29.98s` (0 failures; `ruff check --select F` across all 20 converted modules: `All checks passed!`).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the combined 20-module unmarked pytest summary output showing 0 failures (exit 0), the full bare `python3 -m pytest --tb=line` summary line showing 0 core failures, and populated F-02 and F-03 rows.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+  - Observed evidence: Combined 20-module unmarked run in `.aw/state/jyadvf/scratch` exited 0: `202 passed in 42.06s` (0 failures). Full bare core gate `python3 -m pytest --tb=line` in `.aw/state/jyadvf/scratch`: `3005 passed, 1 skipped, 11 warnings in 190.85s (0:03:10)` (0 core failures; budget-only wall-time notice under host load 9.28 on 12 CPUs). F-02 (`none`) and F-03 (`none`) populated.
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste `git apply --stat .aw/system/cutover/metastore-code.cutover.patch` showing the Batch U02 modules plus cumulative totals, the passing `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` run (all collected guard tests passing with 0 failures), `git worktree list` showing `.aw/state/jyadvf/scratch` removed, `git status --short` confirming only `- Scope-Paths:` modified, and the `aw commit jyadvf` output naming the commit hash.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Regenerated `.aw/system/cutover/metastore-code.cutover.patch` from `BASE=b95e0051e0b93929bde7afe89d9c021f1a509984`; `git apply --stat` includes all 20 Batch U02 modules (`test_backlog_close_evidence_plan_disposition.py` through `test_check_engine_metadata_region.py`, cumulative `222 files changed, 37872 insertions(+), 24395 deletions(-)`); `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` exited 0 (`3 passed in 0.54s`: `test_check_refuses_a_patch_that_no_longer_applies PASSED`, `test_code_patch_applies_after_docs_patch PASSED`, `test_code_patch_touches_files PASSED`); `git worktree list` shows `.aw/state/jyadvf/scratch` removed; `git status --short` shows only `- Scope-Paths:` (`M .aw/system/cutover/metastore-code.cutover.patch` and this plan); committed via `aw commit jyadvf` (commit hash recorded in turn outcome JSON and execution report).
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -31741,6 +31741,820 @@ index 0ee619c30..92e9f0af6 100644
                          subprocess.run(["git", "add", "-A"], cwd=work_dir, check=True)
                          subprocess.run(
                              ["git", "commit", "-qm", "carrier executed in lane"],
+diff --git a/tests/test_backlog_close_evidence_plan_disposition.py b/tests/test_backlog_close_evidence_plan_disposition.py
+index d2e4ca6d2..8f8c7e21c 100644
+--- a/tests/test_backlog_close_evidence_plan_disposition.py
++++ b/tests/test_backlog_close_evidence_plan_disposition.py
+@@ -28,25 +28,19 @@ from tests.record_builder import RecordBuilder, assert_field
+ 
+ def _setup_repo(root: Path) -> Path:
+     """Create a minimal repository structure with planned release."""
++    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++    (root / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
++    )
+     for sub in ("open", "parked", "graduated", "done", "blocked"):
+         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
+-    (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
+-    rel = (
+-        root
+-        / ".aw"
+-        / "records"
+-        / "releases"
+-        / "20260901-rel001-01-rel001-v1.release.md"
+-    )
+-    rel.write_text(
+-        RecordBuilder().release(
+-            version="1.0.0",
+-            id6="rel001",
+-            status="planned",
+-            summary="Test release",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    RecordBuilder(root).release(
++        version="1.0.0",
++        id6="rel001",
++        status="planned",
++        summary="Test release",
++        when="2026-09-01",
++        slug="v1",
+     )
+     return root
+ 
+@@ -71,29 +65,19 @@ def _create_item(
+         extra["blocks_release"] = blocks_release
+     if close_evidence is not None:
+         extra["close_evidence"] = close_evidence
+-    p = (
+-        repo
+-        / ".aw"
+-        / "records"
+-        / "backlog"
+-        / status
+-        / f"20260928-{item_id}-01-{item_id}-test.backlog.md"
+-    )
+-    p.write_text(
+-        RecordBuilder().backlog(
+-            id6=item_id,
+-            status=status,
+-            set=item_id,
+-            priority=priority,
+-            work_kind=work_kind,
+-            summary="Test defect",
+-            when="2026-09-28",
+-            history=history,
+-            text_only=True,
+-            **extra,
+-        ),
+-        encoding="utf-8",
++    p = RecordBuilder(repo).backlog(
++        id6=item_id,
++        status=status,
++        set=item_id,
++        priority=priority,
++        work_kind=work_kind,
++        summary="Test defect",
++        when="2026-09-28",
++        slug="test",
++        history=history,
++        **extra,
+     )
++    assert isinstance(p, Path)
+     return p
+ 
+ 
+@@ -106,18 +90,24 @@ def _create_plan(
+     base: str = ".aw/records/plans",
+ ) -> Path:
+     """Create a real .ipd.md plan fixture with - Id: and - Status: in the named bucket."""
+-    plan_dir = repo / base / bucket
+-    plan_dir.mkdir(parents=True, exist_ok=True)
+-    p = plan_dir / f"20261011-test01-01-{plan_id}-test.ipd.md"
+-    content = RecordBuilder().plan(
++    top_disposition = bucket.split("/", 1)[0]
++    p = RecordBuilder(repo).plan(
+         title=f"Test plan {plan_id}",
+         id6=plan_id,
+         status=status,
+         set="test01",
+         order=1,
+-        text_only=True,
++        when="2026-10-11",
++        disposition=top_disposition,
++        slug="test",
+     )
+-    p.write_text(content, encoding="utf-8")
++    assert isinstance(p, Path)
++    target_dir = repo / base / bucket
++    target_dir.mkdir(parents=True, exist_ok=True)
++    target = target_dir / p.name
++    if target.resolve() != p.resolve():
++        p.rename(target)
++        return target
+     return p
+ 
+ 
+@@ -147,22 +137,23 @@ def _create_spec(
+     else:
+         # legacy flat .agents/docs/specs/
+         spec_dir = repo / base
+-    spec_dir.mkdir(parents=True, exist_ok=True)
+-    p = spec_dir / f"20261011-{spec_id}-01-{spec_id}-test.spec.md"
+-    valid_id6 = len(spec_id) == 6 and spec_id.isalnum() and spec_id == spec_id.lower()
+-    raw_fields = None if valid_id6 else {"id": spec_id}
+-    content = RecordBuilder().spec(
+-        id6=spec_id if valid_id6 else "sp0001",
++    p = RecordBuilder(repo).spec(
++        id6=spec_id,
+         title=f"Test spec {spec_id}",
+         status=status,
+         when="2026-10-11",
+         author="tester",
++        disposition=dir_status,
++        slug="test",
+         body="## Scope\n\ntest",
+         history=[f"- 2026-10-11 {status} (tester): initial"],
+-        raw_fields=raw_fields,
+-        text_only=True,
+     )
+-    p.write_text(content, encoding="utf-8")
++    assert isinstance(p, Path)
++    spec_dir.mkdir(parents=True, exist_ok=True)
++    target = spec_dir / p.name
++    if target.resolve() != p.resolve():
++        p.rename(target)
++        return target
+     return p
+ 
+ 
+@@ -616,7 +607,7 @@ class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
+             )
+             (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+             (repo / ".aw" / "config" / "project.json").write_text(
+-                '{"cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
++                '{"metadata_schema": 2, "cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
+                 encoding="utf-8",
+             )
+             plan_path = _create_plan(
+@@ -660,7 +651,7 @@ class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
+             )
+             (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+             (repo / ".aw" / "config" / "project.json").write_text(
+-                '{"cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
++                '{"metadata_schema": 2, "cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
+                 encoding="utf-8",
+             )
+             plan_path = _create_plan(
+@@ -894,8 +885,8 @@ class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
+             item_path = _create_item(
+                 repo, status="open", work_kind="bug", blocks_release="next"
+             )
+-            for st in non_implemented:
+-                spec_path = _create_spec(repo, status=st, spec_id=f"sp_{st[:4]}")
++            for idx, st in enumerate(non_implemented, start=1):
++                spec_path = _create_spec(repo, status=st, spec_id=f"sp00{idx:02d}")
+                 rel_spec = str(spec_path.relative_to(repo)).replace("\\", "/")
+                 verdict = check_engine.evaluate_blocking_close(
+                     repo, item_path, "done", evidence=rel_spec
+@@ -1122,7 +1113,7 @@ class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
+             )
+             (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+             (repo / ".aw" / "config" / "project.json").write_text(
+-                '{"cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
++                '{"metadata_schema": 2, "cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
+                 encoding="utf-8",
+             )
+             spec_path = _create_spec(repo, status="approved", spec_id="sp0001")
+@@ -1164,7 +1155,7 @@ class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
+             )
+             (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+             (repo / ".aw" / "config" / "project.json").write_text(
+-                '{"cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
++                '{"metadata_schema": 2, "cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
+                 encoding="utf-8",
+             )
+             spec_path = _create_spec(repo, status="implemented", spec_id="sp0001")
+diff --git a/tests/test_backlog_close_host_label.py b/tests/test_backlog_close_host_label.py
+index 554a584dc..06aefd4dd 100644
+--- a/tests/test_backlog_close_host_label.py
++++ b/tests/test_backlog_close_host_label.py
+@@ -31,25 +31,26 @@ def _setup_backlog_and_plan_fixture(
+     repo = root / "repo"
+     repo.mkdir(parents=True, exist_ok=True)
+ 
+-    backlog_dir = repo / ".aw" / "records" / "backlog" / "open"
+-    backlog_dir.mkdir(parents=True, exist_ok=True)
+-    item_file = backlog_dir / f"20260929-test-01-{backlog_id6}-item.backlog.md"
+-    item_file.write_text(
+-        RecordBuilder().backlog(
+-            id6=backlog_id6, status="open", set="test", summary="Test", text_only=True
+-        ),
+-        encoding="utf-8",
++    item_file = RecordBuilder(repo).backlog(
++        id6=backlog_id6,
++        status="open",
++        set="test",
++        when="2026-09-29",
++        slug="item",
++        summary="Test",
+     )
+-
+-    plans_dir = repo / ".aw" / "records" / "plans" / "executed"
+-    plans_dir.mkdir(parents=True, exist_ok=True)
+-    plan_file = plans_dir / f"20260929-test-01-{plan_id6}-plan.ipd.md"
+-    plan_file.write_text(
+-        RecordBuilder().plan(
+-            id6=plan_id6, from_backlog=backlog_id6, status="executed", text_only=True
+-        ),
+-        encoding="utf-8",
++    assert isinstance(item_file, Path)
++
++    plan_file = RecordBuilder(repo).plan(
++        id6=plan_id6,
++        from_backlog=backlog_id6,
++        status="executed",
++        disposition="executed",
++        set="test",
++        when="2026-09-29",
++        slug="plan",
+     )
++    assert isinstance(plan_file, Path)
+ 
+     run_dir = root / "run"
+     run_dir.mkdir(parents=True, exist_ok=True)
+diff --git a/tests/test_backlog_descriptive_safety.py b/tests/test_backlog_descriptive_safety.py
+index 3474f79f0..861a6f130 100644
+--- a/tests/test_backlog_descriptive_safety.py
++++ b/tests/test_backlog_descriptive_safety.py
+@@ -335,7 +335,7 @@ class BacklogDescriptiveSafetyTests(unittest.TestCase):
+ 
+     def test_pre_fix_injection_demonstration_checker_blindness(self):
+         """E-05 / F-03 / F-04: proof that checker cannot detect newline front-matter injection."""
+-        injected_raw = RecordBuilder().backlog(
++        item_path = RecordBuilder(self.repo).backlog(
+             id6="inj001",
+             status="open",
+             set="s",
+@@ -344,16 +344,23 @@ class BacklogDescriptiveSafetyTests(unittest.TestCase):
+             summary="legit",
+             blocks_release="next",
+             when="2026-09-28",
++            slug="legit",
+             author="aw backlog",
+             history=["- 2026-09-28 created (aw backlog): legit"],
+-            text_only=True,
+         )
+-        fields = META.read_text(injected_raw, record_type="backlog").fields
+-        self.assertEqual(fields.get("summary"), "legit")
+-        self.assertEqual(fields.get("blocks_release"), "next")
++        assert isinstance(item_path, Path)
++        state = META.read("inj001", project_context=META.legacy_context(self.repo))
++        self.assertEqual(state.fields.get("summary"), "legit")
++        self.assertEqual(state.fields.get("blocks_release"), "next")
+         # Validate that checker reports zero drift because value was split
+-        fake_path = self.repo / "20260928-s-01-inj001-legit.backlog.md"
+-        self.assertEqual(B.validate_item(fake_path, injected_raw), [])
++        self.assertEqual(
++            B.validate_item(
++                item_path,
++                item_path.read_text(encoding="utf-8"),
++                repo_root=self.repo,
++            ),
++            [],
++        )
+ 
+     # ----------------------------------------------------------------------------------
+     # E-05: Length asymmetry, non-regressions, legitimate inputs
+diff --git a/tests/test_backlog_duplicate_guard.py b/tests/test_backlog_duplicate_guard.py
+index b4b4b2bec..e3caaa0a6 100644
+--- a/tests/test_backlog_duplicate_guard.py
++++ b/tests/test_backlog_duplicate_guard.py
+@@ -23,6 +23,7 @@ from pathlib import Path
+ from typing import List, Tuple
+ 
+ from agent_workflows import agent_schema as schema
++from agent_workflows import artifact_meta as _meta
+ from agent_workflows import backlog as B
+ from tests.record_builder import RecordBuilder
+ 
+@@ -38,159 +39,144 @@ def _make_args(**kw):
+ 
+ 
+ # Real-derived fixtures from the turn_bounds ambient-env defect family
+-_TEXT_FAMILY_4VN040 = RecordBuilder().backlog(
+-    id6="4vn040",
+-    status="graduated",
+-    set="envhermet",
+-    priority="medium",
+-    work_kind="bug",
+-    summary="test_turn_bounds isolation-scoped permission policy test fails inside a runner lane because OPENCODE_CONFIG_CONTENT is ambient",
+-    blocks_release="next",
+-    when="2026-09-23",
+-    history=["- 2026-09-23 graduated (aw set): Graduated to envhermet."],
+-    body="tests/test_turn_bounds.py fails when OPENCODE_CONFIG_CONTENT is in ambient env.",
+-    text_only=True,
+-)
+-FIXTURE_FAMILY_4VN040 = (
+-    Path(
+-        ".aw/records/backlog/graduated/20260923-envhermet-01-4vn040-turn-bounds.backlog.md"
++_FIXTURE_SPECS: list[tuple[str, dict[str, object]]] = [
++    (
++        "4vn040",
++        dict(
++            id6="4vn040",
++            status="graduated",
++            set="envhermet",
++            priority="medium",
++            work_kind="bug",
++            slug="turn-bounds",
++            summary="test_turn_bounds isolation-scoped permission policy test fails inside a runner lane because OPENCODE_CONFIG_CONTENT is ambient",
++            blocks_release="next",
++            when="2026-09-23",
++            history=["- 2026-09-23 graduated (aw set): Graduated to envhermet."],
++            body="tests/test_turn_bounds.py fails when OPENCODE_CONFIG_CONTENT is in ambient env.",
++        ),
++    ),
++    (
++        "06ngnx",
++        dict(
++            id6="06ngnx",
++            status="graduated",
++            set="envhermet",
++            priority="medium",
++            work_kind="bug",
++            slug="turn-bounds",
++            summary="test_turn_bounds asserts OPENCODE_CONFIG_CONTENT is absent from a child env but inherits it from the parent turn, so the suite fails inside a lane run",
++            blocks_release="next",
++            when="2026-09-23",
++            history=["- 2026-09-23 graduated (aw set): Graduated to envhermet."],
++            body="test_turn_bounds ambient env leak.",
++        ),
++    ),
++    (
++        "mepbmp",
++        dict(
++            id6="mepbmp",
++            status="done",
++            set="mepbmp",
++            priority="medium",
++            work_kind="bug",
++            slug="turn-bounds",
++            summary="test_turn_bounds asserts a non-isolated turn carries NO permission policy, but run_opencode now always sets OPENCODE_CONFIG_CONTENT, so 1 node fails on a clean tree",
++            when="2026-09-22",
++            history=["- 2026-09-22 done (aw set): Closed."],
++            body="test_turn_bounds and OPENCODE_CONFIG_CONTENT interaction.",
++        ),
++    ),
++    (
++        "wnabns",
++        dict(
++            id6="wnabns",
++            status="open",
++            set="wnabns",
++            priority="medium",
++            work_kind="bug",
++            slug="turn-bounds",
++            summary="test_the_permission_policy_by_contrast_IS_isolation_scoped reads the ambient env, so it fails inside an OpenCode-driven turn",
++            blocks_release="next",
++            when="2026-09-22",
++            history=["- 2026-09-22 created (aw backlog): filed."],
++            body="tests/test_turn_bounds.py::TestArmedForEveryUnattendedTurn::test_the_permission_policy_by_contrast_IS_isolation_scoped asserts OPENCODE_CONFIG_CONTENT is absent.",
++        ),
+     ),
+-    B.item_from_text(_TEXT_FAMILY_4VN040),
+-    _TEXT_FAMILY_4VN040,
+-)
+-
+-_TEXT_FAMILY_06NGNX = RecordBuilder().backlog(
+-    id6="06ngnx",
+-    status="graduated",
+-    set="envhermet",
+-    priority="medium",
+-    work_kind="bug",
+-    summary="test_turn_bounds asserts OPENCODE_CONFIG_CONTENT is absent from a child env but inherits it from the parent turn, so the suite fails inside a lane run",
+-    blocks_release="next",
+-    when="2026-09-23",
+-    history=["- 2026-09-23 graduated (aw set): Graduated to envhermet."],
+-    body="test_turn_bounds ambient env leak.",
+-    text_only=True,
+-)
+-FIXTURE_FAMILY_06NGNX = (
+-    Path(
+-        ".aw/records/backlog/graduated/20260923-envhermet-01-06ngnx-turn-bounds.backlog.md"
++    # Unrelated fixtures (F-6) quoting test_turn_bounds for different concerns
++    (
++        "q6bbdb",
++        dict(
++            id6="q6bbdb",
++            status="open",
++            set="q6bbdb",
++            priority="medium",
++            work_kind="bug",
++            slug="slow-failures",
++            summary="14 slow-marked test failures remain unrelated to the runner-stop path and need triage (installer cleanup, CLI conformance, role guard, release readiness, turn bounds)",
++            blocks_release="next",
++            when="2026-09-23",
++            history=["- 2026-09-23 created (aw backlog): triage list."],
++            body=(
++                "The failing node ids across 14 slow tests include installer, cli conformance, and:\n"
++                "tests/test_turn_bounds.py::TestArmedForEveryUnattendedTurn::test_the_permission_policy_by_contrast_IS_isolation_scoped"
++            ),
++        ),
++    ),
++    (
++        "4bhxni",
++        dict(
++            id6="4bhxni",
++            status="open",
++            set="4bhxni",
++            priority="low",
++            work_kind="followup",
++            slug="turn-budget",
++            summary="Tell the agent its remaining turn budget in the execute prompt (x7wfyx item A, never implemented)",
++            when="2026-09-23",
++            history=["- 2026-09-23 created (aw backlog): filed."],
++            body="It is a change to the shared execute prompt with its own regression surface (tests/test_turn_bounds.py asserts three FOREGROUND properties).",
++        ),
+     ),
+-    B.item_from_text(_TEXT_FAMILY_06NGNX),
+-    _TEXT_FAMILY_06NGNX,
+-)
+-
+-_TEXT_FAMILY_MEPBMP = RecordBuilder().backlog(
+-    id6="mepbmp",
+-    status="done",
+-    set="mepbmp",
+-    priority="medium",
+-    work_kind="bug",
+-    summary="test_turn_bounds asserts a non-isolated turn carries NO permission policy, but run_opencode now always sets OPENCODE_CONFIG_CONTENT, so 1 node fails on a clean tree",
+-    when="2026-09-22",
+-    history=["- 2026-09-22 done (aw set): Closed."],
+-    body="test_turn_bounds and OPENCODE_CONFIG_CONTENT interaction.",
+-    text_only=True,
+-)
+-FIXTURE_FAMILY_MEPBMP = (
+-    Path(".aw/records/backlog/done/20260922-mepbmp-01-mepbmp-turn-bounds.backlog.md"),
+-    B.item_from_text(_TEXT_FAMILY_MEPBMP),
+-    _TEXT_FAMILY_MEPBMP,
+-)
+-
+-_TEXT_FAMILY_WNABNS = RecordBuilder().backlog(
+-    id6="wnabns",
+-    status="open",
+-    set="wnabns",
+-    priority="medium",
+-    work_kind="bug",
+-    summary="test_the_permission_policy_by_contrast_IS_isolation_scoped reads the ambient env, so it fails inside an OpenCode-driven turn",
+-    blocks_release="next",
+-    when="2026-09-22",
+-    history=["- 2026-09-22 created (aw backlog): filed."],
+-    body="tests/test_turn_bounds.py::TestArmedForEveryUnattendedTurn::test_the_permission_policy_by_contrast_IS_isolation_scoped asserts OPENCODE_CONFIG_CONTENT is absent.",
+-    text_only=True,
+-)
+-FIXTURE_FAMILY_WNABNS = (
+-    Path(".aw/records/backlog/open/20260922-wnabns-01-wnabns-turn-bounds.backlog.md"),
+-    B.item_from_text(_TEXT_FAMILY_WNABNS),
+-    _TEXT_FAMILY_WNABNS,
+-)
+-
+-# Unrelated fixtures (F-6) quoting test_turn_bounds for different concerns
+-_TEXT_UNRELATED_Q6BBDB = RecordBuilder().backlog(
+-    id6="q6bbdb",
+-    status="open",
+-    set="q6bbdb",
+-    priority="medium",
+-    work_kind="bug",
+-    summary="14 slow-marked test failures remain unrelated to the runner-stop path and need triage (installer cleanup, CLI conformance, role guard, release readiness, turn bounds)",
+-    blocks_release="next",
+-    when="2026-09-23",
+-    history=["- 2026-09-23 created (aw backlog): triage list."],
+-    body=(
+-        "The failing node ids across 14 slow tests include installer, cli conformance, and:\n"
+-        "tests/test_turn_bounds.py::TestArmedForEveryUnattendedTurn::test_the_permission_policy_by_contrast_IS_isolation_scoped"
++    (
++        "1z58zm",
++        dict(
++            id6="1z58zm",
++            status="open",
++            set="1z58zm",
++            priority="high",
++            work_kind="bug",
++            slug="unmerged-lane",
++            summary="Two release-blocking backlog items (34q6ha, mepbmp) exist only on the unmerged lane aw/lane/udgilu_attempt2, so they are invisible to attention, find and every release-gate check",
++            blocks_release="next",
++            when="2026-09-23",
++            history=["- 2026-09-23 created (aw backlog): filed."],
++            body="mepbmp does not reproduce at HEAD: python3 -m pytest tests/test_turn_bounds.py -> 43 passed.",
++        ),
+     ),
+-    text_only=True,
+-)
+-FIXTURE_UNRELATED_Q6BBDB = (
+-    Path(".aw/records/backlog/open/20260923-q6bbdb-01-q6bbdb-slow-failures.backlog.md"),
+-    B.item_from_text(_TEXT_UNRELATED_Q6BBDB),
+-    _TEXT_UNRELATED_Q6BBDB,
+-)
+-
+-_TEXT_UNRELATED_4BHXNI = RecordBuilder().backlog(
+-    id6="4bhxni",
+-    status="open",
+-    set="4bhxni",
+-    priority="low",
+-    work_kind="followup",
+-    summary="Tell the agent its remaining turn budget in the execute prompt (x7wfyx item A, never implemented)",
+-    when="2026-09-23",
+-    history=["- 2026-09-23 created (aw backlog): filed."],
+-    body="It is a change to the shared execute prompt with its own regression surface (tests/test_turn_bounds.py asserts three FOREGROUND properties).",
+-    text_only=True,
+-)
+-FIXTURE_UNRELATED_4BHXNI = (
+-    Path(".aw/records/backlog/open/20260923-4bhxni-01-4bhxni-turn-budget.backlog.md"),
+-    B.item_from_text(_TEXT_UNRELATED_4BHXNI),
+-    _TEXT_UNRELATED_4BHXNI,
+-)
+-
+-_TEXT_UNRELATED_1Z58ZM = RecordBuilder().backlog(
+-    id6="1z58zm",
+-    status="open",
+-    set="1z58zm",
+-    priority="high",
+-    work_kind="bug",
+-    summary="Two release-blocking backlog items (34q6ha, mepbmp) exist only on the unmerged lane aw/lane/udgilu_attempt2, so they are invisible to attention, find and every release-gate check",
+-    blocks_release="next",
+-    when="2026-09-23",
+-    history=["- 2026-09-23 created (aw backlog): filed."],
+-    body="mepbmp does not reproduce at HEAD: python3 -m pytest tests/test_turn_bounds.py -> 43 passed.",
+-    text_only=True,
+-)
+-FIXTURE_UNRELATED_1Z58ZM = (
+-    Path(".aw/records/backlog/open/20260923-1z58zm-01-1z58zm-unmerged-lane.backlog.md"),
+-    B.item_from_text(_TEXT_UNRELATED_1Z58ZM),
+-    _TEXT_UNRELATED_1Z58ZM,
+-)
++]
++_FIXTURE_SPEC_BY_ID: dict[str, dict[str, object]] = dict(_FIXTURE_SPECS)
+ 
+ 
+ class BacklogDuplicateGuardUnitTests(unittest.TestCase):
+     """Unit tests for candidate duplicate detection algorithm on fixture data."""
+ 
+     def setUp(self):
+-        self.corpus_fixtures: List[Tuple[Path, B.BacklogItem, str]] = [
+-            FIXTURE_FAMILY_4VN040,
+-            FIXTURE_FAMILY_06NGNX,
+-            FIXTURE_FAMILY_MEPBMP,
+-            FIXTURE_FAMILY_WNABNS,
+-            FIXTURE_UNRELATED_Q6BBDB,
+-            FIXTURE_UNRELATED_4BHXNI,
+-            FIXTURE_UNRELATED_1Z58ZM,
+-        ]
++        self._tmp = tempfile.TemporaryDirectory()
++        self._repo = Path(self._tmp.name)
++        rb = RecordBuilder(self._repo)
++        ctx = _meta.legacy_context(self._repo)
++        self.corpus_fixtures: List[Tuple[Path, B.BacklogItem, str]] = []
++        for id6, spec in _FIXTURE_SPECS:
++            p = rb.backlog(**spec)
++            assert isinstance(p, Path)
++            state = _meta.read(id6, project_context=ctx)
++            self.corpus_fixtures.append(
++                (p.relative_to(self._repo), B.item_from_state(state), p.read_text(encoding="utf-8"))
++            )
++
++    def tearDown(self):
++        self._tmp.cleanup()
+ 
+     def test_flags_family_members_across_statuses(self):
+         """A new filing describing the ambient-env defect matches family members across open, graduated, and done."""
+@@ -310,15 +296,9 @@ class BacklogDuplicateGuardCliIntegrationTests(unittest.TestCase):
+             (self.repo / ".aw/records/backlog" / d).mkdir(parents=True, exist_ok=True)
+ 
+         # Populate with fixtures
+-        (self.repo / FIXTURE_FAMILY_4VN040[0]).write_text(
+-            FIXTURE_FAMILY_4VN040[2], encoding="utf-8"
+-        )
+-        (self.repo / FIXTURE_FAMILY_MEPBMP[0]).write_text(
+-            FIXTURE_FAMILY_MEPBMP[2], encoding="utf-8"
+-        )
+-        (self.repo / FIXTURE_UNRELATED_Q6BBDB[0]).write_text(
+-            FIXTURE_UNRELATED_Q6BBDB[2], encoding="utf-8"
+-        )
++        rb = RecordBuilder(self.repo)
++        for fid in ("4vn040", "mepbmp", "q6bbdb"):
++            rb.backlog(**_FIXTURE_SPEC_BY_ID[fid])
+ 
+     def tearDown(self):
+         self.tmp.cleanup()
+diff --git a/tests/test_backlog_gate_follows_status.py b/tests/test_backlog_gate_follows_status.py
+index 2295c9979..f22ff7103 100644
+--- a/tests/test_backlog_gate_follows_status.py
++++ b/tests/test_backlog_gate_follows_status.py
+@@ -22,30 +22,20 @@ from contextlib import redirect_stderr, redirect_stdout
+ from pathlib import Path
+ 
+ from agent_workflows import check_engine, cli
+-from tests.record_builder import RecordBuilder, assert_field
++from tests.record_builder import RecordBuilder, assert_field, assert_no_field
+ 
+ 
+ def _setup_repo(root: Path) -> Path:
+     """Create a minimal repository structure with planned release."""
+     for sub in ("open", "parked", "graduated", "done", "blocked"):
+         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
+-    (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
+-    rel = (
+-        root
+-        / ".aw"
+-        / "records"
+-        / "releases"
+-        / "20260901-rel001-01-rel001-v1.release.md"
+-    )
+-    rel.write_text(
+-        RecordBuilder().release(
+-            version="1.0.0",
+-            id6="rel001",
+-            status="planned",
+-            summary="Test release",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    RecordBuilder(root).release(
++        version="1.0.0",
++        id6="rel001",
++        status="planned",
++        summary="Test release",
++        when="2026-09-01",
++        slug="v1",
+     )
+     return root
+ 
+@@ -62,29 +52,19 @@ def _create_item(
+     extra: dict[str, str] = {}
+     if blocks_release is not None:
+         extra["blocks_release"] = blocks_release
+-    p = (
+-        repo
+-        / ".aw"
+-        / "records"
+-        / "backlog"
+-        / status
+-        / f"20260928-{item_id}-01-{item_id}-test.backlog.md"
+-    )
+-    p.write_text(
+-        RecordBuilder().backlog(
+-            id6=item_id,
+-            status=status,
+-            set=item_id,
+-            priority="medium",
+-            work_kind=work_kind,
+-            summary="Test defect",
+-            when="2026-09-28",
+-            history=["- 2026-09-28 created (tester): initial"],
+-            text_only=True,
+-            **extra,
+-        ),
+-        encoding="utf-8",
++    p = RecordBuilder(repo).backlog(
++        id6=item_id,
++        status=status,
++        set=item_id,
++        priority="medium",
++        work_kind=work_kind,
++        summary="Test defect",
++        when="2026-09-28",
++        slug="test",
++        history=["- 2026-09-28 created (tester): initial"],
++        **extra,
+     )
++    assert isinstance(p, Path)
+     return p
+ 
+ 
+@@ -106,9 +86,6 @@ def _write_conforming_plan(
+     backlog_id6: str = "bk0001",
+     set_id: str = "demo",
+ ) -> Path:
+-    plan_dir = repo / ".aw" / "records" / "plans" / "pending"
+-    plan_dir.mkdir(parents=True, exist_ok=True)
+-    p = plan_dir / f"20260901-{set_id}-01-{id6}-plan.ipd.md"
+     plan_body = (
+         f"## Goal\n\nGoal {id6}.\n\n"
+         "## Detailed Implementation Checklist (TODO)\n\n"
+@@ -142,31 +119,29 @@ def _write_conforming_plan(
+         "- Size assessment: standard\n"
+         "- Cohesion rationale: not required\n"
+     )
+-    p.write_text(
+-        RecordBuilder().plan(
+-            id6=id6,
+-            title=f"Plan {id6}",
+-            when="2026-09-01",
+-            status="to-review",
+-            work_kind="chore",
+-            priority="medium",
+-            set=set_id,
+-            order=1,
+-            from_backlog=backlog_id6,
+-            scope_paths="README.md",
+-            highest_e_allocated="01",
+-            author="test",
+-            item_dependencies="none",
+-            history=["- 2026-09-01 to-review (test): created"],
+-            body=plan_body,
+-            raw_fields={
+-                "Concern": "Test concern.",
+-                "Scope": "Test scope.",
+-            },
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    p = RecordBuilder(repo).plan(
++        id6=id6,
++        title=f"Plan {id6}",
++        when="2026-09-01",
++        status="to-review",
++        work_kind="chore",
++        priority="medium",
++        set=set_id,
++        order=1,
++        slug="plan",
++        from_backlog=backlog_id6,
++        scope_paths="README.md",
++        highest_e_allocated="01",
++        author="test",
++        item_dependencies="none",
++        history=["- 2026-09-01 to-review (test): created"],
++        body=plan_body,
++        raw_fields={
++            "Concern": "Test concern.",
++            "Scope": "Test scope.",
++        },
+     )
++    assert isinstance(p, Path)
+     return p
+ 
+ 
+@@ -501,8 +476,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
+                     ]
+                 )
+             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
+-            updated = _find_item(repo, "bk0006").read_text(encoding="utf-8")
+-            self.assertNotIn("Blocks-Release", updated)
++            assert_no_field(_find_item(repo, "bk0006"), "blocks_release")
+ 
+     def test_negative_explicit_blocks_release_dash_wins_positional_spelling(
+         self,
+@@ -532,8 +506,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
+                     ]
+                 )
+             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
+-            updated = _find_item(repo, "bk0006").read_text(encoding="utf-8")
+-            self.assertNotIn("Blocks-Release", updated)
++            assert_no_field(_find_item(repo, "bk0006"), "blocks_release")
+ 
+     def test_negative_existing_gate_preserved_status_spelling(self) -> None:
+         """FENCE: Existing gate is preserved when transitioned (--status spelling).
+@@ -625,8 +598,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
+                     ]
+                 )
+             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
+-            updated = _find_item(repo, "bk0008").read_text(encoding="utf-8")
+-            self.assertNotIn("Blocks-Release", updated)
++            assert_no_field(_find_item(repo, "bk0008"), "blocks_release")
+ 
+     def test_negative_transition_to_done_writes_no_gate_positional_spelling(
+         self,
+@@ -654,8 +626,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
+                     ]
+                 )
+             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
+-            updated = _find_item(repo, "bk0008").read_text(encoding="utf-8")
+-            self.assertNotIn("Blocks-Release", updated)
++            assert_no_field(_find_item(repo, "bk0008"), "blocks_release")
+ 
+     def test_negative_transition_to_parked_writes_no_gate_status_spelling(self) -> None:
+         """FENCE: Transition to parked writes no gate (--status spelling).
+@@ -683,8 +654,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
+                     ]
+                 )
+             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
+-            updated = _find_item(repo, "bk0009").read_text(encoding="utf-8")
+-            self.assertNotIn("Blocks-Release", updated)
++            assert_no_field(_find_item(repo, "bk0009"), "blocks_release")
+ 
+     def test_negative_transition_to_parked_writes_no_gate_positional_spelling(
+         self,
+@@ -712,8 +682,7 @@ class TestBacklogGateFollowsStatus(unittest.TestCase):
+                     ]
+                 )
+             self.assertEqual(rc, 0, f"Command failed: {err.getvalue()}")
+-            updated = _find_item(repo, "bk0009").read_text(encoding="utf-8")
+-            self.assertNotIn("Blocks-Release", updated)
++            assert_no_field(_find_item(repo, "bk0009"), "blocks_release")
+ 
+ 
+ if __name__ == "__main__":
 diff --git a/tests/test_backlog_handoff_close.py b/tests/test_backlog_handoff_close.py
 index 1e4d17264..d22344589 100644
 --- a/tests/test_backlog_handoff_close.py
@@ -32567,6 +33381,892 @@ index 1e4d17264..d22344589 100644
          subprocess.run(
              ["git", "commit", "-m", "execute plan01 in lane", "-q"],
              cwd=self.lane_repo,
+diff --git a/tests/test_backlog_history_dedup_parity.py b/tests/test_backlog_history_dedup_parity.py
+index 82461e223..3b78cbc49 100644
+--- a/tests/test_backlog_history_dedup_parity.py
++++ b/tests/test_backlog_history_dedup_parity.py
+@@ -57,7 +57,47 @@ def _normalize_for_parity(text: str) -> str:
+     return "\n".join(lines) + "\n"
+ 
+ 
++def _normalize_events_for_parity(events: list[dict]) -> list[dict]:
++    """Normalize event history across --status and positional spellings."""
++    norm = []
++    for ev in events:
++        copy = dict(ev)
++        copy.pop("at", None)
++        if "actor" in copy and isinstance(copy["actor"], dict):
++            actor = dict(copy["actor"])
++            if actor.get("tool") in ("aw backlog", "aw set"):
++                actor["tool"] = "HIST_ACTOR"
++            copy["actor"] = actor
++        if "fields" in copy and isinstance(copy["fields"], dict):
++            fields = dict(copy["fields"])
++            if "id" in fields:
++                fields["id"] = "bkXXXX"
++            if "summary" in fields and isinstance(fields["summary"], str):
++                fields["summary"] = fields["summary"].replace("item 1", "item X").replace("item 2", "item X")
++            copy["fields"] = fields
++        if isinstance(copy.get("path"), str):
++            copy["path"] = (
++                copy["path"]
++                .replace("bk0001", "bkXXXX")
++                .replace("bk0002", "bkXXXX")
++                .replace("item-1", "item-X")
++                .replace("item-2", "item-X")
++            )
++        if isinstance(copy.get("message"), str):
++            copy["message"] = (
++                copy["message"]
++                .replace("item 1", "item X")
++                .replace("item 2", "item X")
++            )
++        norm.append(copy)
++    return norm
++
++
+ def _setup_backlog_repo(root: Path) -> None:
++    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++    (root / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
++    )
+     for sub in ("open", "graduated", "done", "blocked", "parked"):
+         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
+ 
+@@ -69,9 +109,6 @@ def _write_conforming_plan(
+     backlog_id6: str = "bk0001",
+     set_id: str = "demo",
+ ) -> Path:
+-    plan_dir = root / ".aw" / "records" / "plans" / "pending"
+-    plan_dir.mkdir(parents=True, exist_ok=True)
+-    p = plan_dir / f"20260901-{set_id}-01-{id6}-plan.ipd.md"
+     plan_body = (
+         f"## Goal\n\nGoal {id6}.\n\n"
+         "## Detailed Implementation Checklist (TODO)\n\n"
+@@ -105,31 +142,29 @@ def _write_conforming_plan(
+         "- Size assessment: standard\n"
+         "- Cohesion rationale: not required\n"
+     )
+-    p.write_text(
+-        RecordBuilder().plan(
+-            id6=id6,
+-            title=f"Plan {id6}",
+-            when="2026-09-01",
+-            status="to-review",
+-            work_kind="chore",
+-            priority="medium",
+-            set=set_id,
+-            order=1,
+-            from_backlog=backlog_id6,
+-            scope_paths="README.md",
+-            highest_e_allocated="01",
+-            author="test",
+-            item_dependencies="none",
+-            history=["- 2026-09-01 to-review (test): created"],
+-            body=plan_body,
+-            raw_fields={
+-                "Concern": "Test concern.",
+-                "Scope": "Test scope.",
+-            },
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    p = RecordBuilder(root).plan(
++        id6=id6,
++        title=f"Plan {id6}",
++        when="2026-09-01",
++        status="to-review",
++        work_kind="chore",
++        priority="medium",
++        set=set_id,
++        order=1,
++        slug="plan",
++        from_backlog=backlog_id6,
++        scope_paths="README.md",
++        highest_e_allocated="01",
++        author="test",
++        item_dependencies="none",
++        history=["- 2026-09-01 to-review (test): created"],
++        body=plan_body,
++        raw_fields={
++            "Concern": "Test concern.",
++            "Scope": "Test scope.",
++        },
+     )
++    assert isinstance(p, Path)
+     return p
+ 
+ 
+@@ -146,23 +181,7 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+         self,
+     ) -> None:
+         """(a) Same-status re-assertion with identical explicit --message deduplicates across both spellings."""
+-        f1 = (
+-            self.root
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "open"
+-            / "20260901-demo-01-bk0001-item-1.backlog.md"
+-        )
+-        f2 = (
+-            self.root
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "open"
+-            / "20260901-demo-01-bk0002-item-2.backlog.md"
+-        )
+-        initial_content_f1 = RecordBuilder().backlog(
++        f1 = RecordBuilder(self.root).backlog(
+             id6="bk0001",
+             status="open",
+             set="demo",
+@@ -170,14 +189,14 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+             work_kind="feature",
+             summary="item 1",
+             when="2026-09-01",
++            slug="item-1",
+             history=[
+                 "- 2026-09-01 created (tester): initial",
+                 "- 2026-08-15 created (tester): older initial",
+             ],
+             body="Prose body",
+-            text_only=True,
+         )
+-        initial_content_f2 = RecordBuilder().backlog(
++        f2 = RecordBuilder(self.root).backlog(
+             id6="bk0002",
+             status="open",
+             set="demo",
+@@ -185,15 +204,14 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+             work_kind="feature",
+             summary="item 2",
+             when="2026-09-01",
++            slug="item-2",
+             history=[
+                 "- 2026-09-01 created (tester): initial",
+                 "- 2026-08-15 created (tester): older initial",
+             ],
+             body="Prose body",
+-            text_only=True,
+         )
+-        f1.write_text(initial_content_f1, encoding="utf-8")
+-        f2.write_text(initial_content_f2, encoding="utf-8")
++        assert isinstance(f1, Path) and isinstance(f2, Path)
+ 
+         # Drive f1 with --status spelling TWICE
+         for _ in range(2):
+@@ -239,27 +257,32 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+                 )
+             self.assertEqual(rc, 0)
+ 
+-        # Check f1 (--status) has exactly ONE same-status record plus the 2 prior records
+-        text1 = f1.read_text(encoding="utf-8")
+-        records1 = _meta.history_records(text1).records
++        ctx = _meta.legacy_context(self.root)
++        # Check f1 (--status) has create + 2 prior notes + exactly ONE same-status note
++        events1 = _meta.history("bk0001", project_context=ctx)
+         self.assertEqual(
+-            len(records1), 3, f"Expected exactly 3 records in f1, found: {records1}"
++            len(events1), 4, f"Expected exactly 4 events in f1, found: {events1}"
+         )
+-        self.assertIn("same-status (aw backlog): metadata only", records1[0])
+-        self.assertIn("- 2026-09-01 created (tester): initial", records1[1])
+-        self.assertIn("- 2026-08-15 created (tester): older initial", records1[2])
+-
+-        # Check f2 (positional) has exactly ONE same-status record plus the 2 prior records
+-        text2 = f2.read_text(encoding="utf-8")
+-        records2 = _meta.history_records(text2).records
++        self.assertEqual(events1[-1]["op"], "note")
++        self.assertEqual(events1[-1]["message"], "metadata only")
++        self.assertEqual(events1[-1]["actor"]["tool"], "aw backlog")
++        self.assertIn("2026-09-01 created (tester): initial", events1[1]["message"])
++        self.assertIn("2026-08-15 created (tester): older initial", events1[2]["message"])
++
++        # Check f2 (positional) has create + 2 prior notes + exactly ONE same-status note
++        events2 = _meta.history("bk0002", project_context=ctx)
+         self.assertEqual(
+-            len(records2), 3, f"Expected exactly 3 records in f2, found: {records2}"
++            len(events2), 4, f"Expected exactly 4 events in f2, found: {events2}"
+         )
+-        self.assertIn("same-status (aw set): metadata only", records2[0])
+-        self.assertIn("- 2026-09-01 created (tester): initial", records2[1])
+-        self.assertIn("- 2026-08-15 created (tester): older initial", records2[2])
++        self.assertEqual(events2[-1]["op"], "note")
++        self.assertEqual(events2[-1]["message"], "metadata only")
++        self.assertEqual(events2[-1]["actor"]["tool"], "aw set")
++        self.assertIn("2026-09-01 created (tester): initial", events2[1]["message"])
++        self.assertIn("2026-08-15 created (tester): older initial", events2[2]["message"])
+ 
+-        # Whole-file cross-spelling comparison (modulo date shape and actor)
++        # Whole-file and event-history cross-spelling parity comparison
++        text1 = f1.read_text(encoding="utf-8")
++        text2 = f2.read_text(encoding="utf-8")
+         norm1 = _normalize_for_parity(
+             text1.replace("bk0001", "bkXXXX").replace("item 1", "item X")
+         )
+@@ -267,55 +290,38 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+             text2.replace("bk0002", "bkXXXX").replace("item 2", "item X")
+         )
+         self.assertEqual(norm1, norm2)
++        self.assertEqual(
++            _normalize_events_for_parity(events1),
++            _normalize_events_for_parity(events2),
++        )
+ 
+     def test_b_same_status_different_messages_records_both_both_spellings(self) -> None:
+         """(b) Same-status writes with different messages record both records across both spellings."""
+-        f1 = (
+-            self.root
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "open"
+-            / "20260901-demo-01-bk0001-item-1.backlog.md"
+-        )
+-        f2 = (
+-            self.root
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "open"
+-            / "20260901-demo-01-bk0002-item-2.backlog.md"
+-        )
+-        f1.write_text(
+-            RecordBuilder().backlog(
+-                id6="bk0001",
+-                status="open",
+-                set="demo",
+-                priority="high",
+-                work_kind="feature",
+-                summary="item 1",
+-                when="2026-09-01",
+-                history=["- 2026-09-01 created (tester): initial"],
+-                body="Prose body",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        f1 = RecordBuilder(self.root).backlog(
++            id6="bk0001",
++            status="open",
++            set="demo",
++            priority="high",
++            work_kind="feature",
++            summary="item 1",
++            when="2026-09-01",
++            slug="item-1",
++            history=["- 2026-09-01 created (tester): initial"],
++            body="Prose body",
+         )
+-        f2.write_text(
+-            RecordBuilder().backlog(
+-                id6="bk0002",
+-                status="open",
+-                set="demo",
+-                priority="high",
+-                work_kind="feature",
+-                summary="item 2",
+-                when="2026-09-01",
+-                history=["- 2026-09-01 created (tester): initial"],
+-                body="Prose body",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        f2 = RecordBuilder(self.root).backlog(
++            id6="bk0002",
++            status="open",
++            set="demo",
++            priority="high",
++            work_kind="feature",
++            summary="item 2",
++            when="2026-09-01",
++            slug="item-2",
++            history=["- 2026-09-01 created (tester): initial"],
++            body="Prose body",
+         )
++        assert isinstance(f1, Path) and isinstance(f2, Path)
+ 
+         for msg in ("first note", "second note"):
+             with (
+@@ -359,20 +365,21 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+                 )
+             self.assertEqual(rc, 0)
+ 
+-        text1 = f1.read_text(encoding="utf-8")
+-        records1 = _meta.history_records(text1).records
+-        self.assertEqual(len(records1), 3)
+-        self.assertIn("second note", records1[0])
+-        self.assertIn("first note", records1[1])
+-        self.assertIn("initial", records1[2])
++        ctx = _meta.legacy_context(self.root)
++        events1 = _meta.history("bk0001", project_context=ctx)
++        self.assertEqual(len(events1), 4)
++        self.assertEqual(events1[-1]["message"], "second note")
++        self.assertEqual(events1[-2]["message"], "first note")
++        self.assertIn("initial", events1[1]["message"])
+ 
+-        text2 = f2.read_text(encoding="utf-8")
+-        records2 = _meta.history_records(text2).records
+-        self.assertEqual(len(records2), 3)
+-        self.assertIn("second note", records2[0])
+-        self.assertIn("first note", records2[1])
+-        self.assertIn("initial", records2[2])
++        events2 = _meta.history("bk0002", project_context=ctx)
++        self.assertEqual(len(events2), 4)
++        self.assertEqual(events2[-1]["message"], "second note")
++        self.assertEqual(events2[-2]["message"], "first note")
++        self.assertIn("initial", events2[1]["message"])
+ 
++        text1 = f1.read_text(encoding="utf-8")
++        text2 = f2.read_text(encoding="utf-8")
+         norm1 = _normalize_for_parity(
+             text1.replace("bk0001", "bkXXXX").replace("item 1", "item X")
+         )
+@@ -380,34 +387,28 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+             text2.replace("bk0002", "bkXXXX").replace("item 2", "item X")
+         )
+         self.assertEqual(norm1, norm2)
++        self.assertEqual(
++            _normalize_events_for_parity(events1),
++            _normalize_events_for_parity(events2),
++        )
+ 
+     def test_c_same_status_defaulted_message_twice_deduplicates_status_spelling(
+         self,
+     ) -> None:
+         """(c) Same-status writes with defaulted message deduplicate on --status spelling."""
+-        f1 = (
+-            self.root
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "open"
+-            / "20260901-demo-01-bk0001-item-1.backlog.md"
+-        )
+-        f1.write_text(
+-            RecordBuilder().backlog(
+-                id6="bk0001",
+-                status="open",
+-                set="demo",
+-                priority="high",
+-                work_kind="feature",
+-                summary="item 1",
+-                when="2026-09-01",
+-                history=["- 2026-09-01 created (tester): initial"],
+-                body="Prose body",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        f1 = RecordBuilder(self.root).backlog(
++            id6="bk0001",
++            status="open",
++            set="demo",
++            priority="high",
++            work_kind="feature",
++            summary="item 1",
++            when="2026-09-01",
++            slug="item-1",
++            history=["- 2026-09-01 created (tester): initial"],
++            body="Prose body",
+         )
++        assert isinstance(f1, Path)
+ 
+         for _ in range(2):
+             with (
+@@ -428,39 +429,28 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+                 )
+             self.assertEqual(rc, 0)
+ 
+-        text1 = f1.read_text(encoding="utf-8")
+-        records1 = _meta.history_records(text1).records
++        events1 = _meta.history("bk0001", project_context=_meta.legacy_context(self.root))
+         self.assertEqual(
+-            len(records1), 2, f"Expected exactly 2 records, found: {records1}"
++            len(events1), 3, f"Expected exactly 3 events, found: {events1}"
+         )
+-        self.assertIn("status -> open", records1[0])
+-        self.assertIn("initial", records1[1])
++        self.assertIn("status -> open", events1[-1]["message"])
++        self.assertIn("initial", events1[1]["message"])
+ 
+     def test_d_genuine_transition_then_repeat_deduplicates(self) -> None:
+         """(d) Genuine transition followed by an identical repeat records transition and suppresses repeat."""
+-        f1 = (
+-            self.root
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "open"
+-            / "20260901-demo-01-bk0001-item-1.backlog.md"
+-        )
+-        f1.write_text(
+-            RecordBuilder().backlog(
+-                id6="bk0001",
+-                status="open",
+-                set="demo",
+-                priority="high",
+-                work_kind="feature",
+-                summary="item 1",
+-                when="2026-09-01",
+-                history=["- 2026-09-01 created (tester): initial"],
+-                body="Prose body",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        f1 = RecordBuilder(self.root).backlog(
++            id6="bk0001",
++            status="open",
++            set="demo",
++            priority="high",
++            work_kind="feature",
++            summary="item 1",
++            when="2026-09-01",
++            slug="item-1",
++            history=["- 2026-09-01 created (tester): initial"],
++            body="Prose body",
+         )
++        assert isinstance(f1, Path)
+         _write_conforming_plan(self.root, backlog_id6="bk0001")
+ 
+         with (
+@@ -507,42 +497,32 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+             )
+         self.assertEqual(rc2, 0)
+ 
+-        text = moved.read_text(encoding="utf-8")
+-        records = _meta.history_records(text).records
++        events = _meta.history("bk0001", project_context=_meta.legacy_context(self.root))
+         self.assertEqual(
+-            len(records),
+-            2,
+-            f"Expected 2 records (transition + initial), found: {records}",
++            len(events),
++            3,
++            f"Expected 3 events (create + initial + transition), found: {events}",
+         )
+-        self.assertIn("graduated (aw backlog): carrier handed off", records[0])
+-        self.assertIn("initial", records[1])
++        self.assertEqual(events[-1]["op"], "transition")
++        self.assertEqual(events[-1]["to"], "graduated")
++        self.assertEqual(events[-1]["message"], "carrier handed off")
++        self.assertIn("initial", events[1]["message"])
+ 
+     def test_e_f03_indented_prose_fixture_fails_safe_writes_record(self) -> None:
+-        """(e) F-03 indented prose fixture fails safe and writes the record so the history block is not empty."""
+-        f1 = (
+-            self.root
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "open"
+-            / "20260901-demo-01-bk0001-item-1.backlog.md"
+-        )
+-        # Indented history line: seen by attention, but _prior_history_records returns []
+-        f1.write_text(
+-            RecordBuilder().backlog(
+-                id6="bk0001",
+-                status="open",
+-                set="demo",
+-                priority="high",
+-                work_kind="feature",
+-                summary="item 1",
+-                when="2026-09-01",
+-                history=[],
+-                body="    - 2026-10-02 same-status (aw backlog): metadata only\n\nProse body",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        """(e) F-03 indented prose fixture fails safe and writes the record so the history log records it."""
++        f1 = RecordBuilder(self.root).backlog(
++            id6="bk0001",
++            status="open",
++            set="demo",
++            priority="high",
++            work_kind="feature",
++            summary="item 1",
++            when="2026-09-01",
++            slug="item-1",
++            history=[],
++            body="    - 2026-10-02 same-status (aw backlog): metadata only\n\nProse body",
+         )
++        assert isinstance(f1, Path)
+ 
+         with (
+             contextlib.redirect_stdout(io.StringIO()),
+@@ -564,45 +544,35 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+             )
+         self.assertEqual(rc, 0)
+ 
+-        text = f1.read_text(encoding="utf-8")
+-        # Ensure the record was written at column 0 and history section is not empty
+-        records = [
+-            ln
+-            for ln in text.splitlines()
+-            if ln.startswith("- ") and "same-status" in ln
++        events = _meta.history("bk0001", project_context=_meta.legacy_context(self.root))
++        notes = [
++            ev
++            for ev in events
++            if ev.get("op") == "note" and ev.get("message") == "metadata only"
+         ]
+         self.assertGreaterEqual(
+-            len(records),
++            len(notes),
+             1,
+-            f"Expected column-0 record to be written, file content:\n{text}",
++            f"Expected note event to be written in metadata log, events:\n{events}",
+         )
+ 
+     def test_f_sidecar_behavior_suppressed_call_adds_no_line(self) -> None:
+-        """(f) Sidecar activity log appends on recorded call and does NOT append on suppressed call."""
+-        f1 = (
+-            self.root
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "open"
+-            / "20260901-demo-01-bk0001-item-1.backlog.md"
+-        )
+-        f1.write_text(
+-            RecordBuilder().backlog(
+-                id6="bk0001",
+-                status="open",
+-                set="demo",
+-                priority="high",
+-                work_kind="feature",
+-                summary="item 1",
+-                when="2026-09-01",
+-                history=["- 2026-09-01 created (tester): initial"],
+-                body="Prose body",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        """(f) Per-artifact metadata log appends on recorded call and does NOT append on suppressed call."""
++        f1 = RecordBuilder(self.root).backlog(
++            id6="bk0001",
++            status="open",
++            set="demo",
++            priority="high",
++            work_kind="feature",
++            summary="item 1",
++            when="2026-09-01",
++            slug="item-1",
++            history=["- 2026-09-01 created (tester): initial"],
++            body="Prose body",
+         )
+-        sidecar = self.root / ".aw" / "records" / "history.jsonl"
++        assert isinstance(f1, Path)
++        meta_log = self.root / ".aw" / "records" / "meta" / "bk0001.jsonl"
++        initial_count = len(meta_log.read_text(encoding="utf-8").splitlines())
+ 
+         # Recorded call 1
+         with (
+@@ -624,10 +594,10 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+                 ]
+             )
+         self.assertEqual(rc1, 0)
+-        self.assertTrue(sidecar.exists())
+-        lines1 = sidecar.read_text(encoding="utf-8").splitlines()
++        self.assertTrue(meta_log.exists())
++        lines1 = meta_log.read_text(encoding="utf-8").splitlines()
+         count1 = len(lines1)
+-        self.assertGreaterEqual(count1, 1)
++        self.assertEqual(count1, initial_count + 1)
+ 
+         # Suppressed call 2 (identical repeat)
+         with (
+@@ -649,9 +619,9 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+                 ]
+             )
+         self.assertEqual(rc2, 0)
+-        lines2 = sidecar.read_text(encoding="utf-8").splitlines()
++        lines2 = meta_log.read_text(encoding="utf-8").splitlines()
+         self.assertEqual(
+-            len(lines2), count1, "Sidecar must not grow on suppressed call"
++            len(lines2), count1, "Metadata log must not grow on suppressed call"
+         )
+ 
+         # Recorded call 3 (different message)
+@@ -674,9 +644,9 @@ class BacklogHistoryDedupParityTests(unittest.TestCase):
+                 ]
+             )
+         self.assertEqual(rc3, 0)
+-        lines3 = sidecar.read_text(encoding="utf-8").splitlines()
++        lines3 = meta_log.read_text(encoding="utf-8").splitlines()
+         self.assertEqual(
+             len(lines3),
+             count1 + 1,
+-            "Sidecar must grow by 1 on recorded call with new message",
++            "Metadata log must grow by 1 on recorded call with new message",
+         )
+diff --git a/tests/test_backlog_history_empty_rule.py b/tests/test_backlog_history_empty_rule.py
+index 2209ab935..3ffa87e85 100644
+--- a/tests/test_backlog_history_empty_rule.py
++++ b/tests/test_backlog_history_empty_rule.py
+@@ -30,37 +30,61 @@ def _capture_cli(argv: list[str]) -> tuple[int, str, str]:
+     return code if code is not None else 0, out.getvalue(), err.getvalue()
+ 
+ 
+-def test_case_a_conformant_item_yields_no_history_empty():
++def _legacy_backlog(
++    *,
++    id6: str,
++    summary: str,
++    history_section: str,
++) -> str:
++    """Build literal legacy bullet-format backlog text for legacy history-section unit tests."""
++    return (
++        f"# Backlog: {summary}\n\n"
++        f"- Id: {id6}\n"
++        "- Status: open\n"
++        "- Set: demo\n"
++        "- Priority: high\n"
++        "- Work-Kind: feature\n"
++        f"- Summary: {summary}\n\n"
++        f"{history_section}"
++    )
++
++
++def test_case_a_conformant_item_yields_no_history_empty(tmp_path):
+     """Case (a): a conformant item yields no backlog.history-empty."""
+-    text = RecordBuilder().backlog(
++    (tmp_path / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++    (tmp_path / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
++    )
++    p = RecordBuilder(tmp_path).backlog(
+         id6="bkl001",
+         status="open",
+         set="demo",
+         priority="high",
+         work_kind="feature",
+         summary="Conformant item",
++        when="2026-10-12",
++        slug="item",
+         history=["- 2026-10-12 created (aw backlog): initial filing"],
+         body="## Detail\n\nProse.",
+-        text_only=True,
+     )
+-    p = Path(".aw/records/backlog/open/20261012-demo-01-bkl001-item.backlog.md")
+-    drift = backlog.validate_item(p, text)
++    assert isinstance(p, Path)
++    drift = backlog.validate_item(
++        p, p.read_text(encoding="utf-8"), repo_root=tmp_path
++    )
+     history_rules = [d.rule for d in drift if d.rule == "backlog.history-empty"]
+     assert history_rules == []
+ 
+ 
+ def test_case_b_indented_history_only_yields_no_column_zero_detail():
+     """Case (b): heading with only an indented history-shaped line yields it with the 'no column-zero record' detail."""
+-    text = RecordBuilder().backlog(
++    text = _legacy_backlog(
+         id6="bkl002",
+-        status="open",
+-        set="demo",
+-        priority="high",
+-        work_kind="feature",
+         summary="Indented history only",
+-        history=[],
+-        body="  - 2026-10-12 created (aw backlog): initial filing\n\n## Detail\n\nProse.",
+-        text_only=True,
++        history_section=(
++            "## Workflow history\n\n"
++            "  - 2026-10-12 created (aw backlog): initial filing\n\n"
++            "## Detail\n\nProse.\n"
++        ),
+     )
+     p = Path(".aw/records/backlog/open/20261012-demo-01-bkl002-item.backlog.md")
+     drift = backlog.validate_item(p, text)
+@@ -75,16 +99,13 @@ def test_case_b_indented_history_only_yields_no_column_zero_detail():
+ 
+ def test_case_c_blank_lines_then_prose_yields_history_empty():
+     """Case (c): heading with only blank lines then prose yields backlog.history-empty."""
+-    text = RecordBuilder().backlog(
++    text = _legacy_backlog(
+         id6="bkl003",
+-        status="open",
+-        set="demo",
+-        priority="high",
+-        work_kind="feature",
+         summary="Blank lines then prose",
+-        history=[],
+-        body="Prose directly under heading without a record.",
+-        text_only=True,
++        history_section=(
++            "## Workflow history\n\n"
++            "Prose directly under heading without a record.\n"
++        ),
+     )
+     p = Path(".aw/records/backlog/open/20261012-demo-01-bkl003-item.backlog.md")
+     drift = backlog.validate_item(p, text)
+@@ -95,31 +116,19 @@ def test_case_c_blank_lines_then_prose_yields_history_empty():
+ 
+ def test_case_d_no_heading_yields_no_heading_detail_and_differs_from_case_b():
+     """Case (d): no heading yields it with the 'no heading' detail (assert the two details differ)."""
+-    text_d = (
+-        RecordBuilder()
+-        .backlog(
+-            id6="bkl004",
+-            status="open",
+-            set="demo",
+-            priority="high",
+-            work_kind="feature",
+-            summary="No heading",
+-            history=[],
+-            text_only=True,
+-        )
+-        .split("\n\n## ")[0]
+-        + "\n\n## Detail\n\nProse.\n"
+-    )
+-    text_b = RecordBuilder().backlog(
++    text_d = _legacy_backlog(
++        id6="bkl004",
++        summary="No heading",
++        history_section="## Detail\n\nProse.\n",
++    )
++    text_b = _legacy_backlog(
+         id6="bkl002",
+-        status="open",
+-        set="demo",
+-        priority="high",
+-        work_kind="feature",
+         summary="Indented history only",
+-        history=[],
+-        body="  - 2026-10-12 created (aw backlog): initial filing\n\n## Detail\n\nProse.",
+-        text_only=True,
++        history_section=(
++            "## Workflow history\n\n"
++            "  - 2026-10-12 created (aw backlog): initial filing\n\n"
++            "## Detail\n\nProse.\n"
++        ),
+     )
+     p = Path(".aw/records/backlog/open/20261012-demo-01-bkl004-item.backlog.md")
+     drift_d = backlog.validate_item(p, text_d)
+@@ -139,6 +148,10 @@ def test_case_d_no_heading_yields_no_heading_detail_and_differs_from_case_b():
+ def test_case_e_real_writer_item_yields_no_history_empty(tmp_path):
+     """Case (e): an item written by the real writer yields no backlog.history-empty."""
+     repo_root = tmp_path / "repo"
++    (repo_root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++    (repo_root / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
++    )
+     (repo_root / ".aw" / "records" / "backlog" / "open").mkdir(
+         parents=True, exist_ok=True
+     )
+@@ -165,7 +178,9 @@ def test_case_e_real_writer_item_yields_no_history_empty(tmp_path):
+     )
+     assert len(written_files) == 1
+     item_file = written_files[0]
+-    drift = backlog.validate_item(item_file, item_file.read_text(encoding="utf-8"))
++    drift = backlog.validate_item(
++        item_file, item_file.read_text(encoding="utf-8"), repo_root=repo_root
++    )
+     history_rules = [d.rule for d in drift if d.rule == "backlog.history-empty"]
+     assert history_rules == []
+ 
+@@ -173,22 +188,24 @@ def test_case_e_real_writer_item_yields_no_history_empty(tmp_path):
+ def test_case_f_cli_backlog_check(tmp_path):
+     """Case (f): cli.main(['backlog', 'check', ...]) exits nonzero and names the rule for case (b), exits 0 for conformant items."""
+     repo_root = tmp_path / "repo"
++    (repo_root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++    (repo_root / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
++    )
+     open_dir = repo_root / ".aw" / "records" / "backlog" / "open"
+     open_dir.mkdir(parents=True, exist_ok=True)
+ 
+-    # Place case (b) item (indented history line only)
++    # Place case (b) legacy indented-history item
+     b_file = open_dir / "20261012-demo-01-bkl002-case-b.backlog.md"
+     b_file.write_text(
+-        RecordBuilder().backlog(
++        _legacy_backlog(
+             id6="bkl002",
+-            status="open",
+-            set="demo",
+-            priority="high",
+-            work_kind="feature",
+             summary="Indented history only",
+-            history=[],
+-            body="  - 2026-10-12 created (aw backlog): initial filing\n\n## Detail\n\nProse.",
+-            text_only=True,
++            history_section=(
++                "## Workflow history\n\n"
++                "  - 2026-10-12 created (aw backlog): initial filing\n\n"
++                "## Detail\n\nProse.\n"
++            ),
+         ),
+         encoding="utf-8",
+     )
+@@ -196,22 +213,19 @@ def test_case_f_cli_backlog_check(tmp_path):
+     assert code != 0
+     assert "backlog.history-empty" in out or "backlog.history-empty" in err
+ 
+-    # Replace with conformant item
++    # Replace with conformant log-backed item
+     b_file.unlink()
+-    ok_file = open_dir / "20261012-demo-01-bkl001-conformant.backlog.md"
+-    ok_file.write_text(
+-        RecordBuilder().backlog(
+-            id6="bkl001",
+-            status="open",
+-            set="demo",
+-            priority="high",
+-            work_kind="feature",
+-            summary="Conformant item",
+-            history=["- 2026-10-12 created (aw backlog): initial filing"],
+-            body="## Detail\n\nProse.",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    RecordBuilder(repo_root).backlog(
++        id6="bkl001",
++        status="open",
++        set="demo",
++        priority="high",
++        work_kind="feature",
++        summary="Conformant item",
++        when="2026-10-12",
++        slug="conformant",
++        history=["- 2026-10-12 created (aw backlog): initial filing"],
++        body="## Detail\n\nProse.",
+     )
+     code_ok, out_ok, err_ok = _capture_cli(
+         ["backlog", "check", "--dir", str(repo_root)]
+@@ -224,21 +238,23 @@ def test_case_f_cli_backlog_check(tmp_path):
+ def test_case_g_check_engine_backlog_reports_rule(tmp_path):
+     """Case (g): check_engine record type backlog reports the rule for case (b)."""
+     repo_root = tmp_path / "repo"
++    (repo_root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++    (repo_root / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
++    )
+     open_dir = repo_root / ".aw" / "records" / "backlog" / "open"
+     open_dir.mkdir(parents=True, exist_ok=True)
+ 
+     b_file = open_dir / "20261012-demo-01-bkl002-case-b.backlog.md"
+     b_file.write_text(
+-        RecordBuilder().backlog(
++        _legacy_backlog(
+             id6="bkl002",
+-            status="open",
+-            set="demo",
+-            priority="high",
+-            work_kind="feature",
+             summary="Indented history only",
+-            history=[],
+-            body="  - 2026-10-12 created (aw backlog): initial filing\n\n## Detail\n\nProse.",
+-            text_only=True,
++            history_section=(
++                "## Workflow history\n\n"
++                "  - 2026-10-12 created (aw backlog): initial filing\n\n"
++                "## Detail\n\nProse.\n"
++            ),
+         ),
+         encoding="utf-8",
+     )
 diff --git a/tests/test_backlog_log_format.py b/tests/test_backlog_log_format.py
 new file mode 100644
 index 000000000..10b8f3ad2
@@ -33685,6 +35385,1757 @@ index 000000000..10b8f3ad2
 +    assert closed_item.status == "done"
 +    assert closed_item.gate_kind is None
 +    assert closed_item.gate_ref is None
+diff --git a/tests/test_backlog_metadata_duplicate_and_gate_summary.py b/tests/test_backlog_metadata_duplicate_and_gate_summary.py
+index 1bc12dcd8..0bc3daa2d 100644
+--- a/tests/test_backlog_metadata_duplicate_and_gate_summary.py
++++ b/tests/test_backlog_metadata_duplicate_and_gate_summary.py
+@@ -26,26 +26,28 @@ from agent_workflows import backlog
+ from agent_workflows import check_engine
+ from agent_workflows import cli
+ from agent_workflows import doctor
+-from tests.record_builder import RecordBuilder
++from tests.record_builder import RecordBuilder, assert_field
++
++
++def _legacy_bullets(lines: list[str], history: str = "- 2026-10-01 created: note") -> str:
++    """Build literal legacy bullet-format text for duplicate-bullet unit tests (rule 3)."""
++    return "\n".join(lines + ["", "## Workflow history", "", history, ""])
+ 
+ 
+ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
+     def test_duplicate_bullets_six_shapes(self) -> None:
+         p_open = Path(".aw/records/backlog/open/abc123.md")
+-        rb = RecordBuilder()
+ 
+         # 1. Doubled - Status:
+-        text_status = rb.backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="Valid summary",
+-            history=["- 2026-10-01 created: note"],
+-            raw_fields={"Status": "open\n- Status: done"},
+-            text_only=True,
+-        )
++        text_status = _legacy_bullets([
++            "- Id: abc123",
++            "- Status: open",
++            "- Status: done",
++            "- Set: 9rl7cm",
++            "- Priority: low",
++            "- Work-Kind: chore",
++            "- Summary: Valid summary",
++        ])
+         drifts = backlog.validate_item(p_open, text_status)
+         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
+         self.assertEqual(len(repeated), 1)
+@@ -53,17 +55,15 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
+         self.assertIn("2", repeated[0].detail)
+ 
+         # 2. Doubled - Work-Kind:
+-        text_kind = rb.backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="Valid summary",
+-            history=["- 2026-10-01 created: note"],
+-            raw_fields={"Work-Kind": "chore\n- Work-Kind: bug"},
+-            text_only=True,
+-        )
++        text_kind = _legacy_bullets([
++            "- Id: abc123",
++            "- Status: open",
++            "- Set: 9rl7cm",
++            "- Priority: low",
++            "- Work-Kind: chore",
++            "- Work-Kind: bug",
++            "- Summary: Valid summary",
++        ])
+         drifts = backlog.validate_item(p_open, text_kind)
+         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
+         self.assertEqual(len(repeated), 1)
+@@ -71,17 +71,15 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
+         self.assertIn("2", repeated[0].detail)
+ 
+         # 3. One - Kind: plus one - Work-Kind:
+-        text_canon = rb.backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="Valid summary",
+-            history=["- 2026-10-01 created: note"],
+-            raw_fields={"Work-Kind": None, "Kind": "chore\n- Work-Kind: bug"},
+-            text_only=True,
+-        )
++        text_canon = _legacy_bullets([
++            "- Id: abc123",
++            "- Status: open",
++            "- Set: 9rl7cm",
++            "- Priority: low",
++            "- Kind: chore",
++            "- Work-Kind: bug",
++            "- Summary: Valid summary",
++        ])
+         drifts = backlog.validate_item(p_open, text_canon)
+         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
+         self.assertEqual(len(repeated), 1)
+@@ -89,34 +87,32 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
+         self.assertIn("2", repeated[0].detail)
+ 
+         # 4. Doubled - Blocks-Release: agreeing and disagreeing
+-        text_br_agree = rb.backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            raw_fields={"Blocks-Release": "next\n- Blocks-Release: next"},
+-            text_only=True,
+-        )
++        text_br_agree = _legacy_bullets([
++            "- Id: abc123",
++            "- Status: open",
++            "- Set: 9rl7cm",
++            "- Priority: low",
++            "- Work-Kind: chore",
++            "- Summary: A valid summary line",
++            "- Blocks-Release: next",
++            "- Blocks-Release: next",
++        ])
+         drifts = backlog.validate_item(p_open, text_br_agree)
+         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
+         self.assertEqual(len(repeated), 1)
+         self.assertIn("Blocks-Release", repeated[0].detail)
+         self.assertIn("2", repeated[0].detail)
+ 
+-        text_br_disagree = rb.backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            raw_fields={"Blocks-Release": "next\n- Blocks-Release: 1.0.0"},
+-            text_only=True,
+-        )
++        text_br_disagree = _legacy_bullets([
++            "- Id: abc123",
++            "- Status: open",
++            "- Set: 9rl7cm",
++            "- Priority: low",
++            "- Work-Kind: chore",
++            "- Summary: A valid summary line",
++            "- Blocks-Release: next",
++            "- Blocks-Release: 1.0.0",
++        ])
+         drifts = backlog.validate_item(p_open, text_br_disagree)
+         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
+         self.assertEqual(len(repeated), 1)
+@@ -124,17 +120,15 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
+         self.assertIn("2", repeated[0].detail)
+ 
+         # 5. Doubled - Id:
+-        text_id = rb.backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="Valid summary",
+-            history=["- 2026-10-01 created: note"],
+-            raw_fields={"Id": "abc123\n- Id: def456"},
+-            text_only=True,
+-        )
++        text_id = _legacy_bullets([
++            "- Id: abc123",
++            "- Id: def456",
++            "- Status: open",
++            "- Set: 9rl7cm",
++            "- Priority: low",
++            "- Work-Kind: chore",
++            "- Summary: Valid summary",
++        ])
+         drifts = backlog.validate_item(p_open, text_id)
+         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
+         self.assertEqual(len(repeated), 1)
+@@ -142,52 +136,45 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
+         self.assertIn("2", repeated[0].detail)
+ 
+         # 6. Conformant item
+-        text_ok = rb.backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            text_only=True,
+-        )
++        text_ok = _legacy_bullets([
++            "- Id: abc123",
++            "- Status: open",
++            "- Set: 9rl7cm",
++            "- Priority: low",
++            "- Work-Kind: chore",
++            "- Summary: A valid summary line",
++        ])
+         drifts = backlog.validate_item(p_open, text_ok)
+         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
+         self.assertEqual(repeated, [])
+ 
+     def test_legacy_kind_canonicalization_both_orders(self) -> None:
+         p_open = Path(".aw/records/backlog/open/abc123.md")
+-        rb = RecordBuilder()
+-
+-        text_order1 = rb.backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="Valid summary",
+-            history=["- 2026-10-01 created: note"],
+-            raw_fields={"Work-Kind": None, "Kind": "chore\n- Work-Kind: bug"},
+-            text_only=True,
+-        )
++
++        text_order1 = _legacy_bullets([
++            "- Id: abc123",
++            "- Status: open",
++            "- Set: 9rl7cm",
++            "- Priority: low",
++            "- Kind: chore",
++            "- Work-Kind: bug",
++            "- Summary: Valid summary",
++        ])
+         drifts1 = backlog.validate_item(p_open, text_order1)
+         rep1 = [d for d in drifts1 if d.rule == "backlog.metadata-bullet-repeated"]
+         self.assertEqual(len(rep1), 1)
+         self.assertIn("Work-Kind", rep1[0].detail)
+         self.assertIn("2", rep1[0].detail)
+ 
+-        text_order2 = rb.backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="bug",
+-            summary="Valid summary",
+-            history=["- 2026-10-01 created: note"],
+-            raw_fields={"Work-Kind": "bug\n- Kind: chore"},
+-            text_only=True,
+-        )
++        text_order2 = _legacy_bullets([
++            "- Id: abc123",
++            "- Status: open",
++            "- Set: 9rl7cm",
++            "- Priority: low",
++            "- Work-Kind: bug",
++            "- Kind: chore",
++            "- Summary: Valid summary",
++        ])
+         drifts2 = backlog.validate_item(p_open, text_order2)
+         rep2 = [d for d in drifts2 if d.rule == "backlog.metadata-bullet-repeated"]
+         self.assertEqual(len(rep2), 1)
+@@ -196,177 +183,195 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
+ 
+     def test_sub_bullet_boundary_deliberate_non_finding(self) -> None:
+         p_open = Path(".aw/records/backlog/open/abc123.md")
+-        text = RecordBuilder().backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A summary line",
+-            history=["- 2026-10-01 created: note"],
+-            raw_fields={
+-                "Summary": "A summary line\n  - indented sub bullet\n- Work-Kind: bug"
+-            },
+-            text_only=True,
+-        )
++        text = _legacy_bullets([
++            "- Id: abc123",
++            "- Status: open",
++            "- Set: 9rl7cm",
++            "- Priority: low",
++            "- Work-Kind: chore",
++            "- Summary: A summary line",
++            "  - indented sub bullet",
++            "- Work-Kind: bug",
++        ])
+         drifts = backlog.validate_item(p_open, text)
+         repeated = [d for d in drifts if d.rule == "backlog.metadata-bullet-repeated"]
+         self.assertEqual(repeated, [])
+ 
+     def test_gate_summary_rules(self) -> None:
+-        p_open = Path(".aw/records/backlog/open/abc123.md")
+-        p_done = Path(".aw/records/backlog/done/abc123.md")
+-        p_blocked = Path(".aw/records/backlog/blocked/abc123.md")
+-        rb = RecordBuilder()
+-
+-        # 1. done item with safe Gate-Summary
+-        text_done = rb.backlog(
+-            id6="abc123",
+-            status="done",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            gate_summary="waiting on a ruling",
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            text_only=True,
+-        )
+-        drifts = backlog.validate_item(p_done, text_done)
+-        rules = [d.rule for d in drifts]
+-        self.assertIn("backlog.gate-summary-unexpected", rules)
+-        self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
+-        self.assertNotIn("backlog.gate-unexpected", rules)
+-
+-        # 2. open item with safe Gate-Summary
+-        text_open = rb.backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            gate_summary="waiting on a ruling",
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            text_only=True,
+-        )
+-        drifts = backlog.validate_item(p_open, text_open)
+-        rules = [d.rule for d in drifts]
+-        self.assertIn("backlog.gate-summary-unexpected", rules)
+-        self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
+-        self.assertNotIn("backlog.gate-unexpected", rules)
+-
+-        # 3. blocked item with safe Gate-Summary
+-        text_blocked = rb.backlog(
+-            id6="abc123",
+-            status="blocked",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            gate_kind="date",
+-            gate_ref="2026-10-15",
+-            gate_summary="waiting on a ruling",
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            text_only=True,
+-        )
+-        drifts = backlog.validate_item(p_blocked, text_blocked)
+-        rules = [d.rule for d in drifts]
+-        self.assertNotIn("backlog.gate-summary-unexpected", rules)
+-        self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
+-        self.assertNotIn("backlog.gate-unexpected", rules)
+-        self.assertEqual(drifts, [])
+-
+-        # 4. blocked item with ANSI escape in Gate-Summary
+-        text_ansi = rb.backlog(
+-            id6="abc123",
+-            status="blocked",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            gate_kind="date",
+-            gate_ref="2026-10-15",
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            raw_fields={"Gate-Summary": "bad\x1b[31mred"},
+-            text_only=True,
+-        )
+-        drifts = backlog.validate_item(p_blocked, text_ansi)
+-        rules = [d.rule for d in drifts]
+-        self.assertIn("backlog.gate-descriptive-unsafe", rules)
+-        self.assertNotIn("backlog.gate-summary-unexpected", rules)
+-
+-        # 5. blocked item at exactly 300 characters
+-        safe_300 = "x" * 300
+-        text_300 = rb.backlog(
+-            id6="abc123",
+-            status="blocked",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            gate_kind="date",
+-            gate_ref="2026-10-15",
+-            gate_summary=safe_300,
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            text_only=True,
+-        )
+-        drifts = backlog.validate_item(p_blocked, text_300)
+-        rules = [d.rule for d in drifts]
+-        self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
+-
+-        # 6. blocked item at 301 characters
+-        unsafe_301 = "x" * 301
+-        text_301 = rb.backlog(
+-            id6="abc123",
+-            status="blocked",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            gate_kind="date",
+-            gate_ref="2026-10-15",
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            raw_fields={"Gate-Summary": unsafe_301},
+-            text_only=True,
+-        )
+-        drifts = backlog.validate_item(p_blocked, text_301)
+-        rules = [d.rule for d in drifts]
+-        self.assertIn("backlog.gate-descriptive-unsafe", rules)
+-
+-        # 7. blocked item with control character
+-        text_ctrl = rb.backlog(
+-            id6="abc123",
+-            status="blocked",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            gate_kind="date",
+-            gate_ref="2026-10-15",
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            raw_fields={"Gate-Summary": "line\x00zero"},
+-            text_only=True,
+-        )
+-        drifts = backlog.validate_item(p_blocked, text_ctrl)
+-        rules = [d.rule for d in drifts]
+-        self.assertIn("backlog.gate-descriptive-unsafe", rules)
+-
+-        # 8. done item with unsafe Gate-Summary (both findings reported)
+-        text_done_unsafe = rb.backlog(
+-            id6="abc123",
+-            status="done",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            raw_fields={"Gate-Summary": "bad\x1b[31mred"},
+-            text_only=True,
+-        )
+-        drifts = backlog.validate_item(p_done, text_done_unsafe)
+-        rules = [d.rule for d in drifts]
+-        self.assertIn("backlog.gate-summary-unexpected", rules)
+-        self.assertIn("backlog.gate-descriptive-unsafe", rules)
++        with tempfile.TemporaryDirectory() as td:
++            repo = Path(td)
++            (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++            (repo / ".aw" / "config" / "project.json").write_text(
++                '{"metadata_schema": 2}\n', encoding="utf-8"
++            )
++            rb = RecordBuilder(repo)
++
++            # 1. done item with safe Gate-Summary
++            p_done = rb.backlog(
++                id6="gs0001",
++                status="done",
++                set="9rl7cm",
++                priority="low",
++                work_kind="chore",
++                summary="A valid summary line",
++                gate_summary="waiting on a ruling",
++                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
++            )
++            assert isinstance(p_done, Path)
++            drifts = backlog.validate_item(
++                p_done, p_done.read_text(encoding="utf-8"), repo_root=repo
++            )
++            rules = [d.rule for d in drifts]
++            self.assertIn("backlog.gate-summary-unexpected", rules)
++            self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
++            self.assertNotIn("backlog.gate-unexpected", rules)
++
++            # 2. open item with safe Gate-Summary
++            p_open = rb.backlog(
++                id6="gs0002",
++                status="open",
++                set="9rl7cm",
++                priority="low",
++                work_kind="chore",
++                summary="A valid summary line",
++                gate_summary="waiting on a ruling",
++                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
++            )
++            assert isinstance(p_open, Path)
++            drifts = backlog.validate_item(
++                p_open, p_open.read_text(encoding="utf-8"), repo_root=repo
++            )
++            rules = [d.rule for d in drifts]
++            self.assertIn("backlog.gate-summary-unexpected", rules)
++            self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
++            self.assertNotIn("backlog.gate-unexpected", rules)
++
++            # 3. blocked item with safe Gate-Summary
++            p_blocked = rb.backlog(
++                id6="gs0003",
++                status="blocked",
++                set="9rl7cm",
++                priority="low",
++                work_kind="chore",
++                summary="A valid summary line",
++                gate_kind="date",
++                gate_ref="2026-10-15",
++                gate_summary="waiting on a ruling",
++                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
++            )
++            assert isinstance(p_blocked, Path)
++            drifts = backlog.validate_item(
++                p_blocked, p_blocked.read_text(encoding="utf-8"), repo_root=repo
++            )
++            rules = [d.rule for d in drifts]
++            self.assertNotIn("backlog.gate-summary-unexpected", rules)
++            self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
++            self.assertNotIn("backlog.gate-unexpected", rules)
++            self.assertEqual(drifts, [])
++
++            # 4. blocked item with ANSI escape in Gate-Summary
++            p_ansi = rb.backlog(
++                id6="gs0004",
++                status="blocked",
++                set="9rl7cm",
++                priority="low",
++                work_kind="chore",
++                summary="A valid summary line",
++                gate_kind="date",
++                gate_ref="2026-10-15",
++                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
++                raw_fields={"Gate-Summary": "bad\x1b[31mred"},
++            )
++            assert isinstance(p_ansi, Path)
++            drifts = backlog.validate_item(
++                p_ansi, p_ansi.read_text(encoding="utf-8"), repo_root=repo
++            )
++            rules = [d.rule for d in drifts]
++            self.assertIn("backlog.gate-descriptive-unsafe", rules)
++            self.assertNotIn("backlog.gate-summary-unexpected", rules)
++
++            # 5. blocked item at exactly 300 characters
++            safe_300 = "x" * 300
++            p_300 = rb.backlog(
++                id6="gs0005",
++                status="blocked",
++                set="9rl7cm",
++                priority="low",
++                work_kind="chore",
++                summary="A valid summary line",
++                gate_kind="date",
++                gate_ref="2026-10-15",
++                gate_summary=safe_300,
++                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
++            )
++            assert isinstance(p_300, Path)
++            drifts = backlog.validate_item(
++                p_300, p_300.read_text(encoding="utf-8"), repo_root=repo
++            )
++            rules = [d.rule for d in drifts]
++            self.assertNotIn("backlog.gate-descriptive-unsafe", rules)
++
++            # 6. blocked item at 301 characters
++            unsafe_301 = "x" * 301
++            p_301 = rb.backlog(
++                id6="gs0006",
++                status="blocked",
++                set="9rl7cm",
++                priority="low",
++                work_kind="chore",
++                summary="A valid summary line",
++                gate_kind="date",
++                gate_ref="2026-10-15",
++                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
++                raw_fields={"Gate-Summary": unsafe_301},
++            )
++            assert isinstance(p_301, Path)
++            drifts = backlog.validate_item(
++                p_301, p_301.read_text(encoding="utf-8"), repo_root=repo
++            )
++            rules = [d.rule for d in drifts]
++            self.assertIn("backlog.gate-descriptive-unsafe", rules)
++
++            # 7. blocked item with control character
++            p_ctrl = rb.backlog(
++                id6="gs0007",
++                status="blocked",
++                set="9rl7cm",
++                priority="low",
++                work_kind="chore",
++                summary="A valid summary line",
++                gate_kind="date",
++                gate_ref="2026-10-15",
++                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
++                raw_fields={"Gate-Summary": "line\x00zero"},
++            )
++            assert isinstance(p_ctrl, Path)
++            drifts = backlog.validate_item(
++                p_ctrl, p_ctrl.read_text(encoding="utf-8"), repo_root=repo
++            )
++            rules = [d.rule for d in drifts]
++            self.assertIn("backlog.gate-descriptive-unsafe", rules)
++
++            # 8. done item with unsafe Gate-Summary (both findings reported)
++            p_done_unsafe = rb.backlog(
++                id6="gs0008",
++                status="done",
++                set="9rl7cm",
++                priority="low",
++                work_kind="chore",
++                summary="A valid summary line",
++                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
++                raw_fields={"Gate-Summary": "bad\x1b[31mred"},
++            )
++            assert isinstance(p_done_unsafe, Path)
++            drifts = backlog.validate_item(
++                p_done_unsafe,
++                p_done_unsafe.read_text(encoding="utf-8"),
++                repo_root=repo,
++            )
++            rules = [d.rule for d in drifts]
++            self.assertIn("backlog.gate-summary-unexpected", rules)
++            self.assertIn("backlog.gate-descriptive-unsafe", rules)
+ 
+     def test_remediation_routing(self) -> None:
+         # Chosen rule id: backlog.gate-descriptive-unsafe
+@@ -409,18 +414,28 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
+             self.assertEqual(spec.invariant, "")
+ 
+     def test_live_tree_regression_floor(self) -> None:
+-        text = RecordBuilder().backlog(
+-            id6="abc123",
+-            status="open",
+-            set="9rl7cm",
+-            priority="low",
+-            work_kind="chore",
+-            summary="A valid summary line",
+-            history=["- 2026-10-01 created (aw backlog): A valid summary line"],
+-            text_only=True,
+-        )
+-        p = Path(".aw/records/backlog/open/abc123.md")
+-        self.assertEqual(backlog.validate_item(p, text), [])
++        with tempfile.TemporaryDirectory() as td:
++            repo = Path(td)
++            (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++            (repo / ".aw" / "config" / "project.json").write_text(
++                '{"metadata_schema": 2}\n', encoding="utf-8"
++            )
++            p = RecordBuilder(repo).backlog(
++                id6="abc123",
++                status="open",
++                set="9rl7cm",
++                priority="low",
++                work_kind="chore",
++                summary="A valid summary line",
++                history=["- 2026-10-01 created (aw backlog): A valid summary line"],
++            )
++            assert isinstance(p, Path)
++            self.assertEqual(
++                backlog.validate_item(
++                    p, p.read_text(encoding="utf-8"), repo_root=repo
++                ),
++                [],
++            )
+ 
+         rc = cli.main(["backlog", "check", "--agent"])
+         self.assertEqual(rc, 0)
+@@ -428,23 +443,25 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
+     def test_e2e_producer_blocks_release_duplicate(self) -> None:
+         with tempfile.TemporaryDirectory() as td:
+             root = Path(td)
++            (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++            (root / ".aw" / "config" / "project.json").write_text(
++                '{"metadata_schema": 2}\n', encoding="utf-8"
++            )
+             item_dir = root / ".aw" / "records" / "backlog" / "open"
+             item_dir.mkdir(parents=True)
+             item_path = item_dir / "20261001-9rl7cm-01-prod01-test-item.backlog.md"
+ 
+-            # 1. Direct two-line check
+-            seed_two = RecordBuilder().backlog(
+-                id6="prod01",
+-                status="open",
+-                set="9rl7cm",
+-                priority="low",
+-                work_kind="chore",
+-                summary="Test summary",
+-                history=["- 2026-10-01 created: note"],
+-                raw_fields={"Blocks-Release": "next\n- Blocks-Release:"},
+-                text_only=True,
+-            )
+-            item_path.write_text(seed_two, encoding="utf-8")
++            # 1. Direct two-line check (legacy bullet-format duplicate detection)
++            seed_two = _legacy_bullets([
++                "- Id: prod01",
++                "- Status: open",
++                "- Set: 9rl7cm",
++                "- Priority: low",
++                "- Work-Kind: chore",
++                "- Summary: Test summary",
++                "- Blocks-Release: next",
++                "- Blocks-Release:",
++            ])
+             drifts = backlog.validate_item(item_path, seed_two)
+             rules = [d.rule for d in drifts]
+             self.assertIn("backlog.metadata-bullet-repeated", rules)
+@@ -455,21 +472,21 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
+             self.assertIn("2", repeated_drift.detail)
+ 
+             # 2. Regression check matching F-04:
+-            # Setting --blocks-release on an item carrying a bare/empty '- Blocks-Release:' line
+-            # must replace it in place (via the artifact_meta Blocks-Release write)
+-            # rather than leaving two '- Blocks-Release:' bullets behind.
+-            seed_bare = RecordBuilder().backlog(
++            # Setting --blocks-release on an item carrying a bare/empty Blocks-Release
++            # must replace it cleanly in the metadata log without leaving duplicate lines.
++            log_item_path = RecordBuilder(root).backlog(
+                 id6="prod01",
+                 status="open",
+                 set="9rl7cm",
+                 priority="low",
+                 work_kind="chore",
+                 summary="Test summary",
++                when="2026-10-01",
++                slug="test-item",
+                 blocks_release="",
+                 history=["- 2026-10-01 created: note"],
+-                text_only=True,
+             )
+-            item_path.write_text(seed_bare, encoding="utf-8")
++            assert isinstance(log_item_path, Path)
+             rc = cli.main(
+                 [
+                     "backlog",
+@@ -485,10 +502,11 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
+             )
+             self.assertEqual(rc, 0)
+ 
+-            written_content = item_path.read_text(encoding="utf-8")
+-            self.assertEqual(written_content.count("- Blocks-Release:"), 1)
+-            self.assertIn("- Blocks-Release: next", written_content)
+-            drifts_written = backlog.validate_item(item_path, written_content)
++            assert_field(log_item_path, "blocks_release", "next")
++            written_content = log_item_path.read_text(encoding="utf-8")
++            drifts_written = backlog.validate_item(
++                log_item_path, written_content, repo_root=root
++            )
+             rules_written = [d.rule for d in drifts_written]
+             self.assertNotIn("backlog.metadata-bullet-repeated", rules_written)
+ 
+diff --git a/tests/test_backlog_new_gate_vocabulary.py b/tests/test_backlog_new_gate_vocabulary.py
+index e6ebee905..d3adb54ac 100644
+--- a/tests/test_backlog_new_gate_vocabulary.py
++++ b/tests/test_backlog_new_gate_vocabulary.py
+@@ -24,6 +24,11 @@ from tests.record_builder import assert_field, assert_no_field
+ 
+ def _setup_repo(root: Path) -> Path:
+     subprocess.run(["git", "init", "-q", str(root)], check=True)
++    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++    (root / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
++    )
++    (root / ".aw" / "records" / "backlog" / "open").mkdir(parents=True, exist_ok=True)
+     return root
+ 
+ 
+diff --git a/tests/test_backlog_positional_close_gate.py b/tests/test_backlog_positional_close_gate.py
+index abcc7e4ef..6f971ee06 100644
+--- a/tests/test_backlog_positional_close_gate.py
++++ b/tests/test_backlog_positional_close_gate.py
+@@ -25,25 +25,19 @@ from tests.record_builder import RecordBuilder, assert_field, assert_no_field
+ 
+ def _setup_repo(root: Path) -> Path:
+     """Create a minimal repository structure with planned release."""
++    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++    (root / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
++    )
+     for sub in ("open", "parked", "graduated", "done", "blocked"):
+         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
+-    (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
+-    rel = (
+-        root
+-        / ".aw"
+-        / "records"
+-        / "releases"
+-        / "20260901-rel001-01-rel001-v1.release.md"
+-    )
+-    rel.write_text(
+-        RecordBuilder().release(
+-            version="1.0.0",
+-            id6="rel001",
+-            status="planned",
+-            summary="Test release",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    RecordBuilder(root).release(
++        version="1.0.0",
++        id6="rel001",
++        status="planned",
++        summary="Test release",
++        when="2026-09-01",
++        slug="v1",
+     )
+     return root
+ 
+@@ -61,29 +55,19 @@ def _create_item(
+     extra: dict[str, str] = {}
+     if blocks_release is not None:
+         extra["blocks_release"] = blocks_release
+-    p = (
+-        repo
+-        / ".aw"
+-        / "records"
+-        / "backlog"
+-        / status
+-        / f"20260928-{item_id}-01-{item_id}-test.backlog.md"
+-    )
+-    p.write_text(
+-        RecordBuilder().backlog(
+-            id6=item_id,
+-            status=status,
+-            set=item_id,
+-            priority=priority,
+-            work_kind=work_kind,
+-            summary="Test defect",
+-            when="2026-09-28",
+-            history=["- 2026-09-28 created (tester): initial"],
+-            text_only=True,
+-            **extra,
+-        ),
+-        encoding="utf-8",
++    p = RecordBuilder(repo).backlog(
++        id6=item_id,
++        status=status,
++        set=item_id,
++        priority=priority,
++        work_kind=work_kind,
++        summary="Test defect",
++        when="2026-09-28",
++        slug="test",
++        history=["- 2026-09-28 created (tester): initial"],
++        **extra,
+     )
++    assert isinstance(p, Path)
+     return p
+ 
+ 
+@@ -803,24 +787,15 @@ class TestBacklogPositionalCloseGate(unittest.TestCase):
+                 blocks_release="next",
+             )
+             # Create executed plan for bk0001
+-            plan = (
+-                repo
+-                / ".aw"
+-                / "records"
+-                / "plans"
+-                / "executed"
+-                / "20260928-bk0001-01-pl0001-test.ipd.md"
+-            )
+-            plan.parent.mkdir(parents=True, exist_ok=True)
+-            plan.write_text(
+-                RecordBuilder().plan(
+-                    id6="pl0001",
+-                    status="executed",
+-                    blocks_release="next",
+-                    from_backlog="bk0001",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(repo).plan(
++                id6="pl0001",
++                status="executed",
++                disposition="executed",
++                set="bk0001",
++                when="2026-09-28",
++                slug="test",
++                blocks_release="next",
++                from_backlog="bk0001",
+             )
+             ev_path = repo / ".aw" / "records" / "reviews" / "20260901-test.review.md"
+             ev_path.parent.mkdir(parents=True, exist_ok=True)
+@@ -896,7 +871,7 @@ class TestBacklogPositionalCloseGate(unittest.TestCase):
+             )
+             (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+             (repo / ".aw" / "config" / "project.json").write_text(
+-                '{"cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
++                '{"metadata_schema": 2, "cutovers": {"release_gate_at_rest": "2026-10-01"}}\n',
+                 encoding="utf-8",
+             )
+             _create_item(
+diff --git a/tests/test_backlog_production.py b/tests/test_backlog_production.py
+index 8433e457d..9481fba1e 100644
+--- a/tests/test_backlog_production.py
++++ b/tests/test_backlog_production.py
+@@ -20,6 +20,7 @@ from unittest import mock
+ 
+ from agent_workflows import (
+     agy_runipd,
++    artifact_meta as _meta,
+     cli,
+     oc_runipd,
+     production_checks,
+@@ -30,18 +31,33 @@ from tests.record_builder import RecordBuilder, assert_field
+ _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
+ 
+ 
++def _ensure_schema2(path: Path) -> None:
++    cfg_path = path / ".aw" / "config" / "project.json"
++    cfg_path.parent.mkdir(parents=True, exist_ok=True)
++    data: dict[str, object] = {}
++    if cfg_path.is_file():
++        try:
++            loaded = json.loads(cfg_path.read_text(encoding="utf-8"))
++            if isinstance(loaded, dict):
++                data = loaded
++        except Exception:
++            pass
++    data["metadata_schema"] = 2
++    cfg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
++
++
+ def _make_test_repo(path: Path) -> Path:
+     from tests.repo_template import copy_template_repo
+ 
+     copy_template_repo(path)
++    _ensure_schema2(path)
+     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+-    rel_dir = path / ".aw" / "records" / "releases"
+-    rel_dir.mkdir(parents=True, exist_ok=True)
+-    (rel_dir / "20260901-rel001-01-rel001-v1.release.md").write_text(
+-        RecordBuilder().release(
+-            version="1.0.0", id6="rel001", status="planned", text_only=True
+-        ),
+-        encoding="utf-8",
++    RecordBuilder(path).release(
++        version="1.0.0",
++        id6="rel001",
++        status="planned",
++        when="2026-09-01",
++        slug="v1",
+     )
+     subprocess.run(["git", "add", "."], cwd=path, check=True)
+     subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
+@@ -60,30 +76,25 @@ def _write_backlog_item(
+     priority: str = "high",
+     setid: str | None = None,
+ ) -> Path:
+-    bkl_dir = repo / ".aw" / "records" / "backlog" / status
+-    bkl_dir.mkdir(parents=True, exist_ok=True)
++    _ensure_schema2(repo)
+     eff_set = id6 if setid is None else setid
+-    file_path = bkl_dir / f"20260927-{eff_set}-01-{id6}-{slug}.backlog.md"
+     extra: dict[str, str] = {}
+     if gate:
+         extra["blocks_release"] = gate
+-    valid_id6 = len(id6) == 6 and id6.isalnum() and id6 == id6.lower()
+-    content = RecordBuilder().backlog(
+-        id6=id6 if valid_id6 else "bk0000",
++    p = RecordBuilder(repo).backlog(
++        id6=id6,
+         status=status,
+         set=eff_set,
+         priority=priority,
+         work_kind=work_kind,
+         summary=summary,
+         when="2026-09-27",
++        slug=slug,
+         history=[f"- 2026-09-27 {status} (tester): created item"],
+-        raw_fields=None if valid_id6 else {"Id": id6},
+-        text_only=True,
+         **extra,
+     )
+-    assert isinstance(content, str)
+-    file_path.write_text(content, encoding="utf-8")
+-    return file_path
++    assert isinstance(p, Path)
++    return p
+ 
+ 
+ def _write_conforming_plan(
+@@ -100,9 +111,7 @@ def _write_conforming_plan(
+     dependencies: str = "none",
+     bucket: str = "pending",
+ ) -> Path:
+-    dir_path = repo / ".aw" / "records" / "plans" / bucket
+-    dir_path.mkdir(parents=True, exist_ok=True)
+-    file_path = dir_path / f"20260927-{setid}-{order:02d}-{id6}-test-plan.ipd.md"
++    _ensure_schema2(repo)
+     extra: dict[str, str] = {}
+     if backlog_id6:
+         extra["from_backlog"] = backlog_id6
+@@ -143,20 +152,19 @@ def _write_conforming_plan(
+         "- Size assessment: standard\n"
+         "- Cohesion rationale: not required\n"
+     )
+-    valid_id6 = len(id6) == 6 and id6.isalnum() and id6 == id6.lower()
+     raw_fields: dict[str, str] = {
+         "Concern": f"Test concern for plan {id6}.",
+         "Scope": f"Test scope for plan {id6}.",
+     }
+-    if not valid_id6:
+-        raw_fields["Id"] = id6
+-    content = RecordBuilder().plan(
+-        id6=id6 if valid_id6 else "pl0000",
++    p = RecordBuilder(repo).plan(
++        id6=id6,
+         title=f"Test Plan {id6}",
+         when="2026-09-27",
+         status=status,
++        disposition=bucket,
+         set=setid,
+         order=order,
++        slug="test-plan",
+         scope_paths=scope_paths,
+         highest_e_allocated="01",
+         author="test",
+@@ -166,11 +174,10 @@ def _write_conforming_plan(
+         history=[f"- 2026-09-27 {status} (test): created."],
+         body=plan_body,
+         raw_fields=raw_fields,
+-        text_only=True,
+         **extra,
+     )
+-    file_path.write_text(content, encoding="utf-8")
+-    return file_path
++    assert isinstance(p, Path)
++    return p
+ 
+ 
+ def _patch_host_agent(module, agent_fn):
+@@ -226,6 +233,7 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
+ 
+             # 4. Active plan in baseline (continued output) -> passes under amended rule
+             p_unlinked.unlink()
++            (repo / ".aw" / "records" / "meta" / "pln002.jsonl").unlink(missing_ok=True)
+             findings_dup = production_checks.backlog_graduate_count(
+                 repo, "bkl001", {"pln001"}
+             )
+@@ -381,8 +389,8 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
+             )
+ 
+             # Commit a plan (handoff commit)
+-            plan_path = _write_conforming_plan(repo, id6="pln001", backlog_id6="bkl001")
+-            subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
++            _write_conforming_plan(repo, id6="pln001", backlog_id6="bkl001")
++            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+             subprocess.run(
+                 ["git", "commit", "-qm", "handoff commit"], cwd=repo, check=True
+             )
+@@ -463,15 +471,12 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
+                 when="2026-09-27",
+                 history=["- 2026-09-27 open (tester): created item"],
+             )
+-            rel_dir = repo / ".aw" / "records" / "releases"
+-            (rel_dir / "20260901-rel002-01-rel002-v2.release.md").write_text(
+-                RecordBuilder().release(
+-                    version="2.0.0",
+-                    id6="rel002",
+-                    raw_fields={"Status": "draft"},
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(repo).release(
++                version="2.0.0",
++                id6="rel002",
++                when="2026-09-01",
++                slug="v2",
++                raw_fields={"status": "draft"},
+             )
+             p_mis = _write_conforming_plan(
+                 repo, id6="pmis01", backlog_id6="bkl001", gate="rel002"
+@@ -499,11 +504,12 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
+                 when="2026-09-27",
+                 history=["- 2026-09-27 open (tester): created item"],
+             )
+-            spc_dir = repo / ".aw" / "records" / "specs" / "approved"
+-            spc_dir.mkdir(parents=True, exist_ok=True)
+-            (spc_dir / "20260901-spc001-01-spc001-test.spec.md").write_text(
+-                RecordBuilder().spec(id6="spc001", status="approved", text_only=True),
+-                encoding="utf-8",
++            RecordBuilder(repo).spec(
++                id6="spc001",
++                status="approved",
++                disposition="approved",
++                when="2026-09-01",
++                slug="test",
+             )
+             p_spc = _write_conforming_plan(
+                 repo, id6="pspc01", backlog_id6="bkl002", spec_id6="nosuch"
+@@ -603,7 +609,7 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
+                 host_label="aw oc run",
+             )
+             self.assertTrue(sha)
+-            self.assertEqual(len(paths), 2)
++            self.assertEqual(len(paths), 3)
+             show_body = subprocess.check_output(
+                 ["git", "show", "--name-status", "-M", "--format=%B", "HEAD"],
+                 cwd=repo,
+@@ -661,7 +667,7 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
+                 host_label="aw oc run",
+             )
+             self.assertTrue(sha3)
+-            self.assertEqual(len(paths3), 2)
++            self.assertEqual(len(paths3), 3)
+             show_s3 = subprocess.check_output(
+                 ["git", "show", "--name-status", "-M", "--format=%s", "HEAD"],
+                 cwd=repo,
+@@ -832,8 +838,16 @@ class TestBacklogProductionE07(unittest.TestCase):
+                     bkl_p = bkl_files[0]
+                     self.assertIn("/graduated/", str(bkl_p).replace("\\", "/"))
+                     assert_field(bkl_p, "status", "graduated")
+-                    bkl_txt = bkl_p.read_text(encoding="utf-8")
+-                    self.assertIn("graduated by run run-", bkl_txt)
++                    bkl_events = _meta.history(
++                        "bkl101", project_context=_meta.legacy_context(repo)
++                    )
++                    self.assertTrue(
++                        any(
++                            "graduated by run run-" in (ev.get("message") or "")
++                            for ev in bkl_events
++                        ),
++                        bkl_events,
++                    )
+ 
+                     # Assert generated_next_actions recorded
+                     gen_acts = item.get("generated_next_actions") or []
+@@ -1196,22 +1210,19 @@ class TestBacklogProductionE08(unittest.TestCase):
+                         bkl_file = list(
+                             target.glob(".aw/records/backlog/open/*bkl201*.backlog.md")
+                         )[0]
+-                        bkl_text = RecordBuilder().backlog(
+-                            id6="bkl201",
+-                            status="done",
+-                            blocks_release="next",
+-                            work_kind="feature",
+-                            priority="high",
+-                            summary="Test backlog item",
+-                            when="2026-09-27",
+-                            history=["- 2026-09-27 open (tester): created item"],
+-                            text_only=True,
+-                        )
+-                        done_dir = target / ".aw/records" / "backlog" / "done"
+-                        done_dir.mkdir(parents=True, exist_ok=True)
+-                        bkl_file.unlink()
+-                        (done_dir / bkl_file.name).write_text(
+-                            bkl_text, encoding="utf-8"
++                        _meta.append(
++                            "bkl201",
++                            [
++                                {
++                                    "op": "transition",
++                                    "from": "open",
++                                    "to": "done",
++                                    "path": f"backlog/done/{bkl_file.name}",
++                                    "message": "misbehaving agent closed done",
++                                }
++                            ],
++                            project_context=_meta.legacy_context(target),
++                            actor={"tool": "test"},
+                         )
+                         return 0, "session", rdir / "log.txt", ["cmd"]
+ 
+@@ -1366,13 +1377,12 @@ class TestBacklogProductionE08(unittest.TestCase):
+                         when="2026-09-27",
+                         history=["- 2026-09-27 open (tester): created item"],
+                     )
+-                    spc_dir = repo / ".aw" / "records" / "specs" / "approved"
+-                    spc_dir.mkdir(parents=True, exist_ok=True)
+-                    (spc_dir / "20260901-spc001-01-spc001-test.spec.md").write_text(
+-                        RecordBuilder().spec(
+-                            id6="spc001", status="approved", text_only=True
+-                        ),
+-                        encoding="utf-8",
++                    RecordBuilder(repo).spec(
++                        id6="spc001",
++                        status="approved",
++                        disposition="approved",
++                        when="2026-09-01",
++                        slug="test",
+                     )
+                     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+                     subprocess.run(
+@@ -1545,22 +1555,19 @@ class TestBacklogProductionE08(unittest.TestCase):
+                         bkl_file = list(
+                             target.glob(".aw/records/backlog/open/*bk204a*.backlog.md")
+                         )[0]
+-                        bkl_text = RecordBuilder().backlog(
+-                            id6="bk204a",
+-                            status="done",
+-                            blocks_release="next",
+-                            work_kind="feature",
+-                            priority="high",
+-                            summary="Test backlog item",
+-                            when="2026-09-27",
+-                            history=["- 2026-09-27 open (tester): created item"],
+-                            text_only=True,
+-                        )
+-                        done_dir = target / ".aw/records" / "backlog" / "done"
+-                        done_dir.mkdir(parents=True, exist_ok=True)
+-                        bkl_file.unlink()
+-                        (done_dir / bkl_file.name).write_text(
+-                            bkl_text, encoding="utf-8"
++                        _meta.append(
++                            "bk204a",
++                            [
++                                {
++                                    "op": "transition",
++                                    "from": "open",
++                                    "to": "done",
++                                    "path": f"backlog/done/{bkl_file.name}",
++                                    "message": "misbehaving agent closed done",
++                                }
++                            ],
++                            project_context=_meta.legacy_context(target),
++                            actor={"tool": "test"},
+                         )
+                         return 0, "session", rdir / "log.txt", ["cmd"]
+ 
+@@ -1695,13 +1702,12 @@ class TestBacklogProductionE09(unittest.TestCase):
+                         when="2026-09-27",
+                         history=["- 2026-09-27 open (tester): created item"],
+                     )
+-                    spc_dir = repo / ".aw" / "records" / "specs" / "approved"
+-                    spc_dir.mkdir(parents=True, exist_ok=True)
+-                    (spc_dir / "20260901-spc001-01-spc001-test.spec.md").write_text(
+-                        RecordBuilder().spec(
+-                            id6="spc001", status="approved", text_only=True
+-                        ),
+-                        encoding="utf-8",
++                    RecordBuilder(repo).spec(
++                        id6="spc001",
++                        status="approved",
++                        disposition="approved",
++                        when="2026-09-01",
++                        slug="test",
+                     )
+                     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+                     subprocess.run(
+diff --git a/tests/test_backlog_set_adapter.py b/tests/test_backlog_set_adapter.py
+index e500c9422..1256d9e84 100644
+--- a/tests/test_backlog_set_adapter.py
++++ b/tests/test_backlog_set_adapter.py
+@@ -26,6 +26,7 @@ import unittest
+ from contextlib import redirect_stderr, redirect_stdout
+ from pathlib import Path
+ 
++from agent_workflows import artifact_meta as _meta
+ from agent_workflows import backlog, runner_shared
+ from tests.record_builder import RecordBuilder, assert_field
+ 
+@@ -47,6 +48,10 @@ class BacklogSetAdapterTests(unittest.TestCase):
+             cwd=self.tmp,
+             check=True,
+         )
++        (self.tmp / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++        (self.tmp / ".aw" / "config" / "project.json").write_text(
++            '{"metadata_schema": 2}\n', encoding="utf-8"
++        )
+ 
+     def _create_item(
+         self,
+@@ -62,29 +67,26 @@ class BacklogSetAdapterTests(unittest.TestCase):
+         body_extra: str = "",
+     ) -> Path:
+         target_repo = repo or self.tmp
+-        bk_dir = target_repo / ".aw" / "records" / "backlog" / status
+-        bk_dir.mkdir(parents=True, exist_ok=True)
+-        p = bk_dir / f"20261009-{id6}-{slug}.md"
+         extra: dict[str, str] = {}
+         if blocks_release:
+             extra["blocks_release"] = blocks_release
+         body = "## Description\nFixture description"
+         if body_extra.strip():
+             body = f"{body_extra.strip()}\n\n{body}"
+-        text = RecordBuilder().backlog(
++        p = RecordBuilder(target_repo).backlog(
+             id6=id6,
+             status=status,
+             work_kind=work_kind,
+             priority=priority,
+             set=setid,
++            slug=slug,
+             summary=f"Backlog item {id6}",
+             when="2026-10-09",
+             history=[f"- 2026-10-09 {status} (tester): initial"],
+             body=body,
+-            text_only=True,
+             **extra,
+         )
+-        p.write_text(text, encoding="utf-8")
++        assert isinstance(p, Path)
+         subprocess.run(["git", "add", "-A"], cwd=target_repo, check=True)
+         subprocess.run(
+             ["git", "commit", "-m", f"add {id6}"], cwd=target_repo, check=True
+@@ -99,22 +101,21 @@ class BacklogSetAdapterTests(unittest.TestCase):
+         from_backlog: str = "bk0001",
+         blocks_release: str = "next",
+     ) -> Path:
+-        plan_dir = repo / ".aw" / "records" / "plans" / "executed"
+-        plan_dir.mkdir(parents=True, exist_ok=True)
+-        p = plan_dir / f"20261009-testset-01-{id6}-plan.ipd.md"
+-        text = RecordBuilder().plan(
++        p = RecordBuilder(repo).plan(
+             title=f"Plan {id6}",
+             id6=id6,
+             status="executed",
++            disposition="executed",
+             set="testset",
++            when="2026-10-09",
++            slug="plan",
+             from_backlog=from_backlog,
+             blocks_release=blocks_release,
+             scope_paths="tests/test_backlog_set_adapter.py",
+             history=["- 2026-10-09 executed (tester): finished"],
+             body="## Goal\nDone",
+-            text_only=True,
+         )
+-        p.write_text(text, encoding="utf-8")
++        assert isinstance(p, Path)
+         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+         subprocess.run(
+             ["git", "commit", "-m", f"add executed plan {id6}"], cwd=repo, check=True
+@@ -137,14 +138,7 @@ class BacklogSetAdapterTests(unittest.TestCase):
+             rc = backlog.run_set(args)
+ 
+         self.assertEqual(rc, 0, f"Expected rc=0, got {rc}: {err.getvalue()}")
+-        dest = (
+-            self.tmp
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "done"
+-            / "20261009-sh0001-fixture.md"
+-        )
++        dest = self.tmp / ".aw" / "records" / "backlog" / "done" / p.name
+         self.assertTrue(dest.is_file(), f"Destination not found: {dest}")
+         assert_field(dest, "status", "done")
+ 
+@@ -164,19 +158,12 @@ class BacklogSetAdapterTests(unittest.TestCase):
+             rc = backlog.run_set(args)
+ 
+         self.assertEqual(rc, 0, f"Expected rc=0, got {rc}: {err.getvalue()}")
+-        dest = (
+-            self.tmp
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "done"
+-            / "20261009-sh0002-fixture.md"
+-        )
++        dest = self.tmp / ".aw" / "records" / "backlog" / "done" / p.name
+         self.assertTrue(dest.is_file(), f"Destination not found: {dest}")
+ 
+     def test_recorded_actor_defaults_to_aw_backlog(self) -> None:
+         """History entries stamp (aw backlog) when actor is not explicitly specified."""
+-        self._create_item(id6="sh0003", status="open")
++        p = self._create_item(id6="sh0003", status="open")
+         args = argparse.Namespace(
+             path="sh0003",
+             status="done",
+@@ -190,16 +177,11 @@ class BacklogSetAdapterTests(unittest.TestCase):
+             rc = backlog.run_set(args)
+ 
+         self.assertEqual(rc, 0, f"Expected rc=0, got {rc}: {err.getvalue()}")
+-        dest = (
+-            self.tmp
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "done"
+-            / "20261009-sh0003-fixture.md"
+-        )
+-        content = dest.read_text(encoding="utf-8")
+-        self.assertIn("(aw backlog): verified actor stamp", content)
++        dest = self.tmp / ".aw" / "records" / "backlog" / "done" / p.name
++        self.assertTrue(dest.is_file(), f"Destination not found: {dest}")
++        events = _meta.history("sh0003", project_context=_meta.legacy_context(self.tmp))
++        self.assertEqual(events[-1]["actor"]["tool"], "aw backlog")
++        self.assertEqual(events[-1]["message"], "verified actor stamp")
+ 
+     def test_gate_dir_splits_gate_root_from_write_root(self) -> None:
+         """--gate-dir evaluates release gates against gate_root while relocating in repo_root."""
+@@ -216,8 +198,12 @@ class BacklogSetAdapterTests(unittest.TestCase):
+             cwd=gate_repo,
+             check=True,
+         )
++        (gate_repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++        (gate_repo / ".aw" / "config" / "project.json").write_text(
++            '{"metadata_schema": 2}\n', encoding="utf-8"
++        )
+ 
+-        self._create_item(
++        p = self._create_item(
+             id6="gt0001",
+             status="graduated",
+             blocks_release="next",
+@@ -256,14 +242,7 @@ class BacklogSetAdapterTests(unittest.TestCase):
+             rc_ok = backlog.run_set(args_success)
+         self.assertEqual(rc_ok, 0, f"Expected rc=0, got {rc_ok}: {err.getvalue()}")
+ 
+-        dest = (
+-            self.tmp
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "done"
+-            / "20261009-gt0001-fixture.md"
+-        )
++        dest = self.tmp / ".aw" / "records" / "backlog" / "done" / p.name
+         self.assertTrue(dest.is_file(), f"Destination not found in lane repo: {dest}")
+         self.assertFalse(
+             (gate_repo / ".aw" / "records" / "backlog" / "done").exists(),
+@@ -325,8 +304,8 @@ class BacklogSetAdapterTests(unittest.TestCase):
+ 
+     def test_setid_multi_selector_updates_all_matches(self) -> None:
+         """A multi-match setid updates every matching item in the set."""
+-        self._create_item(id6="mm0001", setid="multiset", status="open")
+-        self._create_item(id6="mm0002", setid="multiset", status="open")
++        p1 = self._create_item(id6="mm0001", setid="multiset", status="open")
++        p2 = self._create_item(id6="mm0002", setid="multiset", status="open")
+ 
+         args = argparse.Namespace(
+             path="multiset",
+@@ -341,22 +320,8 @@ class BacklogSetAdapterTests(unittest.TestCase):
+             rc = backlog.run_set(args)
+         self.assertEqual(rc, 0, f"Expected rc=0: {err.getvalue()}")
+ 
+-        dest1 = (
+-            self.tmp
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "done"
+-            / "20261009-mm0001-fixture.md"
+-        )
+-        dest2 = (
+-            self.tmp
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "done"
+-            / "20261009-mm0002-fixture.md"
+-        )
++        dest1 = self.tmp / ".aw" / "records" / "backlog" / "done" / p1.name
++        dest2 = self.tmp / ".aw" / "records" / "backlog" / "done" / p2.name
+         self.assertTrue(dest1.is_file(), f"First item not moved: {dest1}")
+         self.assertTrue(dest2.is_file(), f"Second item not moved: {dest2}")
+ 
+@@ -391,14 +356,7 @@ class BacklogSetAdapterTests(unittest.TestCase):
+             run_checked=runner_run_checked,
+         )
+         self.assertEqual(rc, 0, f"close_backlog_item failed: {output}")
+-        dest = (
+-            self.tmp
+-            / ".aw"
+-            / "records"
+-            / "backlog"
+-            / "done"
+-            / "20261009-rs0001-fixture.md"
+-        )
++        dest = self.tmp / ".aw" / "records" / "backlog" / "done" / item.name
+         self.assertTrue(dest.is_file(), f"Item not moved to done: {dest}")
+ 
+ 
+diff --git a/tests/test_backlog_transition_authority.py b/tests/test_backlog_transition_authority.py
+index e8419c8b8..7194f662e 100644
+--- a/tests/test_backlog_transition_authority.py
++++ b/tests/test_backlog_transition_authority.py
+@@ -29,6 +29,9 @@ def _setup_repo(root: Path) -> Path:
+     (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
+     (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+     (root / ".aw" / "config" / "config.json").write_text("{}", encoding="utf-8")
++    (root / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
++    )
+     return root
+ 
+ 
+@@ -44,29 +47,19 @@ def _create_item(
+     extra: dict[str, str] = {}
+     if blocks_release is not None:
+         extra["blocks_release"] = blocks_release
+-    p = (
+-        repo
+-        / ".aw"
+-        / "records"
+-        / "backlog"
+-        / status
+-        / f"20261007-{item_id}-01-{item_id}-test.backlog.md"
+-    )
+-    p.write_text(
+-        RecordBuilder().backlog(
+-            id6=item_id,
+-            status=status,
+-            set=item_id,
+-            priority="low",
+-            work_kind=work_kind,
+-            summary=f"Test defect {item_id}",
+-            when="2026-10-07",
+-            history=[f"- 2026-10-07 created (tester): Test defect {item_id}"],
+-            text_only=True,
+-            **extra,
+-        ),
+-        encoding="utf-8",
++    p = RecordBuilder(repo).backlog(
++        id6=item_id,
++        status=status,
++        set=item_id,
++        priority="low",
++        work_kind=work_kind,
++        summary=f"Test defect {item_id}",
++        when="2026-10-07",
++        slug="test",
++        history=[f"- 2026-10-07 created (tester): Test defect {item_id}"],
++        **extra,
+     )
++    assert isinstance(p, Path)
+     return p
+ 
+ 
+@@ -80,9 +73,6 @@ def _write_conforming_plan(
+ ) -> Path:
+     """Write a fully-conforming plan citing the backlog item."""
+     target_dir = "executed" if status == "executed" else "pending"
+-    plan_dir = repo / ".aw" / "records" / "plans" / target_dir
+-    plan_dir.mkdir(parents=True, exist_ok=True)
+-    p = plan_dir / f"20260901-{set_id}-01-{id6}-plan.ipd.md"
+     exec_state = "performed" if status == "executed" else "pending"
+     val_result = "pass" if status == "executed" else "pending"
+     plan_body = (
+@@ -118,31 +108,30 @@ def _write_conforming_plan(
+         "- Size assessment: standard\n"
+         "- Cohesion rationale: not required\n"
+     )
+-    p.write_text(
+-        RecordBuilder().plan(
+-            id6=id6,
+-            title=f"Plan {id6}",
+-            when="2026-09-01",
+-            status=status,
+-            work_kind="chore",
+-            priority="medium",
+-            set=set_id,
+-            order=1,
+-            from_backlog=backlog_id6,
+-            scope_paths="README.md",
+-            highest_e_allocated="01",
+-            author="test",
+-            item_dependencies="none",
+-            history=[f"- 2026-09-01 {status} (test): created"],
+-            body=plan_body,
+-            raw_fields={
+-                "Concern": "Test concern.",
+-                "Scope": "Test scope.",
+-            },
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    p = RecordBuilder(repo).plan(
++        id6=id6,
++        title=f"Plan {id6}",
++        when="2026-09-01",
++        status=status,
++        disposition=target_dir,
++        work_kind="chore",
++        priority="medium",
++        set=set_id,
++        order=1,
++        slug="plan",
++        from_backlog=backlog_id6,
++        scope_paths="README.md",
++        highest_e_allocated="01",
++        author="test",
++        item_dependencies="none",
++        history=[f"- 2026-09-01 {status} (test): created"],
++        body=plan_body,
++        raw_fields={
++            "Concern": "Test concern.",
++            "Scope": "Test scope.",
++        },
+     )
++    assert isinstance(p, Path)
+     return p
+ 
+ 
+diff --git a/tests/test_backlog_transition_gate.py b/tests/test_backlog_transition_gate.py
+index ecb7a5196..a9f211f36 100644
+--- a/tests/test_backlog_transition_gate.py
++++ b/tests/test_backlog_transition_gate.py
+@@ -27,25 +27,19 @@ from tests.record_builder import RecordBuilder, assert_field
+ 
+ def _setup_repo(root: Path) -> Path:
+     """Create a minimal repository structure with backlog and releases trees."""
++    (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++    (root / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
++    )
+     for sub in ("open", "parked", "graduated", "done", "blocked"):
+         (root / ".aw" / "records" / "backlog" / sub).mkdir(parents=True, exist_ok=True)
+-    (root / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
+-    rel = (
+-        root
+-        / ".aw"
+-        / "records"
+-        / "releases"
+-        / "20260901-rel001-01-rel001-v1.release.md"
+-    )
+-    rel.write_text(
+-        RecordBuilder().release(
+-            version="1.0.0",
+-            id6="rel001",
+-            status="planned",
+-            summary="Test release",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    RecordBuilder(root).release(
++        version="1.0.0",
++        id6="rel001",
++        status="planned",
++        summary="Test release",
++        when="2026-09-01",
++        slug="v1",
+     )
+     # Specs tree for case (e) non-backlog test
+     for sub in (
+@@ -70,29 +64,24 @@ def _write_conforming_plan(
+     backlog_id6: str = "bk0001",
+     set_id: str = "demo",
+ ) -> Path:
+-    plan_dir = repo / ".aw" / "records" / "plans" / "pending"
+-    plan_dir.mkdir(parents=True, exist_ok=True)
+-    p = plan_dir / f"20260901-{set_id}-01-{id6}-plan.ipd.md"
+-    p.write_text(
+-        RecordBuilder().plan(
+-            title=f"Plan {id6}",
+-            when="2026-09-01",
+-            plan_role="child",
+-            status="to-review",
+-            work_kind="chore",
+-            priority="medium",
+-            set=set_id,
+-            order=1,
+-            id6=id6,
+-            from_backlog=backlog_id6,
+-            scope_paths="README.md",
+-            author="test",
+-            item_dependencies="none",
+-            history=["- 2026-09-01 to-review (test): created"],
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    p = RecordBuilder(repo).plan(
++        title=f"Plan {id6}",
++        when="2026-09-01",
++        plan_role="child",
++        status="to-review",
++        work_kind="chore",
++        priority="medium",
++        set=set_id,
++        order=1,
++        slug="plan",
++        id6=id6,
++        from_backlog=backlog_id6,
++        scope_paths="README.md",
++        author="test",
++        item_dependencies="none",
++        history=["- 2026-09-01 to-review (test): created"],
+     )
++    assert isinstance(p, Path)
+     return p
+ 
+ 
+@@ -115,30 +104,20 @@ def _create_item(
+     raw_fields = {"status": raw_status} if raw_status is not None else None
+     # Normalize directory based on canonical status
+     dir_name = status.lower()
+-    p = (
+-        repo
+-        / ".aw"
+-        / "records"
+-        / "backlog"
+-        / dir_name
+-        / f"20261001-{item_id}-01-{item_id}-test.backlog.md"
+-    )
+-    p.write_text(
+-        RecordBuilder().backlog(
+-            id6=item_id,
+-            status=dir_name,
+-            set=item_id,
+-            priority=priority,
+-            work_kind=work_kind,
+-            summary="Test item",
+-            when="2026-10-01",
+-            history=[f"- 2026-10-01 created (tester): initial {status}"],
+-            raw_fields=raw_fields,
+-            text_only=True,
+-            **extra,
+-        ),
+-        encoding="utf-8",
++    p = RecordBuilder(repo).backlog(
++        id6=item_id,
++        status=dir_name,
++        set=item_id,
++        priority=priority,
++        work_kind=work_kind,
++        summary="Test item",
++        when="2026-10-01",
++        slug="test",
++        history=[f"- 2026-10-01 created (tester): initial {status}"],
++        raw_fields=raw_fields,
++        **extra,
+     )
++    assert isinstance(p, Path)
+     return p
+ 
+ 
+@@ -507,24 +486,16 @@ class TestBacklogTransitionGate(unittest.TestCase):
+         """Case (e): Spec transition permitted by its own table succeeds, proving record_type gating."""
+         with tempfile.TemporaryDirectory() as tmp:
+             repo = _setup_repo(Path(tmp))
+-            spec_file = (
+-                repo
+-                / ".aw"
+-                / "records"
+-                / "specs"
+-                / "draft"
+-                / "20261001-spec01-01-spec01-test.spec.md"
+-            )
+-            spec_file.write_text(
+-                RecordBuilder().spec(
+-                    title="Test Spec",
+-                    id6="spec01",
+-                    status="draft",
+-                    history=["- 2026-10-01 draft (tester): initial"],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            spec_file = RecordBuilder(repo).spec(
++                title="Test Spec",
++                id6="spec01",
++                status="draft",
++                disposition="draft",
++                when="2026-10-01",
++                slug="test",
++                history=["- 2026-10-01 draft (tester): initial"],
+             )
++            assert isinstance(spec_file, Path)
+ 
+             out, err = io.StringIO(), io.StringIO()
+             with redirect_stdout(out), redirect_stderr(err):
 diff --git a/tests/test_blocks_release_reader_bounding.py b/tests/test_blocks_release_reader_bounding.py
 index ffee495fd..eb92f1e0f 100644
 --- a/tests/test_blocks_release_reader_bounding.py
@@ -34286,6 +37737,785 @@ index ffee495fd..eb92f1e0f 100644
              self.assertFalse(any("done01" in loc for loc in finding_locs))
              # item_ctrl IS flagged because it was closed without handoff/satisfaction
              self.assertTrue(any("done02" in loc for loc in finding_locs))
+diff --git a/tests/test_budget_only_combined_red_e2e.py b/tests/test_budget_only_combined_red_e2e.py
+index b3e348776..6101580f4 100644
+--- a/tests/test_budget_only_combined_red_e2e.py
++++ b/tests/test_budget_only_combined_red_e2e.py
+@@ -21,7 +21,7 @@ from unittest import mock
+ 
+ from agent_workflows import agy_runipd, oc_runipd, runner_shared
+ from tests import support
+-from tests.test_oc_runipd import _CONFORMING_PLAN
++from tests.record_builder import RecordBuilder
+ 
+ BOTH = ("oc_runipd", "agy_runipd")
+ _MODULES = {"oc_runipd": oc_runipd, "agy_runipd": agy_runipd}
+@@ -74,12 +74,56 @@ class TestBudgetOnlyCombinedRedE2E(unittest.TestCase):
+         )
+         (repo / "base.txt").write_text("base\n", encoding="utf-8")
+ 
+-        pending = repo / ".aw" / "records" / "plans" / "pending"
+-        pending.mkdir(parents=True, exist_ok=True)
+-        plan_text = _CONFORMING_PLAN.format(id6=id6)
+-        plan_text = plan_text.replace("Scope-Paths: src/", "Scope-Paths: clash.txt")
+-        plan = pending / f"20260828-demo-01-{id6}-demo.ipd.md"
+-        plan.write_text(plan_text, encoding="utf-8")
++        (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++        (repo / ".aw" / "config" / "project.json").write_text(
++            '{"metadata_schema": 2}\n', encoding="utf-8"
++        )
++        plan = RecordBuilder(repo).plan(
++            id6=id6,
++            title="Demo plan",
++            when="2026-08-28",
++            status="approved",
++            set="demo",
++            order=1,
++            slug="demo",
++            scope_paths="clash.txt",
++            approval="2026-08-28, human: approved",
++            readiness="go-pending-approval",
++            body=(
++                "## Goal\n\nDemo goal.\n\n"
++                "## Detailed Implementation Checklist (TODO)\n\n"
++                "### Task group 1: work\n\n"
++                "- [x] E-01 Create clash.txt\n"
++                "  - Depends on: none\n"
++                "  - Expected outcome: clash.txt exists\n"
++                "  - Execution state: performed\n\n"
++                "## Project conventions discovered (Step 0)\n\n"
++                "None.\n\n"
++                "## Findings\n\n"
++                "None.\n\n"
++                "## Proposed changes (ordered, validatable)\n\n"
++                "1. E-01 create clash.txt.\n\n"
++                "## Deferred / out of scope (with reason)\n\n"
++                "none.\n\n"
++                "## Scope check\n\n"
++                "- None.\n\n"
++                "## Required tests / validation\n\n"
++                "- None.\n\n"
++                "## Spec / documentation sync\n\n"
++                "- None.\n\n"
++                "## Open questions\n\n"
++                "- None.\n\n"
++                "## Validation and cross-check (verify before reporting done)\n\n"
++                "- [x] V-01 validates E-01\n"
++                "  - Required evidence: clash.txt exists.\n"
++                "  - Observed evidence: verified.\n"
++                "  - Result: pass\n\n"
++                "## Approval and execution gate\n\n"
++                "- Size assessment: standard\n"
++                "- Cohesion rationale: not required\n"
++            ),
++        )
++        assert isinstance(plan, Path)
+         _git(repo, ["add", "-A"])
+         _git(repo, ["commit", "-qm", "initial"])
+ 
+diff --git a/tests/test_carrier_finished_verification.py b/tests/test_carrier_finished_verification.py
+index 166464e81..339867a92 100644
+--- a/tests/test_carrier_finished_verification.py
++++ b/tests/test_carrier_finished_verification.py
+@@ -16,7 +16,42 @@ from agent_workflows import check_engine as ce
+ from agent_workflows import oc_runipd, runner_shared
+ from agent_workflows.render_stream import refusal_of_item
+ from tests import support
+-from tests.test_oc_runipd import _CONFORMING_PLAN, _init_repo_with_conforming_plan
++from tests.record_builder import RecordBuilder
++
++
++def _plan_body(deferred_block: str = "none.") -> str:
++    return (
++        "## Goal\n\nDemo goal.\n\n"
++        "## Detailed Implementation Checklist (TODO)\n\n"
++        "### Task group 1: work\n\n"
++        "- [x] E-01 Create src/demo.txt\n"
++        "  - Depends on: none\n"
++        "  - Expected outcome: src/demo.txt exists\n"
++        "  - Execution state: performed\n\n"
++        "## Project conventions discovered (Step 0)\n\n"
++        "None.\n\n"
++        "## Findings\n\n"
++        "None.\n\n"
++        "## Proposed changes (ordered, validatable)\n\n"
++        "1. E-01 create src/demo.txt.\n\n"
++        f"## Deferred / out of scope (with reason)\n\n{deferred_block}\n\n"
++        "## Scope check\n\n"
++        "- None.\n\n"
++        "## Required tests / validation\n\n"
++        "- None.\n\n"
++        "## Spec / documentation sync\n\n"
++        "- None.\n\n"
++        "## Open questions\n\n"
++        "- None.\n\n"
++        "## Validation and cross-check (verify before reporting done)\n\n"
++        "- [x] V-01 validates E-01\n"
++        "  - Required evidence: src/demo.txt exists.\n"
++        "  - Observed evidence: verified.\n"
++        "  - Result: pass\n\n"
++        "## Approval and execution gate\n\n"
++        "- Size assessment: standard\n"
++        "- Cohesion rationale: not required\n"
++    )
+ 
+ 
+ class CarrierFinishedVerificationTests(unittest.TestCase):
+@@ -39,31 +74,69 @@ class CarrierFinishedVerificationTests(unittest.TestCase):
+         carrier_target: str = "pl000b",
+     ) -> tuple[Path, Path, Path]:
+         repo = Path(td) / "repo"
+-        # Plan B
+-        plan_b = _init_repo_with_conforming_plan(repo, "pl000b")
++        repo.mkdir(parents=True, exist_ok=True)
++        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
++        subprocess.run(
++            ["git", "config", "user.email", "test@example.invalid"],
++            cwd=repo,
++            check=True,
++        )
++        subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
++        subprocess.run(
++            ["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True
++        )
++        (repo / ".gitignore").write_text(
++            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
++        )
+ 
+-        # Project config with carrier cutover
++        # Project config with schema 2 and carrier cutover
+         cfg = repo / ".aw" / "config"
+         cfg.mkdir(parents=True, exist_ok=True)
+         (cfg / "project.json").write_text(
+-            json.dumps({"cutovers": {"carrier_obligations": "20260901"}}),
++            json.dumps(
++                {"metadata_schema": 2, "cutovers": {"carrier_obligations": "20260901"}}
++            ),
+             encoding="utf-8",
+         )
+ 
++        rb = RecordBuilder(repo)
++        # Plan B
++        plan_b = rb.plan(
++            id6="pl000b",
++            title="Demo plan B",
++            when="2026-08-28",
++            status="approved",
++            set="demo",
++            order=1,
++            slug="demo",
++            scope_paths="src/",
++            approval="2026-08-28, human: approved",
++            readiness="go-pending-approval",
++            body=_plan_body("none."),
++        )
++        assert isinstance(plan_b, Path)
++
+         # Plan A deferring to carrier_target
+-        pending = repo / ".aw" / "records" / "plans" / "pending"
+-        plan_a_text = _CONFORMING_PLAN.format(id6="pl000a")
+-        # Add deferred carrier row
+-        plan_a_text = plan_a_text.replace(
+-            "## Deferred / out of scope (with reason)\n\nnone.",
+-            f"## Deferred / out of scope (with reason)\n\n- Row 1 deferred\n  - Carrier: {carrier_target}",
++        plan_a = rb.plan(
++            id6="pl000a",
++            title="Demo plan A",
++            when="2026-08-28",
++            status="approved",
++            set="demo",
++            order=1,
++            slug="demo",
++            scope_paths="src/",
++            approval="2026-08-28, human: approved",
++            readiness="go-pending-approval",
++            body=_plan_body(f"- Row 1 deferred\n  - Carrier: {carrier_target}"),
+         )
+-        plan_a = pending / "20260828-demo-01-pl000a-demo.ipd.md"
+-        plan_a.write_text(plan_a_text, encoding="utf-8")
++        assert isinstance(plan_a, Path)
+ 
+         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+         subprocess.run(
+-            ["git", "commit", "-qm", "add plan a and config"], cwd=repo, check=True
++            ["git", "commit", "-qm", "add plan a, plan b, and config"],
++            cwd=repo,
++            check=True,
+         )
+ 
+         return repo, plan_a, plan_b
+diff --git a/tests/test_carrier_reverse_lookup.py b/tests/test_carrier_reverse_lookup.py
+index 6790d2868..332e949ad 100644
+--- a/tests/test_carrier_reverse_lookup.py
++++ b/tests/test_carrier_reverse_lookup.py
+@@ -14,7 +14,6 @@ from pathlib import Path
+ 
+ from agent_workflows import check_engine as ce
+ from agent_workflows import cli
+-from tests import support
+ from tests.record_builder import RecordBuilder
+ 
+ 
+@@ -32,53 +31,74 @@ class CarrierReverseLookupTests(unittest.TestCase):
+         cfg = root / ".aw" / "config"
+         cfg.mkdir(parents=True, exist_ok=True)
+         (cfg / "project.json").write_text(
+-            json.dumps({"cutovers": {"carrier_obligations": "20260901"}}),
++            json.dumps(
++                {"metadata_schema": 2, "cutovers": {"carrier_obligations": "20260901"}}
++            ),
+             encoding="utf-8",
+         )
+ 
++        rb = RecordBuilder(root)
+         # Plan B in executed or superseded
+-        b_dir = (
+-            root
+-            / ".aw"
+-            / "records"
+-            / "plans"
+-            / ("executed" if b_status == "executed" else "superseded")
+-        )
+-        b_dir.mkdir(parents=True, exist_ok=True)
+-        b_text = RecordBuilder().plan(
++        b_path = rb.plan(
+             title="Plan B",
+             when="2026-09-26",
+             id6="pl000b",
+             status=b_status,
+-            text_only=True,
++            disposition="executed" if b_status == "executed" else "superseded",
++            set="sample",
++            order=1,
++            slug="plan-b",
+         )
+-        b_path = b_dir / "20260926-sample-01-pl000b-plan-b.ipd.md"
+-        b_path.write_text(b_text, encoding="utf-8")
++        assert isinstance(b_path, Path)
+ 
+         # Plan A in pending
+-        a_dir = root / ".aw" / "records" / "plans" / "pending"
+-        a_dir.mkdir(parents=True, exist_ok=True)
+-        raw_a = support.ready_plan_text(
+-            plan_id="pl000a", when="2026-09-26", status="approved"
++        a_path = rb.plan(
++            title="Plan A",
++            when="2026-09-26",
++            id6="pl000a",
++            status="approved",
++            disposition="pending",
++            set="sample",
++            order=1,
++            slug="plan-a",
++            approval="2026-09-26, human: approved",
++            readiness="go-pending-approval",
++            body=(
++                "## Goal\n\nGoal A.\n\n"
++                "## Detailed Implementation Checklist (TODO)\n\n"
++                "### Task group 1: work\n\n"
++                "- [ ] E-01 Work item\n"
++                "  - Depends on: none\n"
++                "  - Expected outcome: done\n"
++                "  - Execution state: pending\n\n"
++                "## Project conventions discovered (Step 0)\n\n"
++                "None.\n\n"
++                "## Findings\n\n"
++                "None.\n\n"
++                "## Proposed changes (ordered, validatable)\n\n"
++                "1. E-01 do work.\n\n"
++                "## Deferred / out of scope (with reason)\n"
++                "- Row 1 deferred\n"
++                f"  {a_obligation_field}\n\n"
++                "## Scope check\n\n"
++                "- None.\n\n"
++                "## Required tests / validation\n\n"
++                "- None.\n\n"
++                "## Spec / documentation sync\n\n"
++                "- None.\n\n"
++                "## Open questions\n\n"
++                "- None.\n\n"
++                "## Validation and cross-check (verify before reporting done)\n\n"
++                "- [ ] V-01 validates E-01\n"
++                "  - Required evidence: check.\n"
++                "  - Observed evidence:\n"
++                "  - Result: pending\n\n"
++                "## Approval and execution gate\n\n"
++                "- Size assessment: standard\n"
++                "- Cohesion rationale: not required\n"
++            ),
+         )
+-        lines = raw_a.splitlines()
+-        idx = -1
+-        for i, line in enumerate(lines):
+-            if line.strip().startswith("## Deferred"):
+-                idx = i
+-                break
+-        if idx >= 0:
+-            lines.insert(idx + 1, f"  {a_obligation_field}")
+-            lines.insert(idx + 1, "- Row 1 deferred")
+-            a_text = "\n".join(lines) + "\n"
+-        else:
+-            a_text = (
+-                raw_a
+-                + "\n## Deferred / out of scope (with reason)\n- Row 1 deferred\n"
+-                + f"  {a_obligation_field}\n"
+-            )
+-        a_path = a_dir / "20260926-sample-01-pl000a-plan-a.ipd.md"
+-        a_path.write_text(a_text, encoding="utf-8")
++        assert isinstance(a_path, Path)
+ 
+         return root, a_path, b_path
+ 
+diff --git a/tests/test_carrier_ungated_rule.py b/tests/test_carrier_ungated_rule.py
+index b6ec8054e..27ff8a628 100644
+--- a/tests/test_carrier_ungated_rule.py
++++ b/tests/test_carrier_ungated_rule.py
+@@ -38,7 +38,7 @@ class TestCarrierUngatedRule(unittest.TestCase):
+         self,
+         td: str,
+         *,
+-        plan_text: str,
++        plan_kwargs: dict | None = None,
+         plan_lane: str = "pending",
+         carrier_status: str = "open",
+         carrier_id: str = "bk0001",
+@@ -47,14 +47,15 @@ class TestCarrierUngatedRule(unittest.TestCase):
+         cfg = root / ".aw" / "config"
+         cfg.mkdir(parents=True, exist_ok=True)
+         (cfg / "project.json").write_text(
+-            json.dumps({"cutovers": {"carrier_obligations": "20260901"}}),
++            json.dumps(
++                {"metadata_schema": 2, "cutovers": {"carrier_obligations": "20260901"}}
++            ),
+             encoding="utf-8",
+         )
+ 
++        rb = RecordBuilder(root)
+         # Create carrier as live backlog item
+-        bk_dir = root / ".aw" / "records" / "backlog" / carrier_status
+-        bk_dir.mkdir(parents=True, exist_ok=True)
+-        bk_text = RecordBuilder().backlog(
++        rb.backlog(
+             id6=carrier_id,
+             status=carrier_status,
+             set="sample",
+@@ -62,18 +63,20 @@ class TestCarrierUngatedRule(unittest.TestCase):
+             work_kind="chore",
+             summary="Carrier item",
+             when="2026-09-26",
++            slug="carrier-item",
+             history=["- 2026-09-26 created (aw backlog): Carrier item"],
+             body="Description",
+-            text_only=True,
+         )
+-        (
+-            bk_dir / f"20260926-sample-01-{carrier_id}-carrier-item.backlog.md"
+-        ).write_text(bk_text, encoding="utf-8")
+ 
+-        p_dir = root / ".aw" / "records" / "plans" / plan_lane
+-        p_dir.mkdir(parents=True, exist_ok=True)
+-        p_path = p_dir / "20260926-sample-01-pl000a-plan-a.ipd.md"
+-        p_path.write_text(plan_text, encoding="utf-8")
++        kwargs = dict(plan_kwargs or {})
++        kwargs.setdefault("plan_id", "pl000a")
++        kwargs.setdefault("when", "2026-09-26")
++        kwargs.setdefault("status", "approved")
++        kwargs.setdefault("set", "sample")
++        kwargs.setdefault("slug", "plan-a")
++        kwargs["disposition"] = plan_lane
++        p_path = rb.plan(**kwargs)
++        assert isinstance(p_path, Path)
+ 
+         return root, p_path
+ 
+@@ -104,18 +107,18 @@ class TestCarrierUngatedRule(unittest.TestCase):
+                 "Carrier": "bk0001",
+             }
+         ]
+-        plan_text = RecordBuilder().plan(
+-            plan_id="pl000a",
+-            when="2026-09-26",
+-            status="approved",
+-            item_dependencies="none",
+-            open_questions=self._make_oq_block(questions),
+-            text_only=True,
+-        )
+         with tempfile.TemporaryDirectory() as td:
+-            repo, plan_path = self._setup_repo(td, plan_text=plan_text)
++            repo, plan_path = self._setup_repo(
++                td,
++                plan_kwargs=dict(
++                    item_dependencies="none",
++                    open_questions=self._make_oq_block(questions),
++                ),
++            )
+             drifts = ce.evaluate_carrier_ungated(
+-                repo, plan_path=plan_path, plan_text=plan_text
++                repo,
++                plan_path=plan_path,
++                plan_text=plan_path.read_text(encoding="utf-8"),
+             )
+             self.assertEqual(len(drifts), 1)
+             d = drifts[0]
+@@ -135,54 +138,27 @@ class TestCarrierUngatedRule(unittest.TestCase):
+                 "Carrier": "bk0001",
+             }
+         ]
+-        # state:backlog:graduated
+-        plan_grad = RecordBuilder().plan(
+-            plan_id="pl000a",
+-            when="2026-09-26",
+-            status="approved",
+-            item_dependencies="state:backlog:graduated:bk0001",
+-            open_questions=self._make_oq_block(questions),
+-            text_only=True,
+-        )
+-        # state:backlog:done
+-        plan_done = RecordBuilder().plan(
+-            plan_id="pl000a",
+-            when="2026-09-26",
+-            status="approved",
+-            item_dependencies="state:backlog:done:bk0001",
+-            open_questions=self._make_oq_block(questions),
+-            text_only=True,
+-        )
+-        # exists:backlog
+-        plan_exists = RecordBuilder().plan(
+-            plan_id="pl000a",
+-            when="2026-09-26",
+-            status="approved",
+-            item_dependencies="exists:backlog:bk0001",
+-            open_questions=self._make_oq_block(questions),
+-            text_only=True,
+-        )
+-
+-        with tempfile.TemporaryDirectory() as td:
+-            repo, plan_path = self._setup_repo(td, plan_text=plan_grad)
+-            self.assertEqual(
+-                ce.evaluate_carrier_ungated(
+-                    repo, plan_path=plan_path, plan_text=plan_grad
+-                ),
+-                [],
+-            )
+-            self.assertEqual(
+-                ce.evaluate_carrier_ungated(
+-                    repo, plan_path=plan_path, plan_text=plan_done
+-                ),
+-                [],
+-            )
+-            self.assertEqual(
+-                ce.evaluate_carrier_ungated(
+-                    repo, plan_path=plan_path, plan_text=plan_exists
+-                ),
+-                [],
+-            )
++        for dep in (
++            "state:backlog:graduated:bk0001",
++            "state:backlog:done:bk0001",
++            "exists:backlog:bk0001",
++        ):
++            with self.subTest(dep=dep), tempfile.TemporaryDirectory() as td:
++                repo, plan_path = self._setup_repo(
++                    td,
++                    plan_kwargs=dict(
++                        item_dependencies=dep,
++                        open_questions=self._make_oq_block(questions),
++                    ),
++                )
++                self.assertEqual(
++                    ce.evaluate_carrier_ungated(
++                        repo,
++                        plan_path=plan_path,
++                        plan_text=plan_path.read_text(encoding="utf-8"),
++                    ),
++                    [],
++                )
+ 
+     def test_case_c_non_subject_rows_are_silent(self):
+         """Case (c): resolved, deferred, and Carrier-Declined questions yield nothing."""
+@@ -214,50 +190,27 @@ class TestCarrierUngatedRule(unittest.TestCase):
+             }
+         ]
+ 
+-        with tempfile.TemporaryDirectory() as td:
+-            plan_res = RecordBuilder().plan(
+-                plan_id="pl000a",
+-                when="2026-09-26",
+-                status="approved",
+-                item_dependencies="none",
+-                open_questions=self._make_oq_block(q_resolved),
+-                text_only=True,
+-            )
+-            plan_def = RecordBuilder().plan(
+-                plan_id="pl000a",
+-                when="2026-09-26",
+-                status="approved",
+-                item_dependencies="none",
+-                open_questions=self._make_oq_block(q_deferred),
+-                text_only=True,
+-            )
+-            plan_dec = RecordBuilder().plan(
+-                plan_id="pl000a",
+-                when="2026-09-26",
+-                status="approved",
+-                item_dependencies="none",
+-                open_questions=self._make_oq_block(q_declined),
+-                text_only=True,
+-            )
+-            repo, plan_path = self._setup_repo(td, plan_text=plan_res)
+-            self.assertEqual(
+-                ce.evaluate_carrier_ungated(
+-                    repo, plan_path=plan_path, plan_text=plan_res
+-                ),
+-                [],
+-            )
+-            self.assertEqual(
+-                ce.evaluate_carrier_ungated(
+-                    repo, plan_path=plan_path, plan_text=plan_def
+-                ),
+-                [],
+-            )
+-            self.assertEqual(
+-                ce.evaluate_carrier_ungated(
+-                    repo, plan_path=plan_path, plan_text=plan_dec
+-                ),
+-                [],
+-            )
++        for label, qs in (
++            ("resolved", q_resolved),
++            ("deferred", q_deferred),
++            ("declined", q_declined),
++        ):
++            with self.subTest(case=label), tempfile.TemporaryDirectory() as td:
++                repo, plan_path = self._setup_repo(
++                    td,
++                    plan_kwargs=dict(
++                        item_dependencies="none",
++                        open_questions=self._make_oq_block(qs),
++                    ),
++                )
++                self.assertEqual(
++                    ce.evaluate_carrier_ungated(
++                        repo,
++                        plan_path=plan_path,
++                        plan_text=plan_path.read_text(encoding="utf-8"),
++                    ),
++                    [],
++                )
+ 
+     def test_case_d_tier_and_exit_code_invariance(self):
+         """Case (d): emitted Drift severity is info and drift_exit_code over it returns 0."""
+@@ -270,18 +223,18 @@ class TestCarrierUngatedRule(unittest.TestCase):
+                 "Carrier": "bk0001",
+             }
+         ]
+-        plan_text = RecordBuilder().plan(
+-            plan_id="pl000a",
+-            when="2026-09-26",
+-            status="approved",
+-            item_dependencies="none",
+-            open_questions=self._make_oq_block(questions),
+-            text_only=True,
+-        )
+         with tempfile.TemporaryDirectory() as td:
+-            repo, plan_path = self._setup_repo(td, plan_text=plan_text)
++            repo, plan_path = self._setup_repo(
++                td,
++                plan_kwargs=dict(
++                    item_dependencies="none",
++                    open_questions=self._make_oq_block(questions),
++                ),
++            )
+             drifts = ce.evaluate_carrier_ungated(
+-                repo, plan_path=plan_path, plan_text=plan_text
++                repo,
++                plan_path=plan_path,
++                plan_text=plan_path.read_text(encoding="utf-8"),
+             )
+             self.assertEqual(len(drifts), 1)
+             self.assertEqual(drifts[0].severity, "info")
+@@ -298,18 +251,16 @@ class TestCarrierUngatedRule(unittest.TestCase):
+                 "Carrier": "bk0001",
+             }
+         ]
+-        plan_text = RecordBuilder().plan(
+-            plan_id="pl000a",
+-            when="2026-09-26",
+-            status="approved",
+-            item_dependencies="none",
+-            approval="2026-09-26, human: approved",
+-            readiness="go-pending-approval",
+-            open_questions=self._make_oq_block(questions),
+-            text_only=True,
+-        )
+         with tempfile.TemporaryDirectory() as td:
+-            repo, plan_path = self._setup_repo(td, plan_text=plan_text)
++            repo, _plan_path = self._setup_repo(
++                td,
++                plan_kwargs=dict(
++                    item_dependencies="none",
++                    approval="2026-09-26, human: approved",
++                    readiness="go-pending-approval",
++                    open_questions=self._make_oq_block(questions),
++                ),
++            )
+             code, data = self._run_check_plans(repo)
+             self.assertEqual(code, 0)
+             self.assertEqual(data.get("outcome"), "conforms")
+@@ -332,17 +283,15 @@ class TestCarrierUngatedRule(unittest.TestCase):
+                 "Carrier": "bk0001",
+             }
+         ]
+-        plan_text = RecordBuilder().plan(
+-            plan_id="pl000a",
+-            when="2026-09-26",
+-            status="executed",
+-            item_dependencies="none",
+-            open_questions=self._make_oq_block(questions),
+-            text_only=True,
+-        )
+         with tempfile.TemporaryDirectory() as td:
+-            repo, plan_path = self._setup_repo(
+-                td, plan_text=plan_text, plan_lane="executed"
++            repo, _plan_path = self._setup_repo(
++                td,
++                plan_kwargs=dict(
++                    status="executed",
++                    item_dependencies="none",
++                    open_questions=self._make_oq_block(questions),
++                ),
++                plan_lane="executed",
+             )
+             drifts = ce.check_carrier_ungated(repo)
+             self.assertEqual(drifts, [])
+@@ -359,18 +308,18 @@ class TestCarrierUngatedRule(unittest.TestCase):
+             }
+             for i in range(1, 7)
+         ]
+-        plan_text = RecordBuilder().plan(
+-            plan_id="pl000a",
+-            when="2026-09-26",
+-            status="approved",
+-            item_dependencies="none",
+-            open_questions=self._make_oq_block(questions),
+-            text_only=True,
+-        )
+         with tempfile.TemporaryDirectory() as td:
+-            repo, plan_path = self._setup_repo(td, plan_text=plan_text)
++            repo, plan_path = self._setup_repo(
++                td,
++                plan_kwargs=dict(
++                    item_dependencies="none",
++                    open_questions=self._make_oq_block(questions),
++                ),
++            )
+             drifts = ce.evaluate_carrier_ungated(
+-                repo, plan_path=plan_path, plan_text=plan_text
++                repo,
++                plan_path=plan_path,
++                plan_text=plan_path.read_text(encoding="utf-8"),
+             )
+             self.assertEqual(len(drifts), 1)
+             detail = drifts[0].detail
+@@ -390,32 +339,34 @@ class TestCarrierUngatedRule(unittest.TestCase):
+                 "Carrier": "bk0001",
+             }
+         ]
+-        # Pre-cutover date: 2026-08-15 (cutover is 20260901)
+-        plan_pre = RecordBuilder().plan(
+-            plan_id="pl000a",
+-            when="2026-08-15",
+-            status="approved",
+-            item_dependencies="none",
+-            open_questions=self._make_oq_block(questions),
+-            text_only=True,
+-        )
+-        # Post-cutover date: 2026-09-26
+-        plan_post = RecordBuilder().plan(
+-            plan_id="pl000a",
+-            when="2026-09-26",
+-            status="approved",
+-            item_dependencies="none",
+-            open_questions=self._make_oq_block(questions),
+-            text_only=True,
+-        )
+-
+-        with tempfile.TemporaryDirectory() as td:
+-            repo, plan_path = self._setup_repo(td, plan_text=plan_pre)
++        with tempfile.TemporaryDirectory() as td_pre, tempfile.TemporaryDirectory() as td_post:
++            # Pre-cutover date: 2026-08-15 (cutover is 20260901)
++            repo_pre, path_pre = self._setup_repo(
++                td_pre,
++                plan_kwargs=dict(
++                    when="2026-08-15",
++                    item_dependencies="none",
++                    open_questions=self._make_oq_block(questions),
++                ),
++            )
++            # Post-cutover date: 2026-09-26
++            repo_post, path_post = self._setup_repo(
++                td_post,
++                plan_kwargs=dict(
++                    when="2026-09-26",
++                    item_dependencies="none",
++                    open_questions=self._make_oq_block(questions),
++                ),
++            )
+             drifts_pre = ce.evaluate_carrier_ungated(
+-                repo, plan_path=plan_path, plan_text=plan_pre
++                repo_pre,
++                plan_path=path_pre,
++                plan_text=path_pre.read_text(encoding="utf-8"),
+             )
+             drifts_post = ce.evaluate_carrier_ungated(
+-                repo, plan_path=plan_path, plan_text=plan_post
++                repo_post,
++                plan_path=path_post,
++                plan_text=path_post.read_text(encoding="utf-8"),
+             )
+             self.assertEqual(len(drifts_pre), 1)
+             self.assertEqual(len(drifts_post), 1)
+diff --git a/tests/test_check_ci_local_parity.py b/tests/test_check_ci_local_parity.py
+index f7513e7ee..f0524db31 100644
+--- a/tests/test_check_ci_local_parity.py
++++ b/tests/test_check_ci_local_parity.py
+@@ -127,21 +127,21 @@ def _seed_backlog(repo: Path) -> str:
+ 
+ 
+ def _seed_release_gates(repo: Path) -> str:
+-    p = repo / ".aw" / "records" / "backlog" / "open"
+-    p.mkdir(parents=True, exist_ok=True)
+-    (p / "20261014-zprobe-01-zprobe-probe-item.backlog.md").write_text(
+-        RecordBuilder().backlog(
+-            id6="zprobe",
+-            status="open",
+-            set="zprobe",
+-            priority="low",
+-            work_kind="chore",
+-            summary="probe item",
+-            blocks_release="zzzzzz",
+-            history=["- 2026-10-14 open"],
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++    (repo / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
++    )
++    RecordBuilder(repo).backlog(
++        id6="zprobe",
++        status="open",
++        set="zprobe",
++        priority="low",
++        work_kind="chore",
++        summary="probe item",
++        when="2026-10-14",
++        slug="probe-item",
++        blocks_release="zzzzzz",
++        history=["- 2026-10-14 open"],
+     )
+     return "check.blocks-release-dangling"
+ 
 diff --git a/tests/test_check_engine.py b/tests/test_check_engine.py
 index 6312aca83..89c621afb 100644
 --- a/tests/test_check_engine.py
@@ -35293,6 +39523,98 @@ index 6f5fd8289..7ccc02e1b 100644
  
  
  if __name__ == "__main__":
+diff --git a/tests/test_check_engine_metadata_region.py b/tests/test_check_engine_metadata_region.py
+index 933562bcc..4241d02eb 100644
+--- a/tests/test_check_engine_metadata_region.py
++++ b/tests/test_check_engine_metadata_region.py
+@@ -18,36 +18,31 @@ from tests.record_builder import RecordBuilder
+ @pytest.fixture
+ def fixture_dep_tree(tmp_path: Path):
+     """Build an isolated fixture tree with a real plan and a quoting research doc."""
+-    records_dir = tmp_path / ".aw" / "records"
+-    plans_dir = records_dir / "plans"
+-    research_dir = records_dir / "research"
+-    plans_dir.mkdir(parents=True)
+-    research_dir.mkdir(parents=True)
+-
+-    plan_file = plans_dir / "20260901-test-01-ddd444-plan.ipd.md"
+-    plan_file.write_text(
+-        RecordBuilder().plan(
+-            id6="ddd444",
+-            status="approved",
+-            set="fxset",
+-            title="Plan Title",
+-            body="Plan body.",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    (tmp_path / ".aw" / "config").mkdir(parents=True, exist_ok=True)
++    (tmp_path / ".aw" / "config" / "project.json").write_text(
++        '{"metadata_schema": 2}\n', encoding="utf-8"
+     )
+-
+-    research_file = research_dir / "20260901-test-01-eee555-report.research-report.md"
+-    research_file.write_text(
+-        RecordBuilder().research(
+-            id6="eee555",
+-            status="active",
+-            set="fxset",
+-            body="\n# Research Report\n\nThis document quotes another plan's metadata block:\n- Id: ddd444\n- Status: approved\n- Set: fxset\n",
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    rb = RecordBuilder(tmp_path)
++    plan_file = rb.plan(
++        id6="ddd444",
++        status="approved",
++        set="fxset",
++        when="2026-09-01",
++        slug="plan",
++        title="Plan Title",
++        body="Plan body.",
++    )
++    assert isinstance(plan_file, Path)
++
++    research_file = rb.research(
++        id6="eee555",
++        status="active",
++        set="fxset",
++        when="2026-09-01",
++        slug="report",
++        body="\n# Research Report\n\nThis document quotes another plan's metadata block:\n- Id: ddd444\n- Status: approved\n- Set: fxset\n",
+     )
++    assert isinstance(research_file, Path)
+ 
+     return tmp_path, plan_file, research_file
+ 
+@@ -83,18 +78,15 @@ def test_bounded_accessors_ignore_body_quotations():
+ 
+     ignore metadata-shaped lines in body text beyond the metadata region.
+     """
+-    body_quoted_text = RecordBuilder().plan(
+-        id6="real01",
+-        status="draft",
+-        title="Document Header",
+-        body=(
+-            "## Body Section\n\n"
+-            "Here is a quoted block:\n"
+-            "- Id: fff666\n"
+-            "- Blocks-Release: next\n"
+-            "- Status: reviewed"
+-        ),
+-        text_only=True,
++    body_quoted_text = (
++        "# IPD: Document Header\n\n"
++        "- Id: real01\n"
++        "- Status: draft\n\n"
++        "## Body Section\n\n"
++        "Here is a quoted block:\n"
++        "- Id: fff666\n"
++        "- Blocks-Release: next\n"
++        "- Status: reviewed\n"
+     )
+ 
+     assert ce._read_item_id(body_quoted_text) == "real01"
 diff --git a/tests/test_check_engine_restored_behavior.py b/tests/test_check_engine_restored_behavior.py
 index b4d1a1048..684cbaa1b 100644
 --- a/tests/test_check_engine_restored_behavior.py
