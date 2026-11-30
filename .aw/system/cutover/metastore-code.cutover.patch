@@ -8607,10 +8607,10 @@ index c11857360..a26567616 100644
          ".aw/records/research/README.md": ".agents/docs/research/README.md",
          ".aw/records/prompts/untracked/": ".agents/prompts/untracked/",
 diff --git a/agent_workflows/engine.py b/agent_workflows/engine.py
-index 114c25e5c..ffd2e7832 100755
+index 16a51dece..3120f7a63 100755
 --- a/agent_workflows/engine.py
 +++ b/agent_workflows/engine.py
-@@ -6679,9 +6679,6 @@ _AW_GITIGNORE_TEMPLATE = """\
+@@ -6681,9 +6681,6 @@ _AW_GITIGNORE_TEMPLATE = """\
  records/*/untracked/
  # The per-machine post-install setup reminder (setupmarker Order 01): never committed.
  setup-repo-needed.md
@@ -8620,7 +8620,7 @@ index 114c25e5c..ffd2e7832 100755
  # The ipdrunner IPD-driver per-run durable state (queue state.json, session JSONL logs, prompts,
  # outcomes, driver.lock): box-local, ephemeral working material; never committed (awrunsignore).
  records/runs/
-@@ -6708,22 +6705,6 @@ records/runs/
+@@ -6710,22 +6707,6 @@ records/runs/
  # tracking generated output is exactly the git drift install-time emission exists to avoid.
  system/layout.json
  system/layout.schema.json
@@ -8643,7 +8643,7 @@ index 114c25e5c..ffd2e7832 100755
  # The per-machine state tree and the machine-local config binding. NEVER committed, and this is a
  # LEAK-CONTAINMENT rule rather than a tidiness one: `state/durable/install.json` records the
  # resolved policy INCLUDING absolute paths (`aw_home`), and `state/*/history/installs.jsonl` appends
-@@ -8289,10 +8270,6 @@ def _ensure_aw_gitignore(
+@@ -8291,10 +8272,6 @@ def _ensure_aw_gitignore(
      # awrunsignore (s2ufeo): back-fill the ipdrunner per-run state lane on an already-installed repo.
      if "records/runs/" not in text:
          additions.append("records/runs/")
@@ -8654,7 +8654,7 @@ index 114c25e5c..ffd2e7832 100755
      # awinbox (xzlu9b E-04): back-fill the `.aw/inbox/` raw-drop lane on an already-installed repo.
      # The pattern MUST be `/inbox/*` followed by `!/inbox/README.md`: a directory pattern like
      # `/inbox/` cannot be negated to re-include a file. An existing `/inbox/` or bare `inbox/` line
-@@ -8315,27 +8292,10 @@ def _ensure_aw_gitignore(
+@@ -8317,27 +8294,10 @@ def _ensure_aw_gitignore(
      # wslayout Order 04 (hauwqh): back-fill the install-time-emitted layout artifacts on a repo
      # installed BEFORE emission existed. The template above covers a FRESH install only, so without
      # this the generated `.aw/system/layout.json` would show up as an untracked file in every
@@ -8683,7 +8683,7 @@ index 114c25e5c..ffd2e7832 100755
      # awstateignore (2026-09-12, maintainer report): back-fill the per-machine state tree and the
      # machine-local config binding. Reported as six files left "uncommitted, untracked, and not
      # ignored" after `aw install`; five of them MUST stay untracked, because
-@@ -8343,15 +8303,15 @@ def _ensure_aw_gitignore(
+@@ -8345,15 +8305,15 @@ def _ensure_aw_gitignore(
      # INCLUDING `aw_home`, an absolute home path (D92). Measured: the shipped sanitizer reports
      # `home-path` + `handle` on a real one. Only `config/project.json` is portable, and it is
      # deliberately absent from this list so it stays tracked.
@@ -17097,7 +17097,7 @@ index 6306a7c02..704fb813c 100644
      return {
          "kind": kind,
 diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
-index 17861e95b..63ea23a56 100644
+index 37d9ea48b..48025bf89 100644
 --- a/agent_workflows/runner_shared.py
 +++ b/agent_workflows/runner_shared.py
 @@ -592,16 +592,22 @@ def _run_git(
@@ -18352,7 +18352,48 @@ index 17861e95b..63ea23a56 100644
                          )
                      return _fail_incomplete(
                          f"re-review loop failed: {r_err}",
-@@ -46855,11 +47307,26 @@ def record_item_spec_edits(
+@@ -46165,16 +46617,33 @@ def _promote_reviewed_plan(
+     """
+     from agent_workflows import plan_readiness as _pr
+ 
+-    if (
+-        not text
+-        or _readiness_from_state(_read_text_with_loose(text, record_type="ipd")) is None
+-    ):
+-        return None
+-    if not _pr.history_has_review_record(text):
+-        return None
+     id6 = str(item.get("id6") or "").strip()
+     if not id6:
+         return None
++    has_log_readiness = False
++    has_log_review = False
++    try:
++        from agent_workflows import artifact_meta as _am
++
++        ctx = _am.legacy_context(tree)
++        st = _am.read(id6, project_context=ctx)
++        if _readiness_from_state(st) is not None:
++            has_log_readiness = True
++        hist = _am.history(id6, project_context=ctx)
++        has_log_review = any(
++            isinstance(ev, dict) and ev.get("op") == "review" for ev in hist
++        )
++    except Exception:
++        pass
++    if not (has_log_readiness and has_log_review):
++        if (
++            not text
++            or _readiness_from_state(_read_text_with_loose(text, record_type="ipd"))
++            is None
++        ):
++            return None
++        if not _pr.history_has_review_record(text):
++            return None
+     cmd = pinned_module_argv(
+         [
+             "ipd",
+@@ -46929,11 +47398,26 @@ def record_item_spec_edits(
                      refused = True
              except Exception:
                  refused = True
@@ -18379,7 +18420,7 @@ index 17861e95b..63ea23a56 100644
      )
      item["spec_edits"] = record
      return record
-@@ -47377,15 +47844,40 @@ def _close_already_complete_backlog_item(
+@@ -47451,15 +47935,40 @@ def _close_already_complete_backlog_item(
      try:
          from agent_workflows import check_engine as _ce
  
@@ -18427,7 +18468,7 @@ index 17861e95b..63ea23a56 100644
              if not _ce._same_release(repo, carrier_gate, item_gate):
                  evidence = ""
      except Exception:
-@@ -57079,35 +57571,126 @@ def _collect_lane_added_open_backlogs(
+@@ -57162,35 +57671,126 @@ def _collect_lane_added_open_backlogs(
      return candidates, skipped
  
  
@@ -18569,7 +18610,7 @@ index 17861e95b..63ea23a56 100644
  
  
  _PROPOSAL_SUMMARY_STRIP_CHARS = " .,;:!?-_/([{'\""
-@@ -57277,7 +57860,6 @@ def perform_coordinator_proposal_file(
+@@ -57360,7 +57960,6 @@ def perform_coordinator_proposal_file(
          skipped_backlog_reasons: tuple[tuple[str, str], ...] = (),
      ) -> ProposalFilingResult:
          from agent_workflows import artifact_core as _core
@@ -18577,7 +18618,7 @@ index 17861e95b..63ea23a56 100644
  
          proposals_dir = run_dir / "proposals"
          proposals_dir.mkdir(parents=True, exist_ok=True)
-@@ -57296,23 +57878,16 @@ def perform_coordinator_proposal_file(
+@@ -57379,23 +57978,16 @@ def perform_coordinator_proposal_file(
                  f"- Id: {item_id6}\n\n"
                  f"{body_text}\n"
              )
@@ -18611,7 +18652,7 @@ index 17861e95b..63ea23a56 100644
              )
          else:
              base_content = (
-@@ -57322,26 +57897,14 @@ def perform_coordinator_proposal_file(
+@@ -57405,26 +57997,14 @@ def perform_coordinator_proposal_file(
                  f"- Summary: Proposal from {item_id6}: {clean_summary}\n\n"
                  f"{body_text}\n"
              )
@@ -18646,7 +18687,7 @@ index 17861e95b..63ea23a56 100644
              )
          _core.atomic_write(fallback_file, fallback_content)
          rel_path = str(fallback_file)
-@@ -57367,12 +57930,18 @@ def perform_coordinator_proposal_file(
+@@ -57450,12 +58030,18 @@ def perform_coordinator_proposal_file(
          *,
          records_dir_override: Path | None = None,
          commit_root_override: Path | None = None,
@@ -18668,7 +18709,7 @@ index 17861e95b..63ea23a56 100644
  
          from agent_workflows import (
              artifact_core as _core,
-@@ -57405,21 +57974,76 @@ def perform_coordinator_proposal_file(
+@@ -57488,21 +58074,76 @@ def perform_coordinator_proposal_file(
                  skipped.append((rel_path, "invalid-utf8"))
                  continue
  
@@ -18752,7 +18793,7 @@ index 17861e95b..63ea23a56 100644
                  )
                  else None
              )
-@@ -57469,6 +58093,23 @@ def perform_coordinator_proposal_file(
+@@ -57552,6 +58193,23 @@ def perform_coordinator_proposal_file(
  
              target_path.parent.mkdir(parents=True, exist_ok=True)
              _core.atomic_write(target_path, text)
@@ -18776,7 +18817,7 @@ index 17861e95b..63ea23a56 100644
              if parsed_id:
                  existing_ids.add(parsed_id)
              if commit_root_override is not None:
-@@ -57486,7 +58127,7 @@ def perform_coordinator_proposal_file(
+@@ -57569,7 +58227,7 @@ def perform_coordinator_proposal_file(
              else:
                  recovered.append(rel_path)
  
@@ -18785,7 +18826,7 @@ index 17861e95b..63ea23a56 100644
  
      from agent_workflows import project_context as _proj_ctx
  
-@@ -57543,17 +58184,15 @@ def perform_coordinator_proposal_file(
+@@ -57626,17 +58284,15 @@ def perform_coordinator_proposal_file(
                              f"needs-attended: the proposing plan could not be resolved: {exc}",
                              skipped_backlog_reasons=tuple(lane_pre_skipped),
                          )
@@ -18807,7 +18848,7 @@ index 17861e95b..63ea23a56 100644
                          commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                  elif size == "small":
                      setid = f"prop-{item_id6}"
-@@ -57626,25 +58265,27 @@ def perform_coordinator_proposal_file(
+@@ -57709,25 +58365,27 @@ def perform_coordinator_proposal_file(
                      created_path = created_plan
                      created_is_new = True
                      plan_content = created_plan.read_text(encoding="utf-8")
@@ -18846,7 +18887,7 @@ index 17861e95b..63ea23a56 100644
                          )
                      commit_msg = (
                          f"Scaffold draft plan for agent proposal from {item_id6}"
-@@ -57716,7 +58357,11 @@ def perform_coordinator_proposal_file(
+@@ -57799,7 +58457,11 @@ def perform_coordinator_proposal_file(
                      commit_msg = f"File backlog item for agent proposal from {item_id6}"
  
                  assert created_path is not None
@@ -18859,7 +18900,7 @@ index 17861e95b..63ea23a56 100644
                      repo,
                      record_id6,
                      records_dir_override=resolved_records_dir,
-@@ -57758,10 +58403,27 @@ def perform_coordinator_proposal_file(
+@@ -57841,10 +58503,27 @@ def perform_coordinator_proposal_file(
                          skipped_backlog_reasons=tuple(skipped_reasons),
                      )
  
@@ -18889,7 +18930,7 @@ index 17861e95b..63ea23a56 100644
                  )
                  commit_sha = None
                  commit_exc = None
-@@ -57783,11 +58445,22 @@ def perform_coordinator_proposal_file(
+@@ -57866,11 +58545,22 @@ def perform_coordinator_proposal_file(
                          with contextlib.suppress(OSError):
                              (git_root_res / rec_rel).unlink()
                          skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -18913,7 +18954,7 @@ index 17861e95b..63ea23a56 100644
                      if needs_attended_unchanged:
                          return ProposalFilingResult(
                              filed=True,
-@@ -57804,7 +58477,7 @@ def perform_coordinator_proposal_file(
+@@ -57887,7 +58577,7 @@ def perform_coordinator_proposal_file(
                      try:
                          commit_outcome = _gch.offer_commit(
                              git_root_res,
@@ -18922,7 +18963,7 @@ index 17861e95b..63ea23a56 100644
                              message=commit_msg,
                              assume_yes=True,
                              interactive=False,
-@@ -57879,19 +58552,17 @@ def perform_coordinator_proposal_file(
+@@ -57962,19 +58652,17 @@ def perform_coordinator_proposal_file(
                                  f"needs-attended: the proposing plan could not be resolved: {exc}",
                                  skipped_backlog_reasons=tuple(lane_pre_skipped),
                              )
@@ -18946,7 +18987,7 @@ index 17861e95b..63ea23a56 100644
                              commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                      elif size == "small":
                          setid = f"prop-{item_id6}"
-@@ -57954,7 +58625,9 @@ def perform_coordinator_proposal_file(
+@@ -58037,7 +58725,9 @@ def perform_coordinator_proposal_file(
                          created_plan = matching[0]
                          plan_content = created_plan.read_text(encoding="utf-8")
                          record_id6 = (
@@ -18957,7 +18998,7 @@ index 17861e95b..63ea23a56 100644
                          )
  
                          from agent_workflows import artifact_core as _core
-@@ -57962,23 +58635,21 @@ def perform_coordinator_proposal_file(
+@@ -58045,23 +58735,21 @@ def perform_coordinator_proposal_file(
  
                          plan_content = plan_content.rstrip() + "\n\n" + body_text
                          _core.atomic_write(created_plan, plan_content)
@@ -18989,7 +19030,7 @@ index 17861e95b..63ea23a56 100644
                              )
                          new_record_rel = str(
                              created_plan.relative_to(coord.path)
-@@ -58053,9 +58724,11 @@ def perform_coordinator_proposal_file(
+@@ -58136,9 +58824,11 @@ def perform_coordinator_proposal_file(
  
                      # Validate and materialize lane defect backlogs AFTER new_record_rel and
                      # record_id6 are resolved so st_mtime selection cannot pick a recovered file.
@@ -19004,7 +19045,7 @@ index 17861e95b..63ea23a56 100644
                      last_skipped = tuple(skipped_reasons)
  
                      if needs_attended_unchanged and not recovered_paths:
-@@ -58071,10 +58744,37 @@ def perform_coordinator_proposal_file(
+@@ -58154,10 +58844,37 @@ def perform_coordinator_proposal_file(
                              skipped_backlog_reasons=tuple(skipped_reasons),
                          )
  
@@ -19044,7 +19085,7 @@ index 17861e95b..63ea23a56 100644
                      )
                      commit_sha = None
                      commit_exc = None
-@@ -58096,11 +58796,22 @@ def perform_coordinator_proposal_file(
+@@ -58179,11 +58896,22 @@ def perform_coordinator_proposal_file(
                              with contextlib.suppress(OSError):
                                  (coord.path / rec_rel).unlink()
                              skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -19068,7 +19109,7 @@ index 17861e95b..63ea23a56 100644
                          last_skipped = tuple(skipped_reasons)
                          if needs_attended_unchanged:
                              return ProposalFilingResult(
-@@ -58118,7 +58829,7 @@ def perform_coordinator_proposal_file(
+@@ -58201,7 +58929,7 @@ def perform_coordinator_proposal_file(
                          try:
                              commit_outcome = _gch.offer_commit(
                                  coord.path,
@@ -19077,7 +19118,7 @@ index 17861e95b..63ea23a56 100644
                                  message=commit_msg,
                                  assume_yes=True,
                                  interactive=False,
-@@ -58475,7 +59186,9 @@ def integration_is_earned(
+@@ -58558,7 +59286,9 @@ def integration_is_earned(
  DEPENDENCY_FATAL_RULES = frozenset(("check.ipd-dependency-ambiguous",))
  
  
@@ -19088,7 +19129,7 @@ index 17861e95b..63ea23a56 100644
      """Map each selected plan's path to the action THIS run would take on it (`runner_shared.action_for`).
  
      Spec 25kzda 2.9 makes `executed:` satisfaction ACTION-DEPENDENT, so the shared evaluator needs to
-@@ -58488,10 +59201,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+@@ -58571,10 +59301,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
  
      out: dict[str, str] = {}
      for path, text in plans:
@@ -19112,7 +19153,7 @@ index 17861e95b..63ea23a56 100644
          except Exception:
              continue
          # FAIL CLOSED, EXPLICITLY. Only a plan whose `- Status:` we actually READ may claim the
-@@ -58506,7 +59229,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+@@ -58589,7 +59329,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
              if status.strip().lower() == "draft":
                  from agent_workflows import ipd_authoring
  
@@ -19123,7 +19164,7 @@ index 17861e95b..63ea23a56 100644
              action = action_for(kind, status, authoring_complete=complete)
          except Exception:
              continue
-@@ -58551,7 +59276,10 @@ def preflight_dependency_findings(
+@@ -58634,7 +59376,10 @@ def preflight_dependency_findings(
      if not plans:
          return []
      drift = _ce.evaluate_ipd_dependencies(
@@ -19135,7 +19176,7 @@ index 17861e95b..63ea23a56 100644
      )
      return [(d.location, d.rule, d.detail) for d in drift]
  
-@@ -60705,6 +61433,8 @@ def spec_edit_record(
+@@ -60788,6 +61533,8 @@ def spec_edit_record(
      acks: "Mapping[str, str]",
      *,
      state: str,
@@ -19144,7 +19185,7 @@ index 17861e95b..63ea23a56 100644
  ) -> dict[str, Any]:
      """The durable, spec-FILTERED view of one item's two-way scope reconciliation (E-03).
  
-@@ -60721,11 +61451,24 @@ def spec_edit_record(
+@@ -60804,11 +61551,24 @@ def spec_edit_record(
      ``state`` must be one of the three constants above and is stored verbatim, because the renderer's
      honesty depends on distinguishing "reconciled and clean" from "we could not tell".
      """
@@ -19174,7 +19215,7 @@ index 17861e95b..63ea23a56 100644
      else:
          declared = []
      modified_not_declared = sorted(p for p in (reasons or {}) if p.endswith(".spec.md"))
-@@ -60753,62 +61496,75 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+@@ -60836,62 +61596,75 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
      `spec_edit_record`, while one carrying neither degrades to `not_finalized`, which is the honest
      reading rather than a clean one.
      """
@@ -60961,6 +61002,294 @@ index a5b1daddb..baf74f4ff 100644
  
  
  def test_c_find_plans_setid_matches_oracle_and_shard_ordering(
+diff --git a/tests/test_first_review_reconcile_gate.py b/tests/test_first_review_reconcile_gate.py
+index 290f7c683..acfd0a1f5 100644
+--- a/tests/test_first_review_reconcile_gate.py
++++ b/tests/test_first_review_reconcile_gate.py
+@@ -36,7 +36,6 @@ from agent_workflows import (
+     agy_runipd,
+     engine,
+     oc_runipd,
+-    review_findings,
+     runner_shared,
+ )
+ from tests.record_builder import RecordBuilder
+@@ -55,23 +54,26 @@ def _git(cwd: Path, *args: str) -> str:
+ 
+ 
+ def _write_gate_review(
+-    repo: Path, id6: str, *, setid: str = "fg", order: int = 1
++    repo: Path,
++    id6: str,
++    *,
++    setid: str = "fg",
++    order: int = 1,
++    readiness: str | None = "go-pending-approval",
+ ) -> Path:
+-    rev_path = (
+-        repo
+-        / ".aw"
+-        / "records"
+-        / "reviews"
+-        / f"20261129-{setid}-{order:02d}-{id6}-plan.review.md"
+-    )
+-    return review_findings.write_review(
+-        rev_path,
+-        subject_id=id6,
+-        subject_type="ipd",
+-        reviewed_at="2026-11-29",
+-        reviewer="test-reviewer",
+-        verdict="APPROVE WITH REVISIONS APPLIED",
+-        rounds=[review_findings.Round(number=1, findings=(), decisions=())],
++    return Path(
++        RecordBuilder(repo).review(
++            id6,
++            subject_type="ipd",
++            set=setid,
++            order=order,
++            slug="plan",
++            when="2026-11-29",
++            reviewer="test-reviewer",
++            verdict="APPROVE WITH REVISIONS APPLIED",
++            review_kind="gate",
++            readiness=readiness,
++        )
+     )
+ 
+ 
+@@ -85,12 +87,11 @@ def _seed_review_case(
+     with_review_record: bool = False,
+ ) -> tuple[Path, Path, Path, dict[str, Any]]:
+     repo = _create_test_repo(tmp_path)
+-    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+-    plan_path = plans_dir / f"20261129-fg-01-{id6}-plan.ipd.md"
+-    plan_text = str(
+-        RecordBuilder().plan(
++    plan_path = Path(
++        RecordBuilder(repo).plan(
+             title=f"Review Gate Plan {id6}",
+             when="2026-11-29",
++            slug="plan",
+             plan_role="child",
+             scope_paths="README.md",
+             status=status,
+@@ -105,19 +106,18 @@ def _seed_review_case(
+             history=history
+             if history is not None
+             else ["- 2026-11-29 to-review (tester): authored."],
+-            text_only=True,
+         )
+     )
+-    plan_path.write_text(plan_text, encoding="utf-8")
+-    subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
++    subprocess.run(["git", "add", ".aw/records"], cwd=repo, check=True)
+     subprocess.run(["git", "commit", "-qm", f"seed {id6}"], cwd=repo, check=True)
+ 
+     # Simulate a turn that modified the plan (positive evidence) and wrote an outcome file.
++    plan_text = plan_path.read_text(encoding="utf-8")
+     plan_path.write_text(
+         plan_text + "\n<!-- partial review edit -->\n", encoding="utf-8"
+     )
+     if with_review_record:
+-        _write_gate_review(repo, id6)
++        _write_gate_review(repo, id6, readiness=readiness)
+ 
+     run_dir = tmp_path / f"run-{id6}"
+     (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
+@@ -225,7 +225,10 @@ def test_promote_reviewed_plan_succeeds_when_readiness_history_and_record_presen
+     )
+     disp, _ = runner_shared.reconcile_disposition(repo, item, run_dir, exit_code=0)
+     assert disp == "reviewed"
+-    assert "- Status: reviewed" in plan_path.read_text(encoding="utf-8")
++    from agent_workflows import artifact_meta
++
++    st = artifact_meta.read("fg0005", project_context=artifact_meta.legacy_context(repo))
++    assert st.status == "reviewed"
+ 
+ 
+ @pytest.mark.core
+@@ -242,36 +245,137 @@ def test_agents_template_carves_out_structured_review_workflows(tmp_path: Path)
+     assert "`/spec-review`" in body
+ 
+ 
++def _make_metastore_fake_review_agent(tmp_path: Path) -> Path:
++    from tests import support
++
++    return support.make_fake_executable(
++        tmp_path / "fake_ms_review_agent",
++        """#!/usr/bin/env python3
++import json, os, re, subprocess, sys
++from pathlib import Path
++
++if any(a in sys.argv for a in ("--version", "-v", "version", "--help", "-h")):
++    print("1.0.0")
++    sys.exit(0)
++
++print(json.dumps({"event": "init", "conversation_id": "ses-1", "init": {"model": "test-model"}}), flush=True)
++print(json.dumps({"type": "text", "sessionID": "ses-1", "part": {"text": "working"}}), flush=True)
++
++all_text = ""
++for arg in sys.argv[1:]:
++    if "Required JSON outcome:" in arg:
++        all_text = arg
++        break
++    if Path(arg).is_file():
++        try:
++            content = Path(arg).read_text(encoding="utf-8")
++            if "Required JSON outcome:" in content:
++                all_text = content
++                break
++        except Exception:
++            pass
++
++m_req = re.search(r"Required JSON outcome:\\s+(\\S+)", all_text)
++id6 = "unknown"
++if m_req:
++    m_pair = re.search(r"(\\d+)-([a-zA-Z0-9]{6})", m_req.group(1))
++    if m_pair:
++        id6 = m_pair.group(2)
++
++payload_map = json.loads(os.environ.get("FAKE_PAYLOAD_MAP_JSON", "{}"))
++cfg = payload_map.get(id6, {})
++outcome = cfg.get("outcome", {"questions": []})
++
++if cfg.get("dirty_file"):
++    dp = Path(cfg["dirty_file"])
++    dp.parent.mkdir(parents=True, exist_ok=True)
++    dp.write_text(dp.read_text(encoding="utf-8") + "\\n<!-- partial review edit -->\\n", encoding="utf-8")
++
++if cfg.get("complete_review"):
++    from agent_workflows import artifact_meta
++
++    ctx = artifact_meta.legacy_context(Path.cwd())
++    artifact_meta.append(
++        id6,
++        [
++            {
++                "op": "review",
++                "round": 1,
++                "review_kind": "gate",
++                "verdict": "APPROVE WITH REVISIONS APPLIED",
++                "readiness": "go-pending-approval",
++            },
++            {
++                "op": "transition",
++                "from": "to-review",
++                "to": "reviewed",
++                "message": "/plan-review (test): APPROVE WITH REVISIONS APPLIED",
++            },
++        ],
++        dry_run=False,
++        project_context=ctx,
++        actor={"tool": "test-reviewer"},
++    )
++    subprocess.run(["git", "add", ".aw/records"], check=True)
++    subprocess.run(["git", "commit", "-qm", f"review {id6} complete"], check=True)
++
++if m_req:
++    out_p = Path(m_req.group(1))
++    out_p.parent.mkdir(parents=True, exist_ok=True)
++    out_p.write_text(json.dumps(outcome), encoding="utf-8")
++sys.exit(0)
++""",
++    )
++
++
+ @pytest.mark.parametrize("runner_name", ["oc", "agy"])
+ def test_incomplete_first_review_does_not_land_on_main_and_parks_cleanly(
+     tmp_path: Path, runner_name: str
+ ) -> None:
+     """End-to-end on both hosts: partial-edit first review fails closed, does not touch main,
+     parks off the sweep lane, and lets the next valid review integrate to main."""
++    from agent_workflows import artifact_meta
++
+     repo = _create_test_repo(tmp_path)
+-    fake_bin = _make_fake_agent_script(tmp_path)
++    fake_bin = _make_metastore_fake_review_agent(tmp_path)
+     run_id = f"run-incomplete-rev-{runner_name}"
+     run_dir = repo / ".aw" / "records" / "runs" / run_id
+     (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
+     (run_dir / "prompts").mkdir(parents=True, exist_ok=True)
+ 
+-    p1 = _create_plan_file(
+-        repo,
+-        "ir0001",
+-        setid="revq",
+-        order=1,
+-        status="to-review",
+-        action="review",
+-        commit=False,
++    p1 = Path(
++        RecordBuilder(repo).plan(
++            title="Test Plan ir0001",
++            when="2026-10-17",
++            slug="plan",
++            plan_role="child",
++            scope_paths="README.md",
++            status="to-review",
++            set="revq",
++            order=1,
++            author="test",
++            priority="medium",
++            work_kind="feature",
++            id6="ir0001",
++            item_dependencies="none",
++        )
+     )
+-    p2 = _create_plan_file(
+-        repo,
+-        "ir0002",
+-        setid="revq",
+-        order=2,
+-        status="to-review",
+-        action="review",
+-        commit=False,
++    p2 = Path(
++        RecordBuilder(repo).plan(
++            title="Test Plan ir0002",
++            when="2026-10-17",
++            slug="plan",
++            plan_role="child",
++            scope_paths="README.md",
++            status="to-review",
++            set="revq",
++            order=2,
++            author="test",
++            priority="medium",
++            work_kind="feature",
++            id6="ir0002",
++            item_dependencies="none",
++        )
+     )
+     subprocess.run(["git", "add", "."], cwd=repo, check=True)
+     subprocess.run(["git", "commit", "-qm", "add review plans"], cwd=repo, check=True)
+@@ -308,15 +412,12 @@ def test_incomplete_first_review_does_not_land_on_main_and_parks_cleanly(
+     runner_shared.save_state(run_dir, state)
+ 
+     payload_map = {
+-        # Item 1: partial edit to the plan (leaves to-review, no Readiness, no .review.md), exits 0.
+         "ir0001": {
+             "dirty_file": f".aw/records/plans/pending/{p1.name}",
+             "outcome": {"questions": []},
+         },
+-        # Item 2: genuine complete review (Status: reviewed, Readiness, .review.md).
+         "ir0002": {
+-            "commit": "review 2 complete",
+-            "commit_plan_edit": True,
++            "complete_review": True,
+             "outcome": {
+                 "disposition": "reviewed",
+                 "verdict": "APPROVE WITH REVISIONS APPLIED",
+@@ -354,7 +455,8 @@ def test_incomplete_first_review_does_not_land_on_main_and_parks_cleanly(
+     assert items[1]["status"] == "reviewed"
+     assert _git(repo, "rev-parse", "main") != main_before
+     assert p1.read_text(encoding="utf-8") == p1_before
+-    assert "- Status: reviewed" in p2.read_text(encoding="utf-8")
++    st2 = artifact_meta.read("ir0002", project_context=artifact_meta.legacy_context(repo))
++    assert st2.status == "reviewed"
+ 
+ 
+ def test_non_isolated_incomplete_first_review_does_not_auto_commit_to_main(
 diff --git a/tests/test_fix_it_global_caps.py b/tests/test_fix_it_global_caps.py
 index 2de98f2c0..83941a3a6 100644
 --- a/tests/test_fix_it_global_caps.py
@@ -70754,7 +71083,7 @@ index 0ec590a24..6031ddada 100644
              check=True,
          )
 diff --git a/tests/test_legacy_finalize.py b/tests/test_legacy_finalize.py
-index 12a41a59c..596f0c1af 100644
+index be475e043..9d2c86f09 100644
 --- a/tests/test_legacy_finalize.py
 +++ b/tests/test_legacy_finalize.py
 @@ -398,7 +398,7 @@ class MigrationSkipsTerminalPlansTests(_Repo):
@@ -79922,7 +80251,7 @@ index 97b4c281d..f8b99ce29 100644
  
          ids_warm = artifact_adopt.repository_id6s(tmp_path)
 diff --git a/tests/test_readers_runner.py b/tests/test_readers_runner.py
-index 9237d2d04..43c78275f 100644
+index f0be5503e..0611a0cd4 100644
 --- a/tests/test_readers_runner.py
 +++ b/tests/test_readers_runner.py
 @@ -15,6 +15,7 @@ import pytest
@@ -80521,7 +80850,7 @@ index 9237d2d04..43c78275f 100644
      )
      log_file = run_dir / "logs" / "01-rc0001-attempt-1.jsonl"
      log_file.write_text(
-@@ -677,18 +644,7 @@ def test_reconcile_disposition_review_and_execute(tmp_path: Path) -> None:
+@@ -688,18 +655,7 @@ def test_reconcile_disposition_review_and_execute(tmp_path: Path) -> None:
      assert disp == "reviewed"
  
      # 2. Plan re-review missing Readiness -> fail-gate
@@ -80541,7 +80870,7 @@ index 9237d2d04..43c78275f 100644
      rerev_item = {
          "id6": "rc0002",
          "position": 2,
-@@ -704,17 +660,7 @@ def test_reconcile_disposition_review_and_execute(tmp_path: Path) -> None:
+@@ -715,17 +671,7 @@ def test_reconcile_disposition_review_and_execute(tmp_path: Path) -> None:
      assert disp_rerev == "fail-gate"
  
      # 3. Spec review still to-review -> fail-gate
@@ -80560,7 +80889,7 @@ index 9237d2d04..43c78275f 100644
      spec_item = {
          "id6": "sp0303",
          "position": 3,
-@@ -728,17 +674,8 @@ def test_reconcile_disposition_review_and_execute(tmp_path: Path) -> None:
+@@ -739,17 +685,8 @@ def test_reconcile_disposition_review_and_execute(tmp_path: Path) -> None:
      assert disp_spec == "fail-gate"
  
      # 4. Executed plan in executed/ -> executed
@@ -80580,7 +80909,7 @@ index 9237d2d04..43c78275f 100644
      )
      exec_item = {
          "id6": "rc0004",
-@@ -758,27 +695,20 @@ def test_enforce_freeze_time_refusal_checks_dependencies_and_status(
+@@ -769,27 +706,20 @@ def test_enforce_freeze_time_refusal_checks_dependencies_and_status(
  ) -> None:
      """Pins runner_shared.enforce_freeze_time_refusal on satisfied vs unsatisfiable dependencies."""
      repo = _make_repo(tmp_path)
@@ -80621,7 +80950,7 @@ index 9237d2d04..43c78275f 100644
      )
  
      queue = [
-@@ -806,68 +736,109 @@ def test_is_plan_review_approved_refuses_missing_and_unattested_readiness(
+@@ -817,68 +747,109 @@ def test_is_plan_review_approved_refuses_missing_and_unattested_readiness(
      pdir = repo / ".aw" / "records" / "plans" / "pending"
  
      # Missing readiness with no review record -> refused
@@ -80776,7 +81105,7 @@ index 9237d2d04..43c78275f 100644
          ),
          encoding="utf-8",
      )
-@@ -877,17 +848,14 @@ def test_is_plan_review_approved_refuses_missing_and_unattested_readiness(
+@@ -888,17 +859,14 @@ def test_is_plan_review_approved_refuses_missing_and_unattested_readiness(
  def test_plan_audit_target_reads_executed_plan_setid(tmp_path: Path) -> None:
      """Pins runner_shared.plan_audit_target resolving an executed plan and its setid."""
      repo = _make_repo(tmp_path)
@@ -80802,7 +81131,7 @@ index 9237d2d04..43c78275f 100644
      )
  
      target = runner_shared.plan_audit_target(repo, "au0001")
-@@ -901,37 +869,52 @@ def test_parse_plan_file_hits_artifact_meta_cache_on_initialized_repo(
+@@ -912,37 +880,52 @@ def test_parse_plan_file_hits_artifact_meta_cache_on_initialized_repo(
      tmp_path: Path,
  ) -> None:
      """Verifies parse_plan_file resolves id6 and hits artifact_meta.read when index.db is initialized."""
@@ -80880,7 +81209,7 @@ index 9237d2d04..43c78275f 100644
      artifact_meta.query(type="ipd", project_context=ctx)
      assert (Path(ctx.logical_roots["state"]) / "index.db").exists()
  
-@@ -953,7 +936,7 @@ def test_parse_plan_file_hits_artifact_meta_cache_on_initialized_repo(
+@@ -964,7 +947,7 @@ def test_parse_plan_file_hits_artifact_meta_cache_on_initialized_repo(
      )
      assert rec.dependencies == ["executed:dep001"]
  
@@ -80889,7 +81218,7 @@ index 9237d2d04..43c78275f 100644
      rec_renamed = runner_shared.parse_plan_file(renamed_p, repo)
      assert rec_renamed is not None
      assert (rec_renamed.id6, rec_renamed.status, rec_renamed.order) == (
-@@ -979,18 +962,29 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
+@@ -990,18 +973,29 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
      subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=repo, check=True)
      subprocess.run(["git", "config", "user.name", "T"], cwd=repo, check=True)
      (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
@@ -80926,7 +81255,7 @@ index 9237d2d04..43c78275f 100644
          .replace("  - Execution state: pending", "  - Execution state: performed", 1)
          .replace("- [ ] V-01 validates E-01", "- [x] V-01 validates E-01", 1)
          .replace(
-@@ -1000,44 +994,65 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
+@@ -1011,44 +1005,65 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
          )
          .replace("  - Result: pending", "  - Result: pass", 1)
      )
@@ -81022,7 +81351,7 @@ index 9237d2d04..43c78275f 100644
  
      subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
      subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
-@@ -1062,9 +1077,10 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
+@@ -1073,9 +1088,10 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
          json.dumps(
              {
                  "v": 1,
@@ -81035,7 +81364,7 @@ index 9237d2d04..43c78275f 100644
                  "op": "note",
                  "message": "own log updated",
              }
-@@ -1098,9 +1114,10 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
+@@ -1109,9 +1125,10 @@ def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
          json.dumps(
              {
                  "v": 1,
@@ -83906,7 +84235,7 @@ index 915d2d079..000000000
 -if __name__ == "__main__":
 -    unittest.main()
 diff --git a/tests/test_rereview_reviewed_plan.py b/tests/test_rereview_reviewed_plan.py
-index 20ec4db57..01d03b78c 100644
+index 8dee17ae9..01d03b78c 100644
 --- a/tests/test_rereview_reviewed_plan.py
 +++ b/tests/test_rereview_reviewed_plan.py
 @@ -30,7 +30,7 @@ from agent_workflows import (
@@ -83969,7 +84298,7 @@ index 20ec4db57..01d03b78c 100644
                              "review_kind": "gate",
                              "verdict": "APPROVE",
                              "readiness": "go-pending-approval",
-@@ -535,15 +536,8 @@ class TestRereviewExecutionTurn(unittest.TestCase):
+@@ -535,30 +536,8 @@ class TestRereviewExecutionTurn(unittest.TestCase):
                          },
                      ],
                      dry_run=False,
@@ -83983,10 +84312,25 @@ index 20ec4db57..01d03b78c 100644
 -                        history=True,
 -                    ),
 -                    repo_root=Path(st["repo"]),
+-                )
+-                from agent_workflows import review_findings as _rf
+-
+-                _rf.write_review(
+-                    Path(st["repo"])
+-                    / ".aw"
+-                    / "records"
+-                    / "reviews"
+-                    / f"20261016-rereview-01-{it['id6']}-test-plan.review.md",
+-                    subject_id=it["id6"],
+-                    subject_type="ipd",
+-                    reviewed_at="2026-10-16",
+-                    reviewer="opencode",
+-                    verdict="APPROVE",
+-                    rounds=[_rf.Round(number=1, findings=(), decisions=())],
                  )
                  return 0, "ses1", str(rd / "log"), ["oc"]
  
-@@ -551,11 +545,15 @@ class TestRereviewExecutionTurn(unittest.TestCase):
+@@ -566,11 +545,15 @@ class TestRereviewExecutionTurn(unittest.TestCase):
                  oc_runipd.execute_item(run_dir, state, item, recovery=False)
  
              # Assert what the turn saw
@@ -84007,7 +84351,7 @@ index 20ec4db57..01d03b78c 100644
  
              # Assert disposition
              self.assertEqual(item["status"], "reviewed")
-@@ -632,12 +630,12 @@ class TestRereviewExecutionTurn(unittest.TestCase):
+@@ -647,12 +630,12 @@ class TestRereviewExecutionTurn(unittest.TestCase):
              }
  
              def fake_review_run(st, rd, it, p_rec, prompt_file, att_no, *a, **kw):
@@ -84022,7 +84366,7 @@ index 20ec4db57..01d03b78c 100644
                              "review_kind": "gate",
                              "verdict": "APPROVE",
                              "readiness": "go-pending-approval",
-@@ -652,13 +650,6 @@ class TestRereviewExecutionTurn(unittest.TestCase):
+@@ -667,28 +650,6 @@ class TestRereviewExecutionTurn(unittest.TestCase):
                      dry_run=False,
                      project_context=artifact_meta.legacy_context(Path(st["repo"])),
                      actor={"tool": "opencode"},
@@ -84033,6 +84377,21 @@ index 20ec4db57..01d03b78c 100644
 -                        history=True,
 -                    ),
 -                    repo_root=Path(st["repo"]),
+-                )
+-                from agent_workflows import review_findings as _rf
+-
+-                _rf.write_review(
+-                    Path(st["repo"])
+-                    / ".aw"
+-                    / "records"
+-                    / "reviews"
+-                    / f"20261016-rereview-01-{it['id6']}-test-plan.review.md",
+-                    subject_id=it["id6"],
+-                    subject_type="ipd",
+-                    reviewed_at="2026-10-16",
+-                    reviewer="opencode",
+-                    verdict="APPROVE",
+-                    rounds=[_rf.Round(number=1, findings=(), decisions=())],
                  )
                  return 0, "ses1", str(rd / "log"), ["oc"]
  

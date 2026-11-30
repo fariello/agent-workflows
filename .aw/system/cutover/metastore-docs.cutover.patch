@@ -2137,15 +2137,15 @@ index 0710b845e..4aa78a449 100644
  The fourth criterion (an exhaustive mapping) fails as a direct consequence of having no closed native status contract to map over.
  
 diff --git a/.aw/system/managed-sections.json b/.aw/system/managed-sections.json
-index 4a2fc91a6..e2703dc4a 100644
+index 84d041620..09d9ac849 100644
 --- a/.aw/system/managed-sections.json
 +++ b/.aw/system/managed-sections.json
 @@ -1210,7 +1210,7 @@
        "host": "",
        "kind": "section",
        "logical_id": "pointer",
--      "sha256": "c59a6c7358470e9fc7392d6a51f31cb25e17eb690ed0b00ae93822a1be22da74"
-+      "sha256": "d24b102d1ed81d0d42dc83da470cd305e88cbe84171345bc94f8f9d397b4f6b0"
+-      "sha256": "82cae62cdba0bdec112973f702048ff2385eb3f6bc2de29d8d54a3f0cacfba3f"
++      "sha256": "aae35b20e8a12a6c6fdf86e3f3b9841da5f711a4538352ce96650e6194346906"
      },
      "AGENTS.md#aw:reporting": {
        "host": "",
@@ -3941,7 +3941,7 @@ index 887d9350f..db8ab34d7 100644
  ## Step 3: Recommend (the output)
  
 diff --git a/AGENTS.md b/AGENTS.md
-index 0537f93aa..ddb32d6e2 100644
+index 562105d23..600b5f18f 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -23,31 +23,31 @@ When asked to write a prompt to give to another AI (e.g. a research prompt for a
@@ -3987,8 +3987,8 @@ index 0537f93aa..ddb32d6e2 100644
  USE THE TOOLED COMMIT PATH. You MUST commit through `aw commit`, not raw `git commit`. It snapshots the index BEFORE staging, stages only your explicit paths, commits only the intersection of those paths with what it itself staged, and on any failure resets ONLY its own paths, so a co-worker's restored path can never enter your commit. When a MUTATING hook rewrites one of your own paths and rejects, it re-stages that path and retries ONCE, so whitespace or format churn costs you no round trip and no re-verify. If no form of `aw commit` fits your case, you MUST say so explicitly in your report, naming what you ran and why, and re-verify the staged set as above.
  
  ### Agent execution contract
--When you execute a task or plan here you MUST: commit ONLY files you changed, limited to the paths you name, through `aw commit <plan> -- <paths>` (or `aw commit --no-plan -m <msg> -- <paths>` when no plan governs the change), never `git add -A`/bare/`-a`, and never push without an explicit human request or directive to do so; when you report tests passed, paste the ACTUAL runner output (never claim success you did not run); write no em or en dashes in USER-FACING prose you author (READMEs, CHANGELOG, docs meant for end users) - this keeps user-facing text from reading as machine-written; it does NOT apply to internal or AI-facing artifacts (IPDs/plans, research findings, prompts, specs, walkthroughs, commit messages, code comments), where you should spend no effort avoiding dashes. When asked to REVIEW or report, do NOT modify or commit anything: report and wait. Never change what a plan already in `.aw/records/plans/executed/` RECORDS (its steps, evidence, results, or status): close a post-execution gap with a new corrective IPD, not an in-place edit. You MAY append a dated `## Workflow history` line to it that points at later work (for example 'partly replaced by <id6>'), since that adds to the record without rewriting it. Never create or push a git tag, a GitHub Release, or a registry/PyPI upload except inside release-review Section 9 after an explicit human GO; no ad-hoc `git tag` or `git push --follow-tags`.
-+When you execute a task or plan here you MUST: commit ONLY files you changed, limited to the paths you name, through `aw commit <plan> -- <paths>` (or `aw commit --no-plan -m <msg> -- <paths>` when no plan governs the change), never `git add -A`/bare/`-a`, and never push without an explicit human request or directive to do so; when you report tests passed, paste the ACTUAL runner output (never claim success you did not run); write no em or en dashes in USER-FACING prose you author (READMEs, CHANGELOG, docs meant for end users) - this keeps user-facing text from reading as machine-written; it does NOT apply to internal or AI-facing artifacts (IPDs/plans, research findings, prompts, specs, walkthroughs, commit messages, code comments), where you should spend no effort avoiding dashes. When asked to REVIEW or report, do NOT modify or commit anything: report and wait. Never change what a plan already in `.aw/records/plans/executed/` RECORDS (its steps, evidence, results, or status): close a post-execution gap with a new corrective IPD, not an in-place edit. Named one-time exception (spec `4sd62s` 5.2 step 4a): the `aw migrate metadata` (migration 0001 `metadata-v2`) cutover commit rewrote terminal artifacts' metadata mirrors, logs, legacy-timestamp filenames, and body citations without changing their meaning. On a terminal plan's metadata log, you MAY append a dated note pointing at later work (for example 'partly replaced by <id6>', replacing the legacy `## Workflow history` line), record rename/archive/group metadata, or update its short description via `aw describe`, since those append to the log without rewriting recorded status, attestations, or evidence (inspect with `aw show <id6> --history`; verify with `aw check meta`). Never create or push a git tag, a GitHub Release, or a registry/PyPI upload except inside release-review Section 9 after an explicit human GO; no ad-hoc `git tag` or `git push --follow-tags`.
+-When you execute a task or plan here you MUST: commit ONLY files you changed, limited to the paths you name, through `aw commit <plan> -- <paths>` (or `aw commit --no-plan -m <msg> -- <paths>` when no plan governs the change), never `git add -A`/bare/`-a`, and never push without an explicit human request or directive to do so; when you report tests passed, paste the ACTUAL runner output (never claim success you did not run); write no em or en dashes in USER-FACING prose you author (READMEs, CHANGELOG, docs meant for end users) - this keeps user-facing text from reading as machine-written; it does NOT apply to internal or AI-facing artifacts (IPDs/plans, research findings, prompts, specs, walkthroughs, commit messages, code comments), where you should spend no effort avoiding dashes. When asked to REVIEW or report, do NOT modify or commit anything: report and wait (except during structured `/plan-review` and `/spec-review` workflows, which edit the plan or spec and write a review record per their workflow contract). Never change what a plan already in `.aw/records/plans/executed/` RECORDS (its steps, evidence, results, or status): close a post-execution gap with a new corrective IPD, not an in-place edit. You MAY append a dated `## Workflow history` line to it that points at later work (for example 'partly replaced by <id6>'), since that adds to the record without rewriting it. Never create or push a git tag, a GitHub Release, or a registry/PyPI upload except inside release-review Section 9 after an explicit human GO; no ad-hoc `git tag` or `git push --follow-tags`.
++When you execute a task or plan here you MUST: commit ONLY files you changed, limited to the paths you name, through `aw commit <plan> -- <paths>` (or `aw commit --no-plan -m <msg> -- <paths>` when no plan governs the change), never `git add -A`/bare/`-a`, and never push without an explicit human request or directive to do so; when you report tests passed, paste the ACTUAL runner output (never claim success you did not run); write no em or en dashes in USER-FACING prose you author (READMEs, CHANGELOG, docs meant for end users) - this keeps user-facing text from reading as machine-written; it does NOT apply to internal or AI-facing artifacts (IPDs/plans, research findings, prompts, specs, walkthroughs, commit messages, code comments), where you should spend no effort avoiding dashes. When asked to REVIEW or report, do NOT modify or commit anything: report and wait (except during structured `/plan-review` and `/spec-review` workflows, which edit the plan or spec and write a review record per their workflow contract). Never change what a plan already in `.aw/records/plans/executed/` RECORDS (its steps, evidence, results, or status): close a post-execution gap with a new corrective IPD, not an in-place edit. Named one-time exception (spec `4sd62s` 5.2 step 4a): the `aw migrate metadata` (migration 0001 `metadata-v2`) cutover commit rewrote terminal artifacts' metadata mirrors, logs, legacy-timestamp filenames, and body citations without changing their meaning. On a terminal plan's metadata log, you MAY append a dated note pointing at later work (for example 'partly replaced by <id6>', replacing the legacy `## Workflow history` line), record rename/archive/group metadata, or update its short description via `aw describe`, since those append to the log without rewriting recorded status, attestations, or evidence (inspect with `aw show <id6> --history`; verify with `aw check meta`). Never create or push a git tag, a GitHub Release, or a registry/PyPI upload except inside release-review Section 9 after an explicit human GO; no ad-hoc `git tag` or `git push --follow-tags`.
  
  HOW TO RUN THE TEST SUITE: run the project's own test command (discovered by `/setup-repo` or the project's docs), and paste the actual runner output (never claim success you did not run).
  
@@ -4004,153 +4004,6 @@ index 0537f93aa..ddb32d6e2 100644
  
  A PLAN MAY AMEND A SPEC, AND MUST DECLARE IT. Specs are living contracts, not immutable history: a plan that changes behavior a spec describes SHOULD carry the spec amendment in the same change, so the two never drift apart. The alternative was measured and is a dead end (plan `51vw4y` had to extend a spec-governed flag table with no spec-edit authority, leaving no route that did not either edit an approved spec or weaken a shipped contract test). Two obligations follow. FIRST, list every `.spec.md` file you will touch in `- Scope-Paths:`, because that is what makes the amendment visible: `aw oc run` / `aw agy run` announce declared spec edits BEFORE the run starts, and the finalize scope gate reconciles what you actually changed against what you declared. BOTH RUNNERS ALSO REPORT AT RUN END, beside the run summary, which specs the run declared and which it actually changed, INCLUDING a spec that was modified WITHOUT being declared; that end report names any item whose reconciliation refused or that never finalized rather than counting it clean, and a run whose spec-edit computation FAILS says so in one line instead of printing nothing, so silence means 'no declared spec edits' and never 'the announcer broke'. SECOND, say WHY in the plan's spec-sync section, since a spec edit changes the contract every other plan is reviewed against and is the highest-leverage change a run can make.
  <!-- aw:reporting -->
-@@ -146,49 +146,56 @@ less, to verify less, or to omit something a human needs in order to understand
- 
- This repository follows a structured Implementation Plan Document (IPD) lifecycle:
- 1. **Pending**: New or proposed plans are placed under `.aw/records/plans/pending/` named by the uniform artifact-naming grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.<type>.md` with the plan type facet, i.e. `YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md` (`<setid>` the Set id, at most 24 characters and strongly preferred at 14 or fewer, `NN` a two-digit Order (three digits for Order 100 or more) with `00` reserved for an orchestrator plan and `01+` for child plans, `<id6>` the stable 6-char handle, `<slug>` lowercase kebab-case). Do not hand-name plans; `aw ipd scaffold` derives the name, and it refuses a `--set` over 24 characters while warning over 14.
--2. **Review/Approval**: Plans carry a front-matter `Status:` recording READINESS within the lifecycle (directories carry disposition; `Status:` carries readiness): `draft` (a stub; not ready) -> `to-review` (complete enough to critique; the default a completed IPD is born with) -> `reviewed` (`/plan-review` done, revisions applied) -> `approved` (explicit human sign-off; ready to execute). Then a terminal `Status:` mirrors the directory (`executed`/`superseded`/`not-executed`; `reusable` is standing). Each plan also keeps an appended `## Workflow history` recording which workflows touched it. The plan-mutating workflows commit at their steps and NEVER push, so the git history shows a plan moving through the pipeline. Explicit human approval is still required before execution.
-+2. **Review/Approval**: Each plan's lifecycle status and history live in its append-only metadata log (`.aw/records/meta/<id6>.jsonl`, mirrored in the two-key `id`/`status` YAML front matter and inspected with `aw show <id6>` and `aw show <id6> --history`): `draft` (a stub; not ready) -> `to-review` (complete enough to critique; the default a completed IPD is born with) -> `reviewed` (`/plan-review` done, revisions applied, recorded via `aw reviews record`) -> `approved` (explicit human sign-off via `aw ipd set approved <id6> --by-human`; ready to execute). Then a terminal status mirrors the directory (`executed`/`superseded`/`not-executed`; `reusable` is standing). Update status only through `aw ipd set` (or `aw set`) and `aw ipd finalize`. The plan-mutating workflows commit at their steps and NEVER push, so the git history shows a plan moving through the pipeline. Explicit human approval is still required before execution.
- 3. **Reusable Runs**: Recurring plans or rollouts that are executed repeatedly stay under `.aw/records/plans/reusable/`.
--4. **Execution**: Approved one-off plans are executed, and once implemented, verified, and tested, the IPD is moved to the terminal directory `.aw/records/plans/executed/`.
--5. **Retirement (superseded / not-executed)**: A plan that is never run is NOT filed under `executed/` (that would falsely claim implementation). Instead, prepend a `RETIRED YYYY-MM-DD: <reason>; superseded by <path/commit>` header and `git mv` it to `.aw/records/plans/superseded/` (replaced by a better/subsequent plan) or `.aw/records/plans/not-executed/` (deliberately decided against, no replacement). Never silently delete a plan; retiring preserves the record and the reason.
-+4. **Execution**: Approved one-off plans are executed, and once implemented, verified, and tested, the IPD is moved to the terminal directory `.aw/records/plans/executed/` through `aw ipd finalize`.
-+5. **Retirement (superseded / not-executed)**: A plan that is never run is NOT filed under `executed/` (that would falsely claim implementation). Instead, retire it through `aw ipd set superseded <id6> --message "<reason>"` (replaced by a better/subsequent plan) or `aw ipd set not-executed <id6> --message "<reason>"` (deliberately decided against, no replacement), which updates its metadata log and moves it to `.aw/records/plans/superseded/` or `.aw/records/plans/not-executed/`. Never silently delete a plan; retiring preserves the record and the reason.
- 6. **Validation Requirement**: Before moving any plan to `executed/` (or marking it `executed` in the status metadata), the executor MUST execute the validation plan specified in the IPD (e.g. running the unit/integration tests). The executor MUST NOT mark a plan executed or write a walkthrough claiming success unless that validation actually passed. "Tests pass" must be demonstrated and verified, never assumed.
- <!-- AGENT-PLANS:END -->
- 
- ## Release gates (Blocks-Release)
- 
--A release is a first-class record under `.aw/records/releases/` (`<...>.release.md`) with a Status of
--`planned`, `blocked`, or `shipped`, a Version (or `next`), and a Summary. See
--`.aw/records/releases/README.md` for the record shape.
-+A release is a first-class record under `.aw/records/releases/` (`<...>.release.md`) with a status of
-+`planned`, `blocked`, or `shipped`, a version (or `next`), and a summary (managed via `aw releases`
-+and inspected with `aw show <id6>`). See `.aw/records/releases/README.md` for the record shape.
- 
--Any backlog item, spec, or plan may carry a `- Blocks-Release: <release-id6|next>` front-matter field to
--declare it MUST be done before that release ships. Set it with `aw backlog set <item> --status ...
----blocks-release next` (or `aw specs set ... --blocks-release next`); clear it with `--blocks-release -`.
-+Any backlog item, spec, or plan may declare a release gate targeting `<release-id6|next>` in its
-+metadata log so it MUST be done before that release ships. Set it with `aw backlog set <item>
-+--status ... --blocks-release next`, `aw specs set <spec> --status ... --blocks-release next`, or
-+`aw ipd set <status> <plan> --blocks-release next`; clear it with `--blocks-release -`.
- `next` resolves to the single `planned` release record.
- 
- BLOCKS-RELEASE vs BLOCKED-BY are distinct and independent:
- - BLOCKS-RELEASE points FROM an item TO a release: "this item gates shipping that release." A `ready`
-   or `open` item can still be a release blocker (it must reach done before release).
--- BLOCKED-BY is the item's OWN state: `Status: blocked` plus a typed `Gate-Kind`/`Gate-Ref` meaning the
--  item itself cannot proceed until something else happens.
-+- BLOCKED-BY is the item's OWN state: status `blocked` plus a typed gate set via `--gate-kind` and
-+  `--gate-ref` (for example `aw backlog set blocked <item> --gate-kind <kind> --gate-ref <ref>`)
-+  meaning the item itself cannot proceed until something else happens.
- 
--Capture a release blocker in ONE place: the `Blocks-Release` field on the item (not in prose). `aw check`
--flags a `Blocks-Release` value that resolves to no release record, and `aw attention` surfaces the
--outstanding release-blocker set for the active release.
-+Capture a release blocker in ONE place: the item's `blocks_release` metadata recorded via
-+`--blocks-release` (not in prose). `aw check` flags a release gate value that resolves to no release
-+record, and `aw attention` surfaces the outstanding release-blocker set for the active release.
- 
- ### Every live bug gates the next release
- 
--We do not ship known bugs. So a backlog item, spec, or plan whose `- Work-Kind:` is in the repository's
--gating set (default `bug`) (the enum is defined once, in `.aw/records/backlog/README.md`) MUST carry
--`- Blocks-Release:` while it is LIVE, meaning `open`, `blocked`, or `graduated`, or for a backlog item record a typed exemption (`- Release-Exempt-Kind:` and `- Release-Exempt-Ref:`); a spec or plan has no exemption field today and so must carry the gate (the gap is latent: no live spec or plan bug is ungated today). This is a policy about WHICH
--artifacts must carry the field, not a change to what the field means, so the BLOCKS-RELEASE versus BLOCKED-BY
--distinction above is untouched: a bug that is merely `open` is still a release blocker. Maintainer ruling, 2026-09-11.
-+We do not ship known bugs. So a backlog item, spec, or plan whose `work_kind` (set via `--work-kind`
-+on `aw backlog new`/`aw backlog set`, `aw specs set`, or `aw ipd set`) is in the repository's gating
-+set (default `bug`) (the enum is defined once, in `.aw/records/backlog/README.md`) MUST carry a
-+release gate (set via `--blocks-release`) while it is LIVE, meaning `open`, `blocked`, or `graduated`,
-+or for a backlog item record a typed exemption via `aw backlog set <item> --release-exempt-kind
-+<kind> --release-exempt-ref <ref>`; a spec or plan has no exemption field today and so must carry the
-+gate (the gap is latent: no live spec or plan bug is ungated today). This is a policy about WHICH
-+artifacts must carry the gate, not a change to what the gate means, so the BLOCKS-RELEASE versus
-+BLOCKED-BY distinction above is untouched: a bug that is merely `open` is still a release blocker.
-+Maintainer ruling, 2026-09-11.
- The gating work-kind set is configured per repository via `release_gate_work_kinds` in `.aw/config/project.json`
- (default `bug` alone); an explicit empty list `[]` opts out of auto-gating, and malformed values fall back to
- the default and emit a warning.
- 
- The gate TRAVELS with the work rather than being re-decided at each handoff. The managed block above
--already obliges a graduating plan or spec to inherit the item's `- Blocks-Release:` "if it has one"; this
--rule is what makes the gate EXIST so there is something to inherit, and that clause remains the single
--statement of the inheritance obligation.
-+already obliges a graduating plan or spec to inherit the item's release gate via `--blocks-release`
-+"if it has one"; this rule is what makes the gate EXIST so there is something to inherit, and that
-+clause remains the single statement of the inheritance obligation.
- 
- INEFFICIENCY A USER CAN NOTICE IS A DEFECT, and the test is USER-PERCEPTIBLE IMPACT (maintainer ruling,
- 2026-09-12). `bug` is therefore not limited to a wrong answer: a correct-but-slow path a human waits on
-@@ -223,35 +230,40 @@ now would assert a history that did not happen.
- This contract is stated once, in the managed block above (single source of truth); it is
- installed into every managed repo from `engine.py`. Do not restate it here.
- 
--A plan may also carry a `- From-Backlog: <backlog-id6>` front-matter field naming the backlog item it
--graduated from, so the backlog->plan handoff is machine-readable rather than prose. Set it with `aw ipd
--set <status> <plan> --from-backlog <id6>` (clear with `--from-backlog -`). A SPEC may carry the same
--field and is an equally valid gate carrier, so a spec-first graduation can legitimately close its item;
--`aw specs set` carries the same `--from-backlog` flag on both spellings. `aw check` flags a
--`From-Backlog` value that resolves to no backlog item (`check.from-backlog-dangling`). This link lets a
--blocking backlog item's release gate be provably handed off to the plan that inherits it (so the item can
--close `done` without silently dropping the gate).
--
--A plan (or spec) graduated from a SPEC carries the parallel `- From-Spec: <spec-id6>` field naming that
--spec, so a spec-to-plan handoff is machine-readable in exactly the shape a backlog-to-plan handoff
--already is. Both fields are recognized but optional, so no existing artifact is retroactively invalid.
--`aw check` flags a `From-Spec` value that resolves to no spec (`check.from-spec-dangling`), the same
--error severity its `From-Backlog` twin carries, because a spec is an equally valid release-gate carrier
--and a link pointing at nothing is a broken handoff claim either way. Set the field
--with `aw ipd set ... --from-spec <spec-id6>`, or let the advisory `check.plan-spec-link-missing`
--rule nudge when a pending plan cites a spec without carrying the link.
-+A plan may also record the backlog item it graduated from (`from_backlog`) in its metadata log, so
-+the backlog->plan handoff is machine-readable rather than prose. Set it with `aw ipd set <status>
-+<plan> --from-backlog <id6>` (clear with `--from-backlog -`), or pass `--from-backlog <id6>` to
-+`aw ipd scaffold` (which also inherits priority, work kind, and release gate). A SPEC may carry the
-+same link and is an equally valid gate carrier, so a spec-first graduation can legitimately close its
-+item; `aw specs set` carries the same `--from-backlog` flag on both spellings. `aw check` flags a
-+`from_backlog` value that resolves to no backlog item (`check.from-backlog-dangling`). This link lets
-+a blocking backlog item's release gate be provably handed off to the plan that inherits it (so the
-+item can close `done` without silently dropping the gate).
-+
-+A plan (or spec) graduated from a SPEC records the parallel `from_spec` link naming that spec in its
-+metadata log, so a spec-to-plan handoff is machine-readable in exactly the shape a backlog-to-plan
-+handoff already is. Both links are recognized and optional, so no existing artifact is retroactively
-+invalid. `aw check` flags a `from_spec` value that resolves to no spec (`check.from-spec-dangling`),
-+the same error severity its `from_backlog` twin carries, because a spec is an equally valid
-+release-gate carrier and a link pointing at nothing is a broken handoff claim either way. Set the
-+link with `aw ipd set <status> <plan> --from-spec <spec-id6>`, or let the advisory
-+`check.plan-spec-link-missing` rule nudge when a pending plan cites a spec without carrying the link.
- 
- Close-legitimacy rule for a release-blocking backlog item: both spellings of `aw backlog set`
--(positional `aw backlog set done <item>` and flag `aw backlog set <item> --status done`) on an item carrying
--`- Blocks-Release: <R>` FAIL CLOSED unless the gate is provably preserved or released via one of three
--fixes: (1) HANDOFF, at least one carrier carrying `- From-Backlog: <this id6>` and the same
--`- Blocks-Release: <R>` must exist, and EVERY From-Backlog carrier of the item, whatever its gate,
--must be executed or implemented (set with `aw ipd set ... --from-backlog <id6>`);
--a multi-carrier item stays `graduated` until the last carrier executes; (2) SATISFIED, a resolvable in-tree artifact citation
--`aw backlog set done <item> --evidence <path>`, where a cited plan must be executed (a pending, draft, not-executed or superseded plan is refused) and a cited spec must be implemented (a non-implemented spec is refused) while other records artifacts are accepted; (3) DE-GATED, clear the gate first (or in the same call)
--with `aw backlog set done <item> --blocks-release -`. Parking a blocker or demoting its priority is
--allowed but WARNs. One shared predicate (`check_engine.evaluate_blocking_close`) backs both setter
--spellings, the `aw check` consistency rules (`check.blocking-item-closed-without-gate`, `check.from-backlog-gate-mismatch`,
-+(positional `aw backlog set done <item>` and flag `aw backlog set <item> --status done`) on a
-+release-blocking item (one whose `blocks_release` targets `<R>`, shown by `aw show <item>`) FAIL
-+CLOSED unless the gate is provably preserved or released via one of three fixes: (1) HANDOFF, at
-+least one carrier linked via `--from-backlog <this id6>` and carrying the same `--blocks-release <R>`
-+gate must exist, and EVERY `from_backlog` carrier of the item, whatever its gate, must be executed or
-+implemented (set with `aw ipd set <status> <plan> --from-backlog <id6>` or `aw specs set <status>
-+<spec> --from-backlog <id6>`); a multi-carrier item stays `graduated` until the last carrier executes;
-+(2) SATISFIED, a resolvable in-tree artifact citation `aw backlog set done <item> --evidence <path>`,
-+where a cited plan must be executed (a pending, draft, not-executed or superseded plan is refused) and
-+a cited spec must be implemented (a non-implemented spec is refused) while other records artifacts are
-+accepted; (3) DE-GATED, clear the gate first (or in the same call) with `aw backlog set done <item>
-+--blocks-release -`. Parking a blocker or demoting its priority is allowed but WARNs. One shared
-+predicate (`check_engine.evaluate_blocking_close`) backs both setter spellings, the `aw check`
-+consistency rules (`check.blocking-item-closed-without-gate`, `check.from-backlog-gate-mismatch`,
- and the advisory `check.orphaned-live-blocker`), and the opt-in pre-commit hook, so they cannot diverge.
- 
- An OPT-IN local pre-commit hook (`backlog-blocking-close-gate`) catches the hand-edit bypass (staging a
 diff --git a/agent_workflows/cli.py b/agent_workflows/cli.py
 index 6d809bb84..9c4f141b9 100644
 --- a/agent_workflows/cli.py
@@ -4174,7 +4027,7 @@ index 6d809bb84..9c4f141b9 100644
      p_research_mv.add_argument(
          "--dir", default=None, help="Repo root (default: current directory)."
 diff --git a/agent_workflows/engine.py b/agent_workflows/engine.py
-index 5f5990a31..114c25e5c 100755
+index 3c51efc32..16a51dece 100755
 --- a/agent_workflows/engine.py
 +++ b/agent_workflows/engine.py
 @@ -1476,13 +1476,15 @@ def agents_pointer_prose(
@@ -4311,9 +4164,9 @@ index 5f5990a31..114c25e5c 100755
          "that will never execute, a genuinely OPEN `- Blocking: yes` question, a capability "
          "`aw host capabilities` reports as REFUSED for the action class, a REFUSED orchestrator "
          "retirement with the reason the run recorded, or a run the ORCHESTRATOR COVERAGE GATE refused "
-@@ -1751,9 +1767,16 @@ def agents_pointer_prose(
-         "dashes. When asked to REVIEW or report, do NOT modify "
-         "or commit anything: report and wait. Never change what a plan already in "
+@@ -1753,9 +1769,16 @@ def agents_pointer_prose(
+         "`/spec-review` workflows, which edit the plan or spec and write a review record per "
+         "their workflow contract). Never change what a plan already in "
          f"`{plans_dir}/executed/` RECORDS (its steps, evidence, results, or status): close a "
 -        "post-execution gap with a new corrective IPD, not an in-place edit. You MAY append a dated "
 -        "`## Workflow history` line to it that points at later work (for example 'partly replaced "
@@ -4331,7 +4184,7 @@ index 5f5990a31..114c25e5c 100755
          "except inside release-review Section 9 after an explicit human GO; no "
          "ad-hoc `git tag` or `git push --follow-tags`.\n\n"
          "HOW TO RUN THE TEST SUITE: run the project's own test command (discovered by `/setup-repo` "
-@@ -1807,18 +1830,20 @@ def agents_pointer_prose(
+@@ -1809,18 +1832,20 @@ def agents_pointer_prose(
          f"claim done or move a plan to `{plans_dir}/executed/` until `aw ipd lint --phase "
          "pre-transition` conforms and every validation item is verified with concrete evidence (tests "
          "run, actual output pasted).\n\n"
@@ -4364,7 +4217,7 @@ index 5f5990a31..114c25e5c 100755
          "`Observed evidence` block you did not observe, or an `Execution state: performed` for work you "
          "did not do."
          "\n\nAN ORCHESTRATOR HOLDS ORCHESTRATION, NOT WORK OF ITS OWN, AND THE DISTINCTION IS NOT "
-@@ -1832,14 +1857,16 @@ def agents_pointer_prose(
+@@ -1834,14 +1859,16 @@ def agents_pointer_prose(
          "SKIPS the pre-transition E/V checkpoint, on the premise that the parent's items are performed "
          "by nobody. Work parked on the parent is therefore marked complete having never been performed "
          "OR verified. So if you are authoring a Set and find yourself writing a STEP on the Order-0 "
@@ -4389,7 +4242,7 @@ index 5f5990a31..114c25e5c 100755
          "THAN TRUSTING YOU TO: see the ORCHESTRATOR COVERAGE GATE described under 'The runners own "
          "ordering, isolation, and orchestrators' above, which refuses before spending anything and "
          "tells you to add a child."
-@@ -5612,6 +5639,10 @@ _DEEP_CLEANUP_ROOTS = (
+@@ -5614,6 +5641,10 @@ _DEEP_CLEANUP_ROOTS = (
      ".aw/workflow-artifacts",
      # The raw-drop inbox lane (instbugs xzlu9b): must be pruned by deep cleanup so no .aw/ remains.
      ".aw/inbox",
@@ -4400,7 +4253,7 @@ index 5f5990a31..114c25e5c 100755
      # Legacy `.agents/*` roots (a not-yet-migrated repo). A repo has one layout or the other; the
      # per-root is_dir() check below skips whichever set is absent, so listing both is safe.
      ".agents/plans",
-@@ -6470,6 +6501,171 @@ _PROMPTS_GITIGNORE_TEMPLATE = """\
+@@ -6472,6 +6503,171 @@ _PROMPTS_GITIGNORE_TEMPLATE = """\
  untracked/
  """
  
@@ -4572,7 +4425,7 @@ index 5f5990a31..114c25e5c 100755
  # awgitignore Order 01: the CANONICAL `.aw/` layout ignores every records `untracked/` quarantine
  # lane via ONE framework-owned `.aw/.gitignore` (`.aw/` is exclusively ours, unlike the shared
  # `.agents/`, so this is not a user-root-.gitignore edit). Legacy `.agents/` keeps per-lane files.
-@@ -6841,8 +7037,8 @@ repos:
+@@ -6843,8 +7039,8 @@ repos:
          pass_filenames: false
          always_run: true
  
@@ -4583,7 +4436,7 @@ index 5f5990a31..114c25e5c 100755
        # Best-effort/local only (--no-verify bypasses it); the backstop is `aw check`/`aw doctor`. No CI.
        - id: ipd-status-untooled-gate
          name: no untooled plan status change (use aw set)
-@@ -6963,7 +7159,7 @@ _BACKLOG_CLOSE_GATE_PRECOMMIT_TEMPLATE = """\
+@@ -6965,7 +7161,7 @@ _BACKLOG_CLOSE_GATE_PRECOMMIT_TEMPLATE = """\
  # hook below into your existing .pre-commit-config.yaml instead of this file.
  repos:
    # OPT-IN local guard (bklggrad f1dhht): refuse committing a release-blocking backlog item closed to
@@ -4592,7 +4445,7 @@ index 5f5990a31..114c25e5c 100755
    # must be executed or implemented, DE-GATED, or a persisted evidence citation). Delegates to the shared close-legitimacy
    # predicate. LOCAL best-effort only (--no-verify bypasses it); the portable authority is the `aw check` rule + CI.
    - repo: local
-@@ -6979,7 +7175,7 @@ repos:
+@@ -6981,7 +7177,7 @@ repos:
  # The hook block to hand a user (or append) when a .pre-commit-config.yaml already exists.
  _BACKLOG_CLOSE_GATE_PRECOMMIT_BLOCK = """\
    # OPT-IN local guard (bklggrad f1dhht): refuse committing a release-blocking backlog item closed to
@@ -4601,7 +4454,7 @@ index 5f5990a31..114c25e5c 100755
    # must be executed or implemented, DE-GATED, or a persisted evidence citation). Delegates to the shared close-legitimacy
    # predicate. LOCAL best-effort only (--no-verify bypasses it); the portable authority is the `aw check` rule + CI.
    - repo: local
-@@ -7394,7 +7590,7 @@ def collect_scaffold_members(
+@@ -7396,7 +7592,7 @@ def collect_scaffold_members(
      Excludes merge-writer paths (AGENTS.md, root .gitignore), layout artifacts,
      and bookkeeping paths.
  
@@ -4610,7 +4463,7 @@ index 5f5990a31..114c25e5c 100755
      returns only the members for that category to back the corresponding ensurer.
      If category is None, returns the complete scaffolding map.
      """
-@@ -7535,6 +7731,12 @@ def collect_scaffold_members(
+@@ -7537,6 +7733,12 @@ def collect_scaffold_members(
              except OSError:
                  pass
  
@@ -4623,7 +4476,7 @@ index 5f5990a31..114c25e5c 100755
      return members
  
  
-@@ -7837,6 +8039,38 @@ def ensure_inbox_readme(
+@@ -7839,6 +8041,38 @@ def ensure_inbox_readme(
          installed.append(f"{rel_path} [install]")
  
  
@@ -4662,7 +4515,7 @@ index 5f5990a31..114c25e5c 100755
  def create_setup_artifacts(
      repo_root: Path,
      use_git: bool,
-@@ -8589,6 +8823,7 @@ def _install_into_repo_impl(
+@@ -8591,6 +8825,7 @@ def _install_into_repo_impl(
              git_add_optional(repo_root, AW_GITIGNORE_PATH)
      if not clean:
          ensure_inbox_readme(plan, use_git, installed, skipped)
