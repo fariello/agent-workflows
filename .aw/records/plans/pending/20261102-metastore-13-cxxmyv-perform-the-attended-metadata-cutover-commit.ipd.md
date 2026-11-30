@@ -148,6 +148,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261109-metastore-257-x1mmdp-add-the-log-format-test-builder-switch-to-the-cutover-code-p.ipd.md
 - E-16 (`Kind` option renames, F-07 text tests) as part of the code patch. Moved to 0zylig (round-3 split 2026-11-09 per research nj8zdp guidance).
   - Carrier: 0zylig
+  - Carrier-Evidence: .aw/records/plans/executed/20261109-metastore-258-0zylig-add-the-kind-option-renames-and-text-test-updates-to-the-cut.ipd.md
 - Writing the E-11 demonstrations and the E-12 measurements as a script. Moved to 33vxoi (round-3 split 2026-11-09 per research nj8zdp guidance).
   - Carrier: 33vxoi
   - Carrier-Evidence: .aw/records/plans/executed/20261109-metastore-259-33vxoi-write-the-post-cutover-acceptance-demonstration-script.ipd.md
