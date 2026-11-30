@@ -5,8 +5,9 @@
 - Concern: Follow-up backlog item `dx2zh7` tracks converting the unmarked tier of `make test-all` inside `.aw/system/cutover/metastore-code.cutover.patch` ahead of capstone plan `x1mmdp`. Unmarked-tier triage plan `goesob` (Order 328, research report `6wh98r`) classified all 1,370 unmarked failures across 233 modules and partitioned the 225 modules with class-(b) mechanical test-fixture failures (1,342 nodes) into ten bounded alphabetical batches U01 through U10 (Orders 331 through 340), sequenced after production-fix plans `3ekfua` (Order 329) and `m5z8h9` (Order 330). Batch U06 converts 19 test modules (140 class-(b) failures, `tests/test_loaded_code.py` through `tests/test_orchestrator_shape_gate.py`) under the shared conversion rules established by backlog item `ldfefd`.
 - Scope: Work strictly inside an isolated scratch worktree `.aw/state/73tx2x/scratch` with both cutover patches applied, sequenced after unmarked batch U05 (`5chdxb`, Order 335) and ahead of unmarked batch U07 (`9zkk8s`, Order 337). Convert the 19 unmarked test modules assigned to Batch U06 in research report `6wh98r` Sections 3 and 4 (`tests/test_loaded_code.py` through `tests/test_orchestrator_shape_gate.py`) to post-cutover log-format fixtures and assertions under the shared conversion rules: replace `text_only=True` disk writes and literal legacy fixtures with `RecordBuilder(repo)`, stamp schema 2 via `RecordBuilder`, update inline-bullet assertions to `assert_field`/`assert_no_field` or `artifact_meta.read`, keep literal legacy inputs only where legacy parsing or the `m0001` metadata migration is the subject, and retire removed pre-cutover behavior only with spec `4sd62s` clause citations in Findings row F-02. Preserve exported shared test helpers imported by other suites: `_CONFORMING_PLAN`, `_conforming_plan_text`, and `_init_repo_with_conforming_plan` in `tests/test_oc_runipd.py` (imported by 19 test modules across earlier and later batches) and `_init_git_repo` and `_write_conforming_plan` in `tests/test_orchestrator_retirement.py` (imported by `tests/test_finalize_refusal_findings.py` in Batch U04 `qh6a6q`). In `tests/test_orchestrator_retirement.py`, 2 nodes (`MembershipReadsThePlansTree::test_membership_resolution_edge_cases_and_repo_corpus` and `TypedRefusalReasons::test_allowlist_and_outcome_distinctness_invariants`) read live `REPO_ROOT` schema-1 records (`6wh98r` Section 1); keep those 2 live-repo nodes unmodified and record them in Findings row F-03 while converting all remaining 34 failing tests in that file (and all 10 E-02 modules reach strict 0 failures, exit 0). Verify all 19 modules pass the unmarked tier (`-m 'not core and not slow and not livecorpus'`) with 0 non-live-repo failures (only those exact 2 allowed `REPO_ROOT` schema-1 refusal nodes failing) and bare `python3 -m pytest --tb=line` passes with 0 core failures, then regenerate `.aw/system/cutover/metastore-code.cutover.patch`. If a genuinely new production log-awareness bug surfaces that reproduces on a minimal log-format fixture, do not weaken assertions or edit production code silently; stop and report it. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-336-73tx2x-convert-unmarked-test-batch-u06-19-modules-loaded-code-throu.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
+- Scope-Exceeded: .aw/records/backlog/open/20261130-lehth3-01-lehth3-load-metadata-state-in-runner-shared-enforce-orche.backlog.md (defect-report backlog carrier lehth3 filed per runner prompt auto-reconciled by aw agy run)
 - Item-Dependencies: executed:5chdxb
-- Status: approved
+- Status: executed
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,12 +20,12 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: 73tx2x
-- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-30 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 73tx2x verified (set metastore, attempt 2). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261130-lehth3-01-lehth3-load-metadata-state-in-runner-shared-enforce-orche.backlog.md: defect-report backlog carrier lehth3 filed per runner prompt (auto-reconciled by aw agy run)]
 - 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
