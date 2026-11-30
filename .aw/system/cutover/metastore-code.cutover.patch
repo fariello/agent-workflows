@@ -76487,6 +76487,43 @@ index 8a5da774f..d0e7b1436 100644
              )
  
      def tearDown(self) -> None:
+diff --git a/tests/test_loaded_code.py b/tests/test_loaded_code.py
+index b6b6a5e9e..c56d78aad 100644
+--- a/tests/test_loaded_code.py
++++ b/tests/test_loaded_code.py
+@@ -14,6 +14,7 @@ import unittest
+ from pathlib import Path
+ 
+ from agent_workflows import loaded_code, runner_shared
++from tests.record_builder import RecordBuilder
+ 
+ 
+ class FingerprintBehavioralTests(unittest.TestCase):
+@@ -198,13 +199,17 @@ class InitializeRunLoadedCodeTests(unittest.TestCase):
+         ):
+             subprocess.run(cmd, cwd=self.root, check=True)
+ 
+-        pending = self.root / ".aw" / "records" / "plans" / "pending"
+-        pending.mkdir(parents=True, exist_ok=True)
+-        from tests.test_oc_runipd import _CONFORMING_PLAN
+-
+-        (pending / "20260924-test-01-tst001-test.ipd.md").write_text(
+-            _CONFORMING_PLAN.format(id6="tst001"),
+-            encoding="utf-8",
++        RecordBuilder(self.root).plan(
++            id6="tst001",
++            title="Demo test plan",
++            set="test",
++            order=1,
++            when="2026-09-24",
++            slug="test",
++            status="approved",
++            scope_paths="src/",
++            readiness="go-pending-approval",
++            approval="2026-09-24, recorded via aw ipd set: status set to approved",
+         )
+         subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
+         subprocess.run(["git", "commit", "-qm", "initial"], cwd=self.root, check=True)
 diff --git a/tests/test_log_rename_events.py b/tests/test_log_rename_events.py
 index daadd37f9..68e8f8882 100644
 --- a/tests/test_log_rename_events.py
@@ -77486,6 +77523,225 @@ index 0dbe6d86c..d5819838a 100644
      assert len(inline_hist) == 1
      assert "human approved" in inline_hist[0]["line"]
  
+diff --git a/tests/test_merge_conflict_sendback.py b/tests/test_merge_conflict_sendback.py
+index 7e74ad9dd..dac9cf504 100644
+--- a/tests/test_merge_conflict_sendback.py
++++ b/tests/test_merge_conflict_sendback.py
+@@ -14,7 +14,7 @@ from unittest import mock
+ 
+ from agent_workflows import agy_runipd, commit_lock, oc_runipd, runner_shared
+ from tests import support
+-from tests.test_oc_runipd import _CONFORMING_PLAN
++from tests.test_oc_runipd import _write_conforming_plan
+ 
+ BOTH = ("oc_runipd", "agy_runipd")
+ _MODULES = {
+@@ -301,12 +301,7 @@ class DriverConflictSendbackTests(unittest.TestCase):
+         )
+         (repo / "base.txt").write_text("base\n", encoding="utf-8")
+ 
+-        pending = repo / ".aw" / "records" / "plans" / "pending"
+-        pending.mkdir(parents=True, exist_ok=True)
+-        plan_text = _CONFORMING_PLAN.format(id6=id6)
+-        plan_text = plan_text.replace("Scope-Paths: src/", "Scope-Paths: clash.txt")
+-        plan = pending / f"20260828-demo-01-{id6}-demo.ipd.md"
+-        plan.write_text(plan_text, encoding="utf-8")
++        plan = _write_conforming_plan(repo, id6=id6, scope_paths="clash.txt")
+         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+         subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+ 
+diff --git a/tests/test_merge_gate_spec_anchors.py b/tests/test_merge_gate_spec_anchors.py
+index 56347f25d..028d943ff 100644
+--- a/tests/test_merge_gate_spec_anchors.py
++++ b/tests/test_merge_gate_spec_anchors.py
+@@ -25,7 +25,7 @@ from agent_workflows import agy_runipd, oc_runipd, runner_shared, spec_citations
+ from tests import support
+ from tests.repo_template import copy_template_repo
+ from tests.record_builder import RecordBuilder
+-from tests.test_oc_runipd import _CONFORMING_PLAN
++from tests.test_oc_runipd import _write_conforming_plan
+ 
+ BOTH = ("oc_runipd", "agy_runipd")
+ _MODULES = {
+@@ -34,24 +34,11 @@ _MODULES = {
+     "runner_shared": runner_shared,
+ }
+ 
+-_SPEC_CONTENT = str(
+-    RecordBuilder().spec(
+-        id6="demo01",
+-        title="Test Spec",
+-        status="approved",
+-        body=(
+-            "## 1. Introduction\n\n"
+-            "Line content for intro.\n\n"
+-            "## 2. Details\n\n"
+-            "Line content for details.\n"
+-        ),
+-        text_only=True,
+-    )
+-)
+-_INTRO_LINE = next(
+-    idx
+-    for idx, line in enumerate(_SPEC_CONTENT.splitlines(), 1)
+-    if "Line content for intro." in line
++_SPEC_BODY = (
++    "## 1. Introduction\n\n"
++    "Line content for intro.\n\n"
++    "## 2. Details\n\n"
++    "Line content for details.\n"
+ )
+ 
+ 
+@@ -71,31 +58,44 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
+         (repo / "base.txt").write_text("base\n", encoding="utf-8")
+ 
+         # Create a spec in .aw/records/specs/approved/
+-        specs_dir = repo / ".aw" / "records" / "specs" / "approved"
+-        specs_dir.mkdir(parents=True, exist_ok=True)
+-        spec_path = specs_dir / "20260101-demo01-01-demo01-test.spec.md"
+-        spec_path.write_text(_SPEC_CONTENT, encoding="utf-8")
++        spec_path = RecordBuilder(repo).spec(
++            id6="demo01",
++            set="demo01",
++            order=1,
++            when="2026-01-01",
++            slug="test",
++            title="Test Spec",
++            status="approved",
++            disposition="approved",
++            body=_SPEC_BODY,
++        )
++        assert isinstance(spec_path, pathlib.Path)
++        intro_line = next(
++            idx
++            for idx, line in enumerate(
++                spec_path.read_text(encoding="utf-8").splitlines(), 1
++            )
++            if "Line content for intro." in line
++        )
+ 
+         # Create a python file citing the intro line of demo01 under agent_workflows/
+         src_dir = repo / "agent_workflows"
+         src_dir.mkdir(parents=True, exist_ok=True)
+         foo_path = src_dir / "foo.py"
+         foo_path.write_text(
+-            f"# spec demo01 Section 1 :{_INTRO_LINE}\ndef foo():\n    pass\n",
++            f"# spec demo01 Section 1 :{intro_line}\ndef foo():\n    pass\n",
+             encoding="utf-8",
+         )
+ 
+-        pending = repo / ".aw" / "records" / "plans" / "pending"
+-        pending.mkdir(parents=True, exist_ok=True)
+-        plan_text = _CONFORMING_PLAN.format(id6=id6)
+-        plan_text = plan_text.replace(
+-            "Scope-Paths: src/",
+-            "Scope-Paths: agent_workflows/foo.py, agent_workflows/bar.py, "
+-            "agent_workflows/stale_base.py, "
+-            ".aw/records/specs/approved/20260101-demo01-01-demo01-test.spec.md",
++        plan = _write_conforming_plan(
++            repo,
++            id6=id6,
++            scope_paths=(
++                "agent_workflows/foo.py, agent_workflows/bar.py, "
++                "agent_workflows/stale_base.py, "
++                ".aw/records/specs/approved/20260101-demo01-01-demo01-test.spec.md"
++            ),
+         )
+-        plan = pending / f"20260828-demo-01-{id6}-demo.ipd.md"
+-        plan.write_text(plan_text, encoding="utf-8")
+         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+         subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+ 
+@@ -129,6 +129,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
+             },
+             "queue": [item],
+         }
++        self._intro_line = intro_line
+         return repo, run_dir, state, item
+ 
+     def _passing_suite(self, repo: pathlib.Path) -> runner_shared.SuiteCheckResult:
+@@ -205,7 +206,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
+                         / "approved"
+                         / "20260101-demo01-01-demo01-test.spec.md"
+                     )
+-                    shifted = _SPEC_CONTENT.replace(
++                    shifted = spec_p.read_text(encoding="utf-8").replace(
+                         "## 1. Introduction",
+                         "# Extra line 1\n# Extra line 2\n# Extra line 3\n# Extra line 4\n# Extra line 5\n\n## 1. Introduction",
+                         1,
+@@ -309,7 +310,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
+                     target_dir = pathlib.Path(work_dir)
+                     bar_p = target_dir / "agent_workflows" / "bar.py"
+                     bar_p.write_text(
+-                        f"# spec demo01 Section 2 :{_INTRO_LINE}\ndef bar():\n    pass\n",
++                        f"# spec demo01 Section 2 :{self._intro_line}\ndef bar():\n    pass\n",
+                         encoding="utf-8",
+                     )
+                     subprocess.run(
+@@ -389,7 +390,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
+                 # Add a pre-existing stale pointer to base commit
+                 stale_base = repo / "agent_workflows" / "stale_base.py"
+                 stale_base.write_text(
+-                    f"# spec demo01 Section 2 :{_INTRO_LINE}\ndef stale():\n    pass\n",
++                    f"# spec demo01 Section 2 :{self._intro_line}\ndef stale():\n    pass\n",
+                     encoding="utf-8",
+                 )
+                 subprocess.run(["git", "add", str(stale_base)], cwd=repo, check=True)
+@@ -411,7 +412,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
+                     target_dir = pathlib.Path(work_dir)
+                     foo_p = target_dir / "agent_workflows" / "foo.py"
+                     foo_p.write_text(
+-                        f"# spec demo01 Section 1 :{_INTRO_LINE}\ndef foo():\n    return 42\n",
++                        f"# spec demo01 Section 1 :{self._intro_line}\ndef foo():\n    return 42\n",
+                         encoding="utf-8",
+                     )
+                     subprocess.run(
+@@ -477,7 +478,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
+                 # Add a stale pointer on base at line 2
+                 stale_file = repo / "agent_workflows" / "stale_base.py"
+                 stale_file.write_text(
+-                    f"# Header\n# spec demo01 Section 2 :{_INTRO_LINE}\ndef stale():\n    pass\n",
++                    f"# Header\n# spec demo01 Section 2 :{self._intro_line}\ndef stale():\n    pass\n",
+                     encoding="utf-8",
+                 )
+                 subprocess.run(["git", "add", str(stale_file)], cwd=repo, check=True)
+@@ -500,7 +501,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
+                     target_stale = target_dir / "agent_workflows" / "stale_base.py"
+                     # Move the comment down 5 lines without changing its text
+                     target_stale.write_text(
+-                        f"# Header\n# line 2\n# line 3\n# line 4\n# line 5\n# line 6\n# spec demo01 Section 2 :{_INTRO_LINE}\ndef stale():\n    pass\n",
++                        f"# Header\n# line 2\n# line 3\n# line 4\n# line 5\n# line 6\n# spec demo01 Section 2 :{self._intro_line}\ndef stale():\n    pass\n",
+                         encoding="utf-8",
+                     )
+                     subprocess.run(
+@@ -575,7 +576,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
+                     target_dir = pathlib.Path(work_dir)
+                     foo_p = target_dir / "agent_workflows" / "foo.py"
+                     foo_p.write_text(
+-                        f"# spec demo01 Section 1 :{_INTRO_LINE}\ndef foo():\n    return 'changed'\n",
++                        f"# spec demo01 Section 1 :{self._intro_line}\ndef foo():\n    return 'changed'\n",
+                         encoding="utf-8",
+                     )
+                     subprocess.run(
+@@ -679,7 +680,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
+                         # Scripted agent fails to fix it: commits another change keeping stale pointer
+                         foo_p = target_dir / "agent_workflows" / "foo.py"
+                         foo_p.write_text(
+-                            f"# spec demo01 Section 2 :{_INTRO_LINE}\ndef foo():\n    pass # not fixed\n",
++                            f"# spec demo01 Section 2 :{self._intro_line}\ndef foo():\n    pass # not fixed\n",
+                             encoding="utf-8",
+                         )
+                         subprocess.run(
+@@ -697,7 +698,7 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
+                     # Initial turn introduces stale pointer
+                     foo_p = target_dir / "agent_workflows" / "foo.py"
+                     foo_p.write_text(
+-                        f"# spec demo01 Section 2 :{_INTRO_LINE}\ndef foo():\n    pass\n",
++                        f"# spec demo01 Section 2 :{self._intro_line}\ndef foo():\n    pass\n",
+                         encoding="utf-8",
+                     )
+                     subprocess.run(
 diff --git a/tests/test_meta_repair_cli.py b/tests/test_meta_repair_cli.py
 index 85e8264e6..b2887185f 100644
 --- a/tests/test_meta_repair_cli.py
@@ -77740,6 +77996,2124 @@ index dbb31b941..67268bde6 100644
      # Under CURRENT_METADATA_SCHEMA == 2, read, history, resolve, query, review_rows, and read_at refuse.
      monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)
      with pytest.raises(chain.MetadataSchemaError, match="aw migrate metadata"):
+diff --git a/tests/test_model_vocab.py b/tests/test_model_vocab.py
+index d65ac9e9d..24937e293 100644
+--- a/tests/test_model_vocab.py
++++ b/tests/test_model_vocab.py
+@@ -31,6 +31,7 @@ from agent_workflows import model_vocab as _mv
+ from agent_workflows import research_cmd as _rc
+ from agent_workflows import research_contract as _contract
+ from agent_workflows import research_index as _ri
++from tests.record_builder import RecordBuilder
+ 
+ EXPECTED_HEAD_MODELS = frozenset(
+     {
+@@ -89,38 +90,24 @@ def _create_research_doc(
+     date_str: str = "20260901",
+     corrupt_frontmatter: bool = False,
+ ) -> Path:
+-    findings_dir = repo_root / ".aw" / "records" / "research" / "findings"
+-    findings_dir.mkdir(parents=True, exist_ok=True)
+-    name = _contract.ResearchName(
+-        date=date_str,
+-        set_id=set_id,
+-        order=f"{order:02d}",
++    when = f"{date_str[:4]}-{date_str[4:6]}-{date_str[6:8]}"
++    raw_fields = {"status": "not-a-valid-status"} if corrupt_frontmatter else None
++    doc_path = RecordBuilder(repo_root).research(
+         id6=id6,
++        when=when,
++        set=set_id,
++        order=order,
+         slug=slug,
+-        model=model,
+-        kind=kind,
++        topic=["test"],
++        model=model or "",
++        research_kind=kind,
++        status=status,
++        outcome="none-yet",
++        summary=f"summary for {id6}",
++        body=f"# Title\n\nContent for {id6}\n",
++        raw_fields=raw_fields,
+     )
+-    filename = _contract.format_name(name)
+-    if corrupt_frontmatter:
+-        content = "---\ninvalid_yaml: [unclosed\n---\nBody\n"
+-    else:
+-        content = (
+-            _rc.build_frontmatter(
+-                id6=id6,
+-                created=date_str,
+-                set_id=set_id,
+-                order=f"{order:02d}",
+-                topic=["test"],
+-                model=model,
+-                kind=kind,
+-                status=status,
+-                outcome="none-yet",
+-                summary=f"summary for {id6}",
+-            )
+-            + f"# Title\n\nContent for {id6}\n"
+-        )
+-    doc_path = findings_dir / filename
+-    _core.atomic_write(doc_path, content)
++    assert isinstance(doc_path, Path)
+     return doc_path
+ 
+ 
+diff --git a/tests/test_mutation_result_facts.py b/tests/test_mutation_result_facts.py
+index ad70b60d0..d047987fb 100644
+--- a/tests/test_mutation_result_facts.py
++++ b/tests/test_mutation_result_facts.py
+@@ -36,11 +36,8 @@ def temp_repo(tmp_path: Path) -> Path:
+ 
+ 
+ def test_plans_backend_facts_preview_and_apply(temp_repo: Path):
+-    pdir = temp_repo / ".aw/records/plans"
+-    pdir.mkdir(parents=True, exist_ok=True)
+-    plan_file = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
+-    plan_file.write_text(
+-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
++    RecordBuilder(temp_repo).plan(
++        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
+     )
+     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
+     subprocess.run(
+@@ -62,10 +59,13 @@ def test_plans_backend_facts_preview_and_apply(temp_repo: Path):
+     t_prev = res_prev.targets[0]
+     assert t_prev.id6 == "abc123"
+     assert t_prev.kind == "rename"
+-    assert t_prev.old_path == ".aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md"
++    assert (
++        t_prev.old_path
++        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md"
++    )
+     assert (
+         t_prev.new_path
+-        == ".aw/records/plans/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
++        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
+     )
+     assert t_prev.detail == "-> 20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
+ 
+@@ -84,19 +84,19 @@ def test_plans_backend_facts_preview_and_apply(temp_repo: Path):
+     t_apply = res_apply.targets[0]
+     assert t_apply.id6 == "abc123"
+     assert t_apply.kind == "rename"
+-    assert t_apply.old_path == ".aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md"
++    assert (
++        t_apply.old_path
++        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md"
++    )
+     assert (
+         t_apply.new_path
+-        == ".aw/records/plans/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
++        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
+     )
+ 
+ 
+ def test_artifact_rename_backend_facts_preview_and_apply(temp_repo: Path):
+-    sdir = temp_repo / ".aw/records/specs"
+-    sdir.mkdir(parents=True, exist_ok=True)
+-    spec_file = sdir / "20261001-abc123-01-abc123-demo.spec.md"
+-    spec_file.write_text(
+-        RecordBuilder().spec(id6="abc123", set="abc123", order=1, text_only=True)
++    RecordBuilder(temp_repo).spec(
++        id6="abc123", set="abc123", order=1, when="2026-10-01", slug="demo"
+     )
+     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
+     subprocess.run(
+@@ -138,25 +138,20 @@ def test_artifact_rename_backend_facts_preview_and_apply(temp_repo: Path):
+ 
+ 
+ def test_research_backend_facts_preview_and_apply(temp_repo: Path):
+-    rdir = temp_repo / ".aw/records/research"
+-    rdir.mkdir(parents=True, exist_ok=True)
+-    res_file = rdir / "20261001-seta-01-r1id66-demo.findings.md"
+-    res_file.write_text(
+-        RecordBuilder().research(
+-            id6="r1id66",
+-            when="2026-10-01",
+-            set="seta",
+-            order=1,
+-            topic=["testing"],
+-            model="gpt5",
+-            research_kind="findings",
+-            status="active",
+-            outcome="adopted",
+-            summary="test",
+-            consumed_by=[],
+-            body="# Res\n",
+-            text_only=True,
+-        )
++    RecordBuilder(temp_repo).research(
++        id6="r1id66",
++        when="2026-10-01",
++        set="seta",
++        order=1,
++        slug="demo",
++        topic=["testing"],
++        model="gpt5",
++        research_kind="findings",
++        status="active",
++        outcome="adopted",
++        summary="test",
++        consumed_by=[],
++        body="# Res\n",
+     )
+     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
+     subprocess.run(
+@@ -197,28 +192,27 @@ def test_research_backend_facts_preview_and_apply(temp_repo: Path):
+ 
+ 
+ def test_research_mv_beside_drift_regenerates_no_manifest(temp_repo: Path):
++    cfg = temp_repo / ".aw/config/project.json"
++    cfg.parent.mkdir(parents=True, exist_ok=True)
++    cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+     rdir = temp_repo / ".aw/records/research"
+-    rdir.mkdir(parents=True, exist_ok=True)
+     # Valid doc to move
+-    r1 = rdir / "20261001-seta-01-r1id66-demo.findings.md"
+-    r1.write_text(
+-        RecordBuilder().research(
+-            id6="r1id66",
+-            when="2026-10-01",
+-            set="seta",
+-            order=1,
+-            topic=["testing"],
+-            model="gpt5",
+-            research_kind="findings",
+-            status="active",
+-            outcome="adopted",
+-            summary="test",
+-            consumed_by=[],
+-            body="# Res\n",
+-            text_only=True,
+-        )
+-    )
+-    # Drift doc: missing frontmatter block
++    RecordBuilder(temp_repo).research(
++        id6="r1id66",
++        when="2026-10-01",
++        set="seta",
++        order=1,
++        slug="demo",
++        topic=["testing"],
++        model="gpt5",
++        research_kind="findings",
++        status="active",
++        outcome="adopted",
++        summary="test",
++        consumed_by=[],
++        body="# Res\n",
++    )
++    # Drift doc: missing companion metadata log / frontmatter block
+     r2 = rdir / "20261001-seta-02-r2id66-drift.findings.md"
+     r2.write_text("# Drift doc with no frontmatter\n")
+ 
+@@ -247,7 +241,7 @@ def test_research_mv_beside_drift_regenerates_no_manifest(temp_repo: Path):
+         sorted(p for p in temp_repo.rglob("INDEX.*") if p.name.startswith("INDEX."))
+         == []
+     )
+-    assert (rdir / "20261001-seta-01-r1id66-renamed-demo.findings.md").is_file()
++    assert (rdir / "20261001-seta-01-r1id66-renamed-demo.gpt5.findings.md").is_file()
+     # The drift is still reported, by the checker that owns it.
+     check = subprocess.run(
+         [
+@@ -269,25 +263,20 @@ def test_research_mv_beside_drift_regenerates_no_manifest(temp_repo: Path):
+ 
+ 
+ def test_research_index_clean_no_drift_diagnostic(temp_repo: Path):
+-    rdir = temp_repo / ".aw/records/research"
+-    rdir.mkdir(parents=True, exist_ok=True)
+-    r1 = rdir / "20261001-seta-01-r1id66-demo.findings.md"
+-    r1.write_text(
+-        RecordBuilder().research(
+-            id6="r1id66",
+-            when="2026-10-01",
+-            set="seta",
+-            order=1,
+-            topic=["testing"],
+-            model="gpt5",
+-            research_kind="findings",
+-            status="active",
+-            outcome="adopted",
+-            summary="test",
+-            consumed_by=[],
+-            body="# Res\n",
+-            text_only=True,
+-        )
++    RecordBuilder(temp_repo).research(
++        id6="r1id66",
++        when="2026-10-01",
++        set="seta",
++        order=1,
++        slug="demo",
++        topic=["testing"],
++        model="gpt5",
++        research_kind="findings",
++        status="active",
++        outcome="adopted",
++        summary="test",
++        consumed_by=[],
++        body="# Res\n",
+     )
+     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
+     subprocess.run(
+@@ -312,11 +301,8 @@ def test_research_index_clean_no_drift_diagnostic(temp_repo: Path):
+ 
+ 
+ def test_refusals_carry_diagnostics(temp_repo: Path):
+-    pdir = temp_repo / ".aw/records/plans"
+-    pdir.mkdir(parents=True, exist_ok=True)
+-    f1 = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
+-    f1.write_text(
+-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
++    RecordBuilder(temp_repo).plan(
++        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
+     )
+     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
+     subprocess.run(
+@@ -375,43 +361,29 @@ _NESTED_RESEARCH_INDEX_LINE = (
+ 
+ 
+ def test_human_stdout_byte_identical(temp_repo: Path):
+-    pdir = temp_repo / ".aw/records/plans"
+-    pdir.mkdir(parents=True, exist_ok=True)
+-    pf = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
+-    pf.write_text(
+-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
+-    )
+-
+-    sdir = temp_repo / ".aw/records/specs"
+-    sdir.mkdir(parents=True, exist_ok=True)
+-    sf1 = sdir / "20261001-abc123-01-abc123-demo.spec.md"
+-    sf1.write_text(
+-        RecordBuilder().spec(id6="abc123", set="abc123", order=1, text_only=True)
+-    )
+-    sf2 = sdir / "20261001-s2id66-01-s2id66-second.spec.md"
+-    sf2.write_text(
+-        RecordBuilder().spec(id6="s2id66", set="s2id66", order=1, text_only=True)
+-    )
+-
+-    rdir = temp_repo / ".aw/records/research"
+-    rdir.mkdir(parents=True, exist_ok=True)
+-    rf = rdir / "20261001-seta-01-r1id66-res.findings.md"
+-    rf.write_text(
+-        RecordBuilder().research(
+-            id6="r1id66",
+-            when="2026-10-01",
+-            set="seta",
+-            order=1,
+-            topic=["slash-commands"],
+-            model="reconciliation",
+-            research_kind="findings",
+-            status="active",
+-            outcome="adopted",
+-            summary="test",
+-            consumed_by=[],
+-            body="# Res\n",
+-            text_only=True,
+-        )
++    RecordBuilder(temp_repo).plan(
++        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
++    )
++    RecordBuilder(temp_repo).spec(
++        id6="s1id66", set="s1id66", order=1, when="2026-10-01", slug="demo"
++    )
++    RecordBuilder(temp_repo).spec(
++        id6="s2id66", set="s2id66", order=1, when="2026-10-01", slug="second"
++    )
++    RecordBuilder(temp_repo).research(
++        id6="r1id66",
++        when="2026-10-01",
++        set="seta",
++        order=1,
++        slug="res",
++        topic=["slash-commands"],
++        model="reconciliation",
++        research_kind="findings",
++        status="active",
++        outcome="adopted",
++        summary="test",
++        consumed_by=[],
++        body="# Res\n",
+     )
+ 
+     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
+@@ -450,7 +422,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
+         str(temp_repo),
+     ]
+     p2 = subprocess.run(cmd2, capture_output=True, text=True, check=True)
+-    expected2 = "renamed .aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md -> .aw/records/plans/20261001-eeiytw-01-abc123-renamed-demo.ipd.md\n"
++    expected2 = "renamed .aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md -> .aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md\n"
+     assert p2.stdout == expected2
+ 
+     # 3. group plans apply
+@@ -479,7 +451,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
+         "agent_workflows.cli",
+         "rename",
+         "specs",
+-        "abc123",
++        "s1id66",
+         "--slug",
+         "renamed-spec",
+         "--apply",
+@@ -488,7 +460,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
+         str(temp_repo),
+     ]
+     p4 = subprocess.run(cmd4, capture_output=True, text=True, check=True)
+-    expected4 = "renamed .aw/records/specs/20261001-abc123-01-abc123-demo.spec.md -> .aw/records/specs/20261001-abc123-01-abc123-renamed-spec.spec.md\n"
++    expected4 = "renamed .aw/records/specs/draft/20261001-s1id66-01-s1id66-demo.spec.md -> .aw/records/specs/draft/20261001-s1id66-01-s1id66-renamed-spec.spec.md\n"
+     assert p4.stdout == expected4
+ 
+     # 5. group specs --rename apply
+@@ -509,8 +481,8 @@ def test_human_stdout_byte_identical(temp_repo: Path):
+     ]
+     p5 = subprocess.run(cmd5, capture_output=True, text=True, check=True)
+     expected5 = (
+-        "renamed .aw/records/specs/20261001-s2id66-01-s2id66-second.spec.md -> .aw/records/specs/20261001-specgrp-01-s2id66-second.spec.md\n"
+-        "set metadata Set: specgrp in .aw/records/specs/20261001-specgrp-01-s2id66-second.spec.md\n"
++        "renamed .aw/records/specs/draft/20261001-s2id66-01-s2id66-second.spec.md -> .aw/records/specs/draft/20261001-specgrp-01-s2id66-second.spec.md\n"
++        "set Set: specgrp in .aw/records/meta/s2id66.jsonl\n"
+     )
+     assert p5.stdout == expected5
+ 
+@@ -531,8 +503,8 @@ def test_human_stdout_byte_identical(temp_repo: Path):
+     ]
+     p6 = subprocess.run(cmd6, capture_output=True, text=True, check=True)
+     expected6 = (
+-        "renamed .aw/records/research/20261001-seta-01-r1id66-res.findings.md -> .aw/records/research/20261001-seta-01-r1id66-renamed-res.findings.md\n"
+-        "set metadata set/order/kind in .aw/records/research/20261001-seta-01-r1id66-renamed-res.findings.md\n"
++        "renamed .aw/records/research/20261001-seta-01-r1id66-res.reconciliation.findings.md -> .aw/records/research/20261001-seta-01-r1id66-renamed-res.reconciliation.findings.md\n"
++        "set metadata set/order/model/kind in .aw/records/research/20261001-seta-01-r1id66-renamed-res.reconciliation.findings.md\n"
+     )
+     assert p6.stdout == expected6
+ 
+@@ -543,11 +515,8 @@ def test_human_stdout_byte_identical(temp_repo: Path):
+ 
+ 
+ def test_self_commit_path_set_unchanged(temp_repo: Path):
+-    pdir = temp_repo / ".aw/records/plans"
+-    pdir.mkdir(parents=True, exist_ok=True)
+-    f1 = pdir / "20261001-eeiytw-01-abc123-demo.ipd.md"
+-    f1.write_text(
+-        RecordBuilder().plan(id6="abc123", set="eeiytw", order=1, text_only=True)
++    RecordBuilder(temp_repo).plan(
++        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
+     )
+     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
+     subprocess.run(
+@@ -570,7 +539,10 @@ def test_self_commit_path_set_unchanged(temp_repo: Path):
+     ]
+     res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+     assert "Committed 2 path(s)" in res.stdout
+-    assert ".aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md" in res.stdout
+     assert (
+-        ".aw/records/plans/20261001-eeiytw-01-abc123-renamed-demo.ipd.md" in res.stdout
++        ".aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md" in res.stdout
++    )
++    assert (
++        ".aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
++        in res.stdout
+     )
+diff --git a/tests/test_nv_backend_args_climb.py b/tests/test_nv_backend_args_climb.py
+index 99af70946..6043d6b77 100644
+--- a/tests/test_nv_backend_args_climb.py
++++ b/tests/test_nv_backend_args_climb.py
+@@ -22,45 +22,9 @@ import tempfile
+ import unittest
+ 
+ from agent_workflows.agent_schema import validate_agent_record
+-from agent_workflows import engine, versioning
++from agent_workflows import artifact_meta, engine, versioning
+ from tests.record_builder import RecordBuilder
+ 
+-_PLAN_CONTENT = RecordBuilder().plan(
+-    title="Test Plan",
+-    when="2026-10-01",
+-    id6="p00001",
+-    priority="high",
+-    work_kind="bug",
+-    set="testset",
+-    body="## Details\nPlan details.",
+-    raw_fields={"Status": "pending"},
+-    text_only=True,
+-)
+-
+-_PLAN_SECOND_CONTENT = RecordBuilder().plan(
+-    title="Second Plan",
+-    when="2026-10-01",
+-    id6="p00002",
+-    priority="high",
+-    work_kind="bug",
+-    set="testset",
+-    body="## Details\nSecond plan details.",
+-    raw_fields={"Status": "pending"},
+-    text_only=True,
+-)
+-
+-_PLAN_DONE_CONTENT = RecordBuilder().plan(
+-    title="Done Plan",
+-    when="2026-10-01",
+-    id6="p00003",
+-    status="executed",
+-    priority="high",
+-    work_kind="bug",
+-    set="testset",
+-    body="## Details\nDone plan details.",
+-    text_only=True,
+-)
+-
+ 
+ def _snapshot_tree(root: Path) -> dict[str, tuple[bytes, int, int]]:
+     records_dir = root / ".aw" / "records"
+@@ -105,6 +69,7 @@ class NvBackendArgsClimbTests(unittest.TestCase):
+                     "preset": "private-target",
+                     "records_backend": "repository",
+                     "delivery_mode": "tracked",
++                    "metadata_schema": 2,
+                 }
+             ),
+             encoding="utf-8",
+@@ -170,20 +135,30 @@ class NvBackendArgsClimbTests(unittest.TestCase):
+         )
+         research_dir = self.proj_root / ".aw" / "records" / "research"
+         (doctwo,) = sorted(research_dir.glob("*-doctwo.findings.md"))
+-        doctwo.write_text(
+-            re.sub(
+-                r"(?m)^set: .*$", "set: othertopic", doctwo.read_text("utf-8"), count=1
+-            ),
+-            encoding="utf-8",
++        m_id = re.search(r"-([a-z0-9]{6})-doctwo\.findings\.md$", doctwo.name)
++        assert m_id is not None
++        artifact_meta.append(
++            m_id.group(1),
++            [{"op": "set", "fields": {"set": "othertopic"}}],
++            project_context=artifact_meta.legacy_context(self.proj_root),
++            actor={"tool": "test"},
++            message="introduce set drift",
+         )
+ 
+         # Seed plan records with a nonzero observable. Plan w819as deleted the stale-INDEX rules,
+-        # so the observable is a non-INDEX drift class: the second plan's filename id6 disagrees
+-        # with its metadata Id (`name-metadata-mismatch`).
+-        plans_pending = self.proj_root / ".aw" / "records" / "plans" / "pending"
+-        plans_pending.mkdir(parents=True)
+-        (plans_pending / "20261001-testset-01-p00001-plan.ipd.md").write_text(
+-            _PLAN_CONTENT, encoding="utf-8"
++        # so the observable is a non-INDEX drift class: the second plan's filename set disagrees
++        # with its metadata Set (`name-metadata-mismatch`).
++        RecordBuilder(self.proj_root).plan(
++            title="Test Plan",
++            slug="plan",
++            when="2026-10-01",
++            id6="p00001",
++            priority="high",
++            work_kind="bug",
++            set="testset",
++            order=1,
++            status="to-review",
++            body="## Details\nPlan details.",
+         )
+         subprocess.run(
+             [sys.executable, "-m", "agent_workflows", "index", "plans"],
+@@ -192,15 +167,34 @@ class NvBackendArgsClimbTests(unittest.TestCase):
+             check=True,
+             capture_output=True,
+         )
+-        (plans_pending / "20261001-testset-02-p00009-plan.ipd.md").write_text(
+-            _PLAN_SECOND_CONTENT, encoding="utf-8"
+-        )
++        p2 = RecordBuilder(self.proj_root).plan(
++            title="Second Plan",
++            slug="plan",
++            when="2026-10-01",
++            id6="p00002",
++            priority="high",
++            work_kind="bug",
++            set="testset",
++            order=2,
++            status="to-review",
++            body="## Details\nSecond plan details.",
++        )
++        assert isinstance(p2, Path)
++        p2.rename(p2.parent / "20261001-testset-02-p00009-plan.ipd.md")
+ 
+         # Executed plan for archive
+-        plans_executed = self.proj_root / ".aw" / "records" / "plans" / "executed"
+-        plans_executed.mkdir(parents=True)
+-        (plans_executed / "20261001-testset-03-p00003-done.ipd.md").write_text(
+-            _PLAN_DONE_CONTENT, encoding="utf-8"
++        RecordBuilder(self.proj_root).plan(
++            title="Done Plan",
++            slug="done",
++            when="2026-10-01",
++            id6="p00003",
++            status="executed",
++            disposition="executed",
++            priority="high",
++            work_kind="bug",
++            set="testset",
++            order=3,
++            body="## Details\nDone plan details.",
+         )
+ 
+     def tearDown(self):
+diff --git a/tests/test_oc_runipd.py b/tests/test_oc_runipd.py
+index 2fdb585f0..1aebd972b 100644
+--- a/tests/test_oc_runipd.py
++++ b/tests/test_oc_runipd.py
+@@ -25,6 +25,7 @@ from unittest import mock
+ 
+ from agent_workflows import agy_runipd
+ from agent_workflows import artifact_core as core
++from agent_workflows import artifact_meta
+ from agent_workflows import oc_models
+ from agent_workflows import oc_runipd as driver
+ from agent_workflows import runner_shared
+@@ -139,22 +140,25 @@ class DriverTests(unittest.TestCase):
+         with tempfile.TemporaryDirectory() as temp:
+             root = Path(temp)
+             repo = copy_template_repo(root / "repo")
++            (repo / ".gitignore").write_text(
++                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
++            )
+             (repo / "README").write_text("test\n", encoding="utf-8")
+-            subprocess.run(["git", "add", "README"], cwd=repo, check=True)
++            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
+             subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+-            pending = repo / ".aw" / "records" / "plans" / "pending"
+-            pending.mkdir(parents=True, exist_ok=True)
+             for order, id6 in enumerate(("aaaaaa", "bbbbbb"), start=1):
+-                text = _conforming_plan_text(
++                _write_conforming_plan(
++                    repo,
+                     id6=id6,
++                    slug="test",
++                    when="2026-08-24",
++                    order=order,
+                     item_dependencies=(
+                         "executed:aaaaaa" if id6 == "bbbbbb" else "none"
+                     ),
+                 )
+-                (pending / f"20260824-demo-{order:02d}-{id6}-test.ipd.md").write_text(
+-                    text,
+-                    encoding="utf-8",
+-                )
++            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
++            subprocess.run(["git", "commit", "-qm", "plans"], cwd=repo, check=True)
+             manifest = {
+                 "schema_version": 1,
+                 "plans": {
+@@ -254,35 +258,51 @@ class ReviewPlanRoutingTests(unittest.TestCase):
+         with tempfile.TemporaryDirectory() as temp:
+             root = Path(temp)
+             repo = copy_template_repo(root / "repo")
++            (repo / ".gitignore").write_text(
++                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
++            )
+             (repo / "README").write_text("test\n", encoding="utf-8")
+-            subprocess.run(["git", "add", "README"], cwd=repo, check=True)
++            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
+             subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+ 
+-            pending = repo / ".aw" / "records" / "plans" / "pending"
+-            pending.mkdir(parents=True, exist_ok=True)
+-
+-            def _to_review_text(ident: str) -> str:
+-                return _conforming_plan_text(
+-                    id6=ident,
+-                    status="to-review",
+-                    approval=None,
+-                    history=[
+-                        "- 2026-08-28 /plan-review (test): APPROVE",
+-                        "- 2026-08-28 draft (test): created.",
+-                    ],
+-                )
+-
+-            p1 = pending / "20260824-demo-01-rev001-test.ipd.md"
+-            p1.write_text(_to_review_text("rev001"), encoding="utf-8")
+-            p2 = pending / "20260824-demo-02-rev002-test.ipd.md"
+-            p2.write_text(_to_review_text("rev002"), encoding="utf-8")
++            p1 = _write_conforming_plan(
++                repo,
++                id6="rev001",
++                slug="test",
++                when="2026-08-24",
++                order=1,
++                status="to-review",
++                approval=None,
++                history=[
++                    "- 2026-08-28 /plan-review (test): APPROVE",
++                    "- 2026-08-28 draft (test): created.",
++                ],
++            )
++            p2 = _write_conforming_plan(
++                repo,
++                id6="rev002",
++                slug="test",
++                when="2026-08-24",
++                order=2,
++                status="to-review",
++                approval=None,
++                history=[
++                    "- 2026-08-28 /plan-review (test): APPROVE",
++                    "- 2026-08-28 draft (test): created.",
++                ],
++            )
++            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
++            subprocess.run(["git", "commit", "-qm", "plans"], cwd=repo, check=True)
+ 
+             fake = support.make_fake_executable(
+                 root / "fake_opencode",
+-                textwrap.dedent(
++                f"#!{sys.executable}\n"
++                + textwrap.dedent(
+                     """\
+-                    #!/usr/bin/env python3
+                     import json, pathlib, sys
++                    from agent_workflows import artifact_meta as _am
++                    from tests.record_builder import RecordBuilder as _RB
++
+                     args = sys.argv[1:]
+                     prompt = args[args.index('--') + 1] if '--' in args else ""
+                     session = args[args.index('--session') + 1] if '--session' in args else ("ses" + "_" + "firstreview")
+@@ -295,30 +315,29 @@ class ReviewPlanRoutingTests(unittest.TestCase):
+                         # pick a word out of that prose. A real slash command parses its own line, so
+                         # this fixture now does too.
+                         target_file = prompt.splitlines()[0].split()[-1]
++                        cwd = pathlib.Path.cwd()
+                         p = pathlib.Path(target_file)
+                         if not p.is_absolute():
+-                            p = pathlib.Path.cwd() / p
++                            p = cwd / p
+                         if p.is_file():
+-                            content = p.read_text()
+-                            content = content.replace(
+-                                "- Status: to-review",
+-                                "- Status: reviewed\\n- Readiness: go-pending-approval",
+-                            )
+-                            p.write_text(content)
+                             id6 = p.name.split("-")[3]
+-                            rev_dir = pathlib.Path.cwd() / ".aw" / "records" / "reviews"
+-                            rev_dir.mkdir(parents=True, exist_ok=True)
+-                            (rev_dir / f"20260824-demo-01-{id6}-test.review.md").write_text(
+-                                f"# Review findings: ipd {id6}\\n\\n"
+-                                f"- Subject-Id: {id6}\\n"
+-                                f"- Subject-Type: ipd\\n"
+-                                f"- Reviewed-At: 2026-08-24\\n"
+-                                f"- Reviewer: opencode\\n"
+-                                f"- Verdict: APPROVE\\n\\n"
+-                                "## Round 1\\n\\n"
+-                                "### Findings\\n\\n"
+-                                "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\\n"
+-                                "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\\n"
++                            _RB(cwd).review(
++                                id6,
++                                subject_type="ipd",
++                                verdict="APPROVE",
++                                readiness="go-pending-approval",
++                                reviewer="opencode",
++                                when="2026-08-24",
++                                set="demo",
++                                order=1,
++                                slug="test",
++                            )
++                            _am.append(
++                                id6,
++                                [{"op": "transition", "from": "to-review", "to": "reviewed"}],
++                                project_context=_am.legacy_context(cwd),
++                                actor={"tool": "opencode"},
++                                message="/plan-review: APPROVE; no defects.",
+                             )
+ 
+                     print(json.dumps({'type':'text','sessionID':session,'part':{'text':'review complete'}}))
+@@ -385,29 +404,24 @@ class SelectorResolutionTests(unittest.TestCase):
+             root = Path(temp)
+             repo = copy_template_repo(root / "repo")
+ 
+-            pending = repo / ".aw" / "records" / "plans" / "pending"
+-            pending.mkdir(parents=True, exist_ok=True)
+-            p1 = pending / "20260824-myset-01-abc111-first.ipd.md"
+-            p1.write_text(
+-                RecordBuilder().plan(
+-                    title="First",
+-                    id6="abc111",
+-                    set="myset",
+-                    status="to-review",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            p1 = RecordBuilder(repo).plan(
++                title="First",
++                slug="first",
++                when="2026-08-24",
++                order=1,
++                id6="abc111",
++                set="myset",
++                status="to-review",
+             )
+-            p2 = pending / "20260824-myset-02-abc222-second.ipd.md"
+-            p2.write_text(
+-                RecordBuilder().plan(
+-                    title="Second",
+-                    id6="abc222",
+-                    set="myset",
+-                    status="approved",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            assert isinstance(p1, Path)
++            RecordBuilder(repo).plan(
++                title="Second",
++                slug="second",
++                when="2026-08-24",
++                order=2,
++                id6="abc222",
++                set="myset",
++                status="approved",
+             )
+ 
+             discovered = driver.discover_plans(repo)
+@@ -433,13 +447,9 @@ class SelectorResolutionTests(unittest.TestCase):
+         with tempfile.TemporaryDirectory() as temp:
+             root = Path(temp)
+             repo = copy_template_repo(root / "repo")
+-            pending = repo / ".aw" / "records" / "plans" / "pending"
+-            pending.mkdir(parents=True, exist_ok=True)
+-            p = pending / "20260824-demo-01-tst001-test.ipd.md"
+-            p.write_text(
+-                _CONFORMING_PLAN.format(id6="tst001"),
+-                encoding="utf-8",
+-            )
++            _write_conforming_plan(repo, id6="tst001", slug="test", when="2026-08-24")
++            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
++            subprocess.run(["git", "commit", "-qm", "plan"], cwd=repo, check=True)
+ 
+             # Invoking runipd.py without explicit 'start' subcommand
+             result = subprocess.run(
+@@ -668,11 +678,14 @@ class SelectorErrorTests(unittest.TestCase):
+     def test_unresolved_selector_identifies_spec(self):
+         with tempfile.TemporaryDirectory() as temp:
+             repo = Path(temp)
+-            specs_dir = repo / ".aw" / "records" / "specs"
+-            specs_dir.mkdir(parents=True)
+-            (specs_dir / "20260829-0001-01-myspec.spec.md").write_text(
+-                RecordBuilder().spec(id6="spec01", status="approved", text_only=True),
+-                encoding="utf-8",
++            RecordBuilder(repo).spec(
++                id6="spec01",
++                set="spec01",
++                order=1,
++                when="2026-08-29",
++                slug="myspec",
++                status="approved",
++                disposition="approved",
+             )
+             manifest = {"schema_version": 1, "plans": {}, "sets": {}}
+             selected = driver.expand_selectors(manifest, ["spec01"], repo=repo)
+@@ -1709,17 +1722,16 @@ class StallWatchdogTests(unittest.TestCase):
+         with tempfile.TemporaryDirectory() as temp:
+             root = Path(temp)
+             repo = copy_template_repo(root / "repo")
++            (repo / ".gitignore").write_text(
++                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
++            )
+             (repo / "README").write_text("test\n", encoding="utf-8")
+-            subprocess.run(["git", "add", "README"], cwd=repo, check=True)
++            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
+             subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+ 
+-            pending = repo / ".aw" / "records" / "plans" / "pending"
+-            pending.mkdir(parents=True, exist_ok=True)
+-            plan = pending / "20260824-demo-01-stall1-test.ipd.md"
+-            plan.write_text(
+-                _CONFORMING_PLAN.format(id6="stall1"),
+-                encoding="utf-8",
+-            )
++            _write_conforming_plan(repo, id6="stall1", slug="test", when="2026-08-24")
++            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
++            subprocess.run(["git", "commit", "-qm", "plan"], cwd=repo, check=True)
+ 
+             silent_child = support.make_fake_executable(
+                 root / "silent_opencode",
+@@ -1794,17 +1806,16 @@ class StallWatchdogTests(unittest.TestCase):
+         with tempfile.TemporaryDirectory() as temp:
+             root = Path(temp)
+             repo = copy_template_repo(root / "repo")
++            (repo / ".gitignore").write_text(
++                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
++            )
+             (repo / "README").write_text("test\n", encoding="utf-8")
+-            subprocess.run(["git", "add", "README"], cwd=repo, check=True)
++            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
+             subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+ 
+-            pending = repo / ".aw" / "records" / "plans" / "pending"
+-            pending.mkdir(parents=True, exist_ok=True)
+-            plan = pending / "20260824-demo-01-activ1-test.ipd.md"
+-            plan.write_text(
+-                _CONFORMING_PLAN.format(id6="activ1"),
+-                encoding="utf-8",
+-            )
++            _write_conforming_plan(repo, id6="activ1", slug="test", when="2026-08-24")
++            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
++            subprocess.run(["git", "commit", "-qm", "plan"], cwd=repo, check=True)
+ 
+             active_child = support.make_fake_executable(
+                 root / "active_opencode",
+@@ -2018,82 +2029,71 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
+     def test_structured_readiness_field_decides_auto_approval(self):
+         """fullauto 97df1z: `- Readiness:` is the machine signal; prose is not."""
+         with tempfile.TemporaryDirectory() as t:
+-            p_field = Path(t) / "plan_field.md"
+-            p_field.write_text(
+-                RecordBuilder().plan(
+-                    title="Test Plan",
+-                    id6="test03",
+-                    status="reviewed",
+-                    readiness="go-pending-approval",
+-                    history=["- 2026-08-24 /plan-review (opencode): APPROVE; PR-001"],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
+-            )
++            root = Path(t)
++            p_field = RecordBuilder(root).plan(
++                title="Test Plan",
++                id6="test03",
++                status="reviewed",
++                readiness="go-pending-approval",
++                history=["- 2026-08-24 /plan-review (opencode): APPROVE; PR-001"],
++            )
++            assert isinstance(p_field, Path)
+             self.assertTrue(driver.is_plan_review_approved(p_field))
+ 
+             # The adversarial case: the OLD prose phrase present, the structured field says no.
+-            p_conflict = Path(t) / "plan_conflict.md"
+-            p_conflict.write_text(
+-                RecordBuilder().plan(
+-                    title="Test Plan",
+-                    id6="test04",
+-                    status="reviewed",
+-                    readiness="no-go",
+-                    history=[
+-                        "- 2026-08-24 /plan-review (opencode): APPROVE. Readiness: GO - PENDING HUMAN APPROVAL."
+-                    ],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            p_conflict = RecordBuilder(root).plan(
++                title="Test Plan",
++                id6="test04",
++                status="reviewed",
++                readiness="no-go",
++                history=[
++                    "- 2026-08-24 /plan-review (opencode): APPROVE. Readiness: GO - PENDING HUMAN APPROVAL."
++                ],
+             )
++            assert isinstance(p_conflict, Path)
+             self.assertFalse(driver.is_plan_review_approved(p_conflict))
+ 
+     def test_is_plan_review_approved_verdict_detection(self):
+         with tempfile.TemporaryDirectory() as t:
+-            p_go = Path(t) / "plan_go.md"
+-            p_go.write_text(
+-                RecordBuilder().plan(
+-                    title="Test Plan",
+-                    id6="test01",
+-                    status="reviewed",
+-                    history=[
+-                        "- 2026-08-24 /plan-review (opencode): APPROVE WITH REVISIONS APPLIED; PR-001 fixed. Readiness: GO - PENDING HUMAN APPROVAL."
+-                    ],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            root = Path(t)
++            p_go = RecordBuilder(root).plan(
++                title="Test Plan",
++                id6="test01",
++                status="reviewed",
++                history=[
++                    "- 2026-08-24 /plan-review (opencode): APPROVE WITH REVISIONS APPLIED; PR-001 fixed. Readiness: GO - PENDING HUMAN APPROVAL."
++                ],
+             )
++            assert isinstance(p_go, Path)
+             self.assertTrue(driver.is_plan_review_approved(p_go))
+ 
+-            p_nogo = Path(t) / "plan_nogo.md"
+-            p_nogo.write_text(
+-                RecordBuilder().plan(
+-                    title="Test Plan",
+-                    id6="test02",
+-                    status="reviewed",
+-                    history=[
+-                        "- 2026-08-24 /plan-review (opencode): REVIEWED - OPEN QUESTIONS; findings G1-G7. Readiness: NO-GO until OQ1 is decided (then GO - PENDING HUMAN APPROVAL)."
+-                    ],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            p_nogo = RecordBuilder(root).plan(
++                title="Test Plan",
++                id6="test02",
++                status="reviewed",
++                history=[
++                    "- 2026-08-24 /plan-review (opencode): REVIEWED - OPEN QUESTIONS; findings G1-G7. Readiness: NO-GO until OQ1 is decided (then GO - PENDING HUMAN APPROVAL)."
++                ],
+             )
++            assert isinstance(p_nogo, Path)
+             self.assertFalse(driver.is_plan_review_approved(p_nogo))
+ 
+     def test_full_auto_reviews_approves_and_executes_plan(self):
+         with tempfile.TemporaryDirectory() as temp:
+             root = Path(temp)
+             repo = copy_template_repo(root / "repo")
++            (repo / ".gitignore").write_text(
++                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
++            )
+             (repo / "README").write_text("test\n", encoding="utf-8")
+-            subprocess.run(["git", "add", "README"], cwd=repo, check=True)
++            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
+             subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+ 
+-            pending = repo / ".aw" / "records" / "plans" / "pending"
+-            pending.mkdir(parents=True, exist_ok=True)
+-            p1 = pending / "20260824-demo-01-fa0001-test.ipd.md"
+-            t = _conforming_plan_text(
++            _write_conforming_plan(
++                repo,
+                 id6="fa0001",
++                slug="test",
++                when="2026-08-24",
+                 status="to-review",
+                 approval=None,
+                 history=[
+@@ -2101,43 +2101,29 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
+                     "- 2026-08-28 draft (test): created.",
+                 ],
+             )
+-            p1.write_text(t, encoding="utf-8")
++            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
++            subprocess.run(["git", "commit", "-qm", "plan"], cwd=repo, check=True)
+ 
+             fake = root / "fake_opencode"
+             # fullauto 97df1z E-04: a reviewer following the updated workflow writes the STRUCTURED
+-            # `- Readiness:` field and PREPENDS its history record under the heading (which is how
+-            # `aw set` actually writes history - newest-first). The old fixture appended the record
+-            # and relied on prose alone, neither of which matches the real writer.
++            # readiness and review event to the companion metadata log and creates the review record.
+             fake_lines = [
+-                "#!/usr/bin/env python3",
++                f"#!{sys.executable}",
+                 "import json, pathlib, re, sys",
++                "from agent_workflows import artifact_meta as _am",
++                "from tests.record_builder import RecordBuilder as _RB",
+                 "args = sys.argv[1:]",
+                 'prompt = args[args.index("--") + 1] if "--" in args else ""',
+                 'session = args[args.index("--session") + 1] if "--session" in args else ("ses_" + "fullauto")',
+                 'if prompt.startswith("/plan-review"):',
+-                # dirtygates-05 (`ajxr5d`): the COMMAND LINE, not the prompt's last token; an
+-                # isolated review's prompt carries the in-lane statement after the command line.
+                 "    target_file = prompt.splitlines()[0].split()[-1]",
++                "    cwd = pathlib.Path.cwd()",
+                 "    p = pathlib.Path(target_file)",
+                 "    if not p.is_absolute():",
+-                "        p = pathlib.Path.cwd() / p",
++                "        p = cwd / p",
+                 "    if p.is_file():",
+-                "        content = p.read_text()",
+-                '        content = content.replace("- Status: to-review", "- Status: reviewed\\n- Readiness: go-pending-approval")',
+-                "        content = content.replace(",
+-                '            "## Workflow history\\n",',
+-                '            "## Workflow history\\n- 2026-08-24 /plan-review (opencode): APPROVE; no defects.\\n",',
+-                "        )",
+-                "        p.write_text(content)",
+-                '        rev_dir = pathlib.Path.cwd() / ".aw" / "records" / "reviews"',
+-                "        rev_dir.mkdir(parents=True, exist_ok=True)",
+-                '        (rev_dir / "20260824-demo-01-fa0001-test.review.md").write_text(',
+-                '            "# Review findings: ipd fa0001\\n\\n- Subject-Id: fa0001\\n- Subject-Type: ipd\\n'
+-                "- Reviewed-At: 2026-08-24\\n- Reviewer: opencode\\n- Verdict: APPROVE\\n\\n"
+-                "## Round 1\\n\\n### Findings\\n\\n"
+-                "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\\n"
+-                '| --- | --- | --- | --- | --- | --- | --- | --- | --- |\\n"',
+-                "        )",
++                '        _RB(cwd).review("fa0001", subject_type="ipd", verdict="APPROVE", readiness="go-pending-approval", reviewer="opencode", when="2026-08-24", set="demo", order=1, slug="test")',
++                '        _am.append("fa0001", [{"op": "transition", "from": "to-review", "to": "reviewed"}], project_context=_am.legacy_context(cwd), actor={"tool": "opencode"}, message="/plan-review: APPROVE; no defects.")',
+                 '    print(json.dumps({"type": "text", "sessionID": session, "part": {"text": "review done"}}))',
+                 'elif "Required JSON outcome:" in prompt:',
+                 '    outcome = pathlib.Path(re.search(r"Required JSON outcome: (.+)", prompt).group(1).strip())',
+@@ -2211,15 +2197,18 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
+         with tempfile.TemporaryDirectory() as temp:
+             root = Path(temp)
+             repo = copy_template_repo(root / "repo")
++            (repo / ".gitignore").write_text(
++                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
++            )
+             (repo / "README").write_text("test\n", encoding="utf-8")
+-            subprocess.run(["git", "add", "README"], cwd=repo, check=True)
++            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
+             subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+ 
+-            pending = repo / ".aw" / "records" / "plans" / "pending"
+-            pending.mkdir(parents=True, exist_ok=True)
+-            p1 = pending / "20260824-demo-01-nofa01-test.ipd.md"
+-            t = _conforming_plan_text(
++            _write_conforming_plan(
++                repo,
+                 id6="nofa01",
++                slug="test",
++                when="2026-08-24",
+                 status="to-review",
+                 approval=None,
+                 history=[
+@@ -2227,49 +2216,46 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
+                     "- 2026-08-28 draft (test): created.",
+                 ],
+             )
+-            p1.write_text(t, encoding="utf-8")
++            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
++            subprocess.run(["git", "commit", "-qm", "plan"], cwd=repo, check=True)
+ 
+             fake = support.make_fake_executable(
+                 root / "fake_opencode",
+-                textwrap.dedent(
++                f"#!{sys.executable}\n"
++                + textwrap.dedent(
+                     """\
+-                    #!/usr/bin/env python3
+-                    import json, pathlib, re, sys
++                    import json, pathlib, sys
++                    from agent_workflows import artifact_meta as _am
++                    from tests.record_builder import RecordBuilder as _RB
++
+                     args = sys.argv[1:]
+                     prompt = args[args.index('--') + 1] if '--' in args else ""
+                     session = args[args.index('--session') + 1] if '--session' in args else ("ses" + "_" + "nofa")
+ 
+                     if prompt.startswith("/plan-review"):
+-                        # dirtygates-05 (`ajxr5d`): read the COMMAND LINE, not the last token of the
+-                        # whole prompt. An isolated review's prompt is the `/plan-review <path>` line
+-                        # FOLLOWED BY the in-lane statement on its own lines, so `split()[-1]` would
+-                        # pick a word out of that prose. A real slash command parses its own line, so
+-                        # this fixture now does too.
+                         target_file = prompt.splitlines()[0].split()[-1]
++                        cwd = pathlib.Path.cwd()
+                         p = pathlib.Path(target_file)
+                         if not p.is_absolute():
+-                            p = pathlib.Path.cwd() / p
++                            p = cwd / p
+                         if p.is_file():
+-                            content = p.read_text()
+-                            content = content.replace(
+-                                "- Status: to-review",
+-                                "- Status: reviewed\\n- Readiness: go-pending-approval",
++                            _RB(cwd).review(
++                                "nofa01",
++                                subject_type="ipd",
++                                verdict="APPROVE",
++                                readiness="go-pending-approval",
++                                reviewer="opencode",
++                                when="2026-08-24",
++                                set="demo",
++                                order=1,
++                                slug="test",
+                             )
+-                            content += "\\n- 2026-08-24 /plan-review (opencode): APPROVE; no defects. Readiness: GO - PENDING HUMAN APPROVAL.\\n"
+-                            p.write_text(content)
+-                            rev_dir = pathlib.Path.cwd() / ".aw" / "records" / "reviews"
+-                            rev_dir.mkdir(parents=True, exist_ok=True)
+-                            (rev_dir / "20260824-demo-01-nofa01-test.review.md").write_text(
+-                                "# Review findings: ipd nofa01\\n\\n"
+-                                "- Subject-Id: nofa01\\n"
+-                                "- Subject-Type: ipd\\n"
+-                                "- Reviewed-At: 2026-08-24\\n"
+-                                "- Reviewer: opencode\\n"
+-                                "- Verdict: APPROVE\\n\\n"
+-                                "## Round 1\\n\\n"
+-                                "### Findings\\n\\n"
+-                                "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\\n"
+-                                "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\\n"
++                            _am.append(
++                                "nofa01",
++                                [{"op": "transition", "from": "to-review", "to": "reviewed"}],
++                                project_context=_am.legacy_context(cwd),
++                                actor={"tool": "opencode"},
++                                message="/plan-review: APPROVE; no defects.",
+                             )
+                         print(json.dumps({'type':'text','sessionID':session,'part':{'text':'review done'}}))
+                     """
+@@ -2391,19 +2377,14 @@ class RunipdBugsFixesTests(unittest.TestCase):
+ 
+     def test_read_deps_and_set_parsing(self):
+         # lanetruth-03 (8guhs0) E-01 / OQ-01: the LEGACY `Dependencies:`/`Depends-on:` field is
+-        # REMOVED, along with the private `_read_deps` parser that read it. Measured at execution:
+-        # zero plans in the tree used the legacy field, while the canonical
+-        # `- Item-Dependencies:` statement it shadowed was invisible to the runner. These assertions
+-        # were rewritten (they previously asserted the legacy field parsed) so they now pin the
+-        # CANONICAL behavior. The `_read_set` assertions below are unchanged.
++        # REMOVED, along with the private `_read_deps` parser that read it.
+         # Canonical typed statement: read through the SHARED grammar, qualifiers preserved.
+-        canonical = RecordBuilder().plan(
+-            title="aaaaaa",
+-            id6="aaaaaa",
+-            set='"my-set" (descriptive)',
+-            item_dependencies="executed:5ahblp, exists:spec:pr2nd0",
+-            body="## Goal",
+-            text_only=True,
++        canonical = (
++            "# IPD: aaaaaa\n\n"
++            '- Set: "my-set" (descriptive)\n'
++            "- Item-Dependencies: executed:5ahblp, exists:spec:pr2nd0\n"
++            "- Id: aaaaaa\n\n"
++            "## Goal\n"
+         )
+         self.assertEqual(
+             driver._read_item_dependencies(canonical),
+@@ -2411,16 +2392,29 @@ class RunipdBugsFixesTests(unittest.TestCase):
+         )
+         self.assertEqual(driver._read_set(canonical), "my-set")
+ 
++        # Log-backed plan parses identical deps and set through parse_plan_file.
++        with tempfile.TemporaryDirectory() as tmp:
++            repo = Path(tmp)
++            p = RecordBuilder(repo).plan(
++                title="aaaaaa",
++                id6="aaaaaa",
++                set="my-set",
++                item_dependencies="executed:5ahblp, exists:spec:pr2nd0",
++                body="## Goal\n",
++            )
++            assert isinstance(p, Path)
++            rec = driver.parse_plan_file(p, repo)
++            assert rec is not None
++            self.assertEqual(rec.dependencies, ["executed:5ahblp", "exists:spec:pr2nd0"])
++            self.assertEqual(rec.setid, "my-set")
++
+         # The legacy field names no longer contribute dependencies.
+-        legacy1 = RecordBuilder().plan(
+-            title="aaaaaa",
+-            id6="aaaaaa",
+-            raw_fields={
+-                "Dependencies": "[5ahblp, pr2nd0]",
+-                "Set": '"my-set" (descriptive)',
+-                "Item-Dependencies": None,
+-            },
+-            text_only=True,
++        legacy1 = (
++            "# IPD: aaaaaa\n\n"
++            '- Set: "my-set" (descriptive)\n'
++            "- Dependencies: [5ahblp, pr2nd0]\n"
++            "- Id: aaaaaa\n\n"
++            "## Goal\n"
+         )
+         self.assertEqual(driver._read_item_dependencies(legacy1), ([], None))
+         self.assertEqual(driver._read_set(legacy1), "my-set")
+@@ -2808,43 +2802,35 @@ class OrchestratorNotAgentExecutedTests(unittest.TestCase):
+     orchestrator iff every child in its set reached `executed`, else leaves it blocked."""
+ 
+     def _make_set(self, repo: Path) -> None:
+-        pending = repo / ".aw" / "records" / "plans" / "pending"
+-        pending.mkdir(parents=True, exist_ok=True)
+-        (pending / "20260827-oset-00-orc001-orchestrator.ipd.md").write_text(
+-            RecordBuilder().plan(
+-                title="Orch",
+-                id6="orc001",
+-                set="oset",
+-                order=0,
+-                plan_role="orchestrator",
+-                status="approved",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(repo).plan(
++            title="Orch",
++            slug="orchestrator",
++            when="2026-08-27",
++            id6="orc001",
++            set="oset",
++            order=0,
++            plan_role="orchestrator",
++            status="approved",
+         )
+-        (pending / "20260827-oset-01-chi001-child-one.ipd.md").write_text(
+-            RecordBuilder().plan(
+-                title="Child1",
+-                id6="chi001",
+-                set="oset",
+-                order=1,
+-                plan_role="child",
+-                status="approved",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(repo).plan(
++            title="Child1",
++            slug="child-one",
++            when="2026-08-27",
++            id6="chi001",
++            set="oset",
++            order=1,
++            plan_role="child",
++            status="approved",
+         )
+-        (pending / "20260827-oset-02-chi002-child-two.ipd.md").write_text(
+-            RecordBuilder().plan(
+-                title="Child2",
+-                id6="chi002",
+-                set="oset",
+-                order=2,
+-                plan_role="child",
+-                status="approved",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(repo).plan(
++            title="Child2",
++            slug="child-two",
++            when="2026-08-27",
++            id6="chi002",
++            set="oset",
++            order=2,
++            plan_role="child",
++            status="approved",
+         )
+ 
+     def test_kind_is_parsed_into_record_and_manifest(self):
+@@ -2933,7 +2919,7 @@ class OrchestratorNotAgentExecutedTests(unittest.TestCase):
+ # --- driverfin-01 (p7peqf): driver self-finalize (aw ipd begin before + aw ipd finalize after) ---
+ 
+ 
+-def _conforming_plan_text(
++def _conforming_plan_kwargs(
+     *,
+     id6: str | None = None,
+     status: str = "approved",
+@@ -2944,7 +2930,12 @@ def _conforming_plan_text(
+     | None = "2026-08-28, recorded via aw ipd set: status set to approved",
+     readiness: str | None = "go-pending-approval",
+     history: list[str] | None = None,
+-) -> str:
++    set_name: str = "demo",
++    order: int = 1,
++    when: str = "2026-08-28",
++    slug: str | None = None,
++    disposition: str | None = None,
++) -> dict[str, Any]:
+     raw_fields: dict[str, Any] = {
+         "Concern": "demo concern for the self-finalize test.",
+         "Scope": "demo scope.",
+@@ -2954,6 +2945,10 @@ def _conforming_plan_text(
+     extra: dict[str, Any] = {}
+     if from_backlog is not None:
+         extra["from_backlog"] = from_backlog
++    if slug is not None:
++        extra["slug"] = slug
++    if disposition is not None:
++        extra["disposition"] = disposition
+     eff_history = (
+         history
+         if history is not None
+@@ -2963,71 +2958,136 @@ def _conforming_plan_text(
+             "- 2026-08-28 draft (test): created.",
+         ]
+     )
++    return {
++        "title": "Demo self-finalize",
++        "when": when,
++        "plan_role": "child",
++        "scope_paths": scope_paths,
++        "item_dependencies": item_dependencies,
++        "status": status,
++        "set": set_name,
++        "order": order,
++        "highest_e_allocated": "01",
++        "priority": "medium",
++        "work_kind": "chore",
++        "author": "test",
++        "id6": id6 or "slf001",
++        "approval": approval,
++        "readiness": readiness,
++        "history": eff_history,
++        "raw_fields": raw_fields,
++        "body": (
++            "## Goal\n\n"
++            "Demo goal sentence.\n\n"
++            "## Detailed Implementation Checklist (TODO)\n\n"
++            "Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation.\n\n"
++            "### Task group 1: demo\n\n"
++            "- [x] E-01 Create the demo file.\n"
++            "  - Depends on: none\n"
++            "  - Expected outcome: the demo file exists.\n"
++            "  - Execution state: performed\n\n"
++            "## Project conventions discovered (Step 0)\n\n"
++            "- demo convention.\n\n"
++            "## Findings\n\n"
++            "demo findings.\n\n"
++            "## Proposed changes (ordered, validatable)\n\n"
++            "1. src/demo.txt: create it.\n\n"
++            "## Deferred / out of scope (with reason)\n\n"
++            "none.\n\n"
++            "## Scope check\n\n"
++            "- Over-scope: none.\n"
++            "- Under-scope: none.\n\n"
++            "## Required tests / validation\n\n"
++            "Manual check that src/demo.txt exists.\n\n"
++            "## Spec / documentation sync\n\n"
++            "N/A: demo only.\n\n"
++            "## Open questions\n\n"
++            "### OQ-01: none?\n\n"
++            "- Blocking: no\n"
++            "- Status: resolved\n"
++            "- Owner: none\n"
++            "- Resolution or deferral rationale: none.\n\n"
++            "## Validation and cross-check (verify before reporting done)\n\n"
++            "Validation-state rule: inspect evidence in a separate pass.\n\n"
++            "- [x] V-01 validates E-01\n"
++            "  - Required evidence: src/demo.txt present.\n"
++            "  - Observed evidence: src/demo.txt present.\n"
++            "  - Result: pass\n\n"
++            "## Approval and execution gate\n\n"
++            "- Size assessment: standard\n"
++            "- Cohesion rationale: not required\n\n"
++            "Execution contract: commit path-scoped; do not push."
++        ),
++        **extra,
++    }
++
++
++def _conforming_plan_text(
++    *,
++    id6: str | None = None,
++    status: str = "approved",
++    scope_paths: str = "src/",
++    item_dependencies: str = "none",
++    from_backlog: str | None = None,
++    approval: str
++    | None = "2026-08-28, recorded via aw ipd set: status set to approved",
++    readiness: str | None = "go-pending-approval",
++    history: list[str] | None = None,
++) -> str:
+     return str(
+         RecordBuilder().plan(
+-            title="Demo self-finalize",
+-            when="2026-08-28",
+-            plan_role="child",
++            **_conforming_plan_kwargs(
++                id6=id6,
++                status=status,
++                scope_paths=scope_paths,
++                item_dependencies=item_dependencies,
++                from_backlog=from_backlog,
++                approval=approval,
++                readiness=readiness,
++                history=history,
++            ),
++            text_only=True,
++        )
++    )
++
++
++def _write_conforming_plan(
++    repo: Path,
++    *,
++    id6: str = "slf001",
++    slug: str = "demo",
++    status: str = "approved",
++    scope_paths: str = "src/",
++    item_dependencies: str = "none",
++    from_backlog: str | None = None,
++    approval: str
++    | None = "2026-08-28, recorded via aw ipd set: status set to approved",
++    readiness: str | None = "go-pending-approval",
++    history: list[str] | None = None,
++    set_name: str = "demo",
++    order: int = 1,
++    when: str = "2026-08-28",
++    disposition: str | None = None,
++) -> Path:
++    plan = RecordBuilder(repo).plan(
++        **_conforming_plan_kwargs(
++            id6=id6,
++            status=status,
+             scope_paths=scope_paths,
+             item_dependencies=item_dependencies,
+-            status=status,
+-            set="demo",
+-            order=1,
+-            highest_e_allocated="01",
+-            priority="medium",
+-            work_kind="chore",
+-            author="test",
+-            id6=id6 or "slf001",
++            from_backlog=from_backlog,
+             approval=approval,
+             readiness=readiness,
+-            history=eff_history,
+-            raw_fields=raw_fields,
+-            body=(
+-                "## Goal\n\n"
+-                "Demo goal sentence.\n\n"
+-                "## Detailed Implementation Checklist (TODO)\n\n"
+-                "Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation.\n\n"
+-                "### Task group 1: demo\n\n"
+-                "- [x] E-01 Create the demo file.\n"
+-                "  - Depends on: none\n"
+-                "  - Expected outcome: the demo file exists.\n"
+-                "  - Execution state: performed\n\n"
+-                "## Project conventions discovered (Step 0)\n\n"
+-                "- demo convention.\n\n"
+-                "## Findings\n\n"
+-                "demo findings.\n\n"
+-                "## Proposed changes (ordered, validatable)\n\n"
+-                "1. src/demo.txt: create it.\n\n"
+-                "## Deferred / out of scope (with reason)\n\n"
+-                "none.\n\n"
+-                "## Scope check\n\n"
+-                "- Over-scope: none.\n"
+-                "- Under-scope: none.\n\n"
+-                "## Required tests / validation\n\n"
+-                "Manual check that src/demo.txt exists.\n\n"
+-                "## Spec / documentation sync\n\n"
+-                "N/A: demo only.\n\n"
+-                "## Open questions\n\n"
+-                "### OQ-01: none?\n\n"
+-                "- Blocking: no\n"
+-                "- Status: resolved\n"
+-                "- Owner: none\n"
+-                "- Resolution or deferral rationale: none.\n\n"
+-                "## Validation and cross-check (verify before reporting done)\n\n"
+-                "Validation-state rule: inspect evidence in a separate pass.\n\n"
+-                "- [x] V-01 validates E-01\n"
+-                "  - Required evidence: src/demo.txt present.\n"
+-                "  - Observed evidence: src/demo.txt present.\n"
+-                "  - Result: pass\n\n"
+-                "## Approval and execution gate\n\n"
+-                "- Size assessment: standard\n"
+-                "- Cohesion rationale: not required\n\n"
+-                "Execution contract: commit path-scoped; do not push."
+-            ),
+-            text_only=True,
+-            **extra,
++            history=history,
++            set_name=set_name,
++            order=order,
++            when=when,
++            slug=slug,
++            disposition=disposition,
+         )
+     )
++    assert isinstance(plan, Path)
++    return plan
+ 
+ 
+ _CONFORMING_PLAN = _conforming_plan_text(id6=None)
+@@ -3040,10 +3100,7 @@ def _init_repo_with_conforming_plan(repo: Path, id6: str = "slf001") -> Path:
+     (repo / ".gitignore").write_text(
+         ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+     )
+-    pending = repo / ".aw" / "records" / "plans" / "pending"
+-    pending.mkdir(parents=True, exist_ok=True)
+-    plan = pending / f"20260828-demo-01-{id6}-demo.ipd.md"
+-    plan.write_text(_CONFORMING_PLAN.format(id6=id6), encoding="utf-8")
++    plan = _write_conforming_plan(repo, id6=id6, slug="demo")
+     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+     subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+     return plan
+@@ -3643,13 +3700,9 @@ class SpecEditReportBehavioralTests(unittest.TestCase):
+             (repo / "docs").mkdir(parents=True, exist_ok=True)
+             (repo / "docs" / "A.spec.md").write_text("# Spec A\n", encoding="utf-8")
+ 
+-            plan_text = _conforming_plan_text(
+-                id6="spe001", scope_paths="docs/A.spec.md"
++            plan = _write_conforming_plan(
++                repo, id6="spe001", scope_paths="docs/A.spec.md"
+             )
+-            pending = repo / ".aw" / "records" / "plans" / "pending"
+-            pending.mkdir(parents=True, exist_ok=True)
+-            plan = pending / "20260828-demo-01-spe001-demo.ipd.md"
+-            plan.write_text(plan_text, encoding="utf-8")
+             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+             subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+ 
+@@ -4982,16 +5035,16 @@ def _repo_with_statuses(root: Path, statuses: dict) -> Path:
+                 "- 2026-08-28 /plan-review (test): APPROVE",
+                 "- 2026-08-28 draft (test): created.",
+             ]
+-        text = _conforming_plan_text(
++        _write_conforming_plan(
++            repo,
+             id6=id6,
++            slug="demo",
++            order=order,
+             status=status,
+             approval=approval,
+             readiness=readiness,
+             history=history,
+         )
+-        (pending / f"20260828-demo-{order:02d}-{id6}-demo.ipd.md").write_text(
+-            text, encoding="utf-8"
+-        )
+     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+     subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+     return repo
+@@ -8095,59 +8148,53 @@ class StartupAttentionIntegrityReportTests(unittest.TestCase):
+         events: list[str] = []
+         with tempfile.TemporaryDirectory() as tmp:
+             root = Path(tmp)
+-            (root / ".aw/records/plans/pending").mkdir(parents=True, exist_ok=True)
+-            plan = root / ".aw/records/plans/pending/20260101-demo-01-abc123-p.ipd.md"
+-            conforming_plan = str(
+-                RecordBuilder().plan(
+-                    title="abc123",
+-                    when="2026-01-01",
+-                    plan_role="child",
+-                    status="approved",
+-                    set="demo",
+-                    order=1,
+-                    id6="abc123",
+-                    author="test",
+-                    priority="medium",
+-                    work_kind="feature",
+-                    scope_paths="README.md",
+-                    highest_e_allocated="01",
+-                    approval="2026-01-01, test",
+-                    readiness="go-pending-approval",
+-                    history=[
+-                        "- 2026-01-01 approved (test): approved",
+-                        "- 2026-01-01 /plan-review (test): APPROVE",
+-                    ],
+-                    raw_fields={"Concern": "test", "Scope": "test"},
+-                    body=(
+-                        "## Goal\nGoal.\n\n"
+-                        "## Detailed Implementation Checklist (TODO)\n"
+-                        "### Task group 1: work\n"
+-                        "- [ ] E-01 Step 1\n"
+-                        "  - Depends on: none\n"
+-                        "  - Expected outcome: done\n"
+-                        "  - Execution state: pending\n\n"
+-                        "## Project conventions discovered (Step 0)\nNone.\n\n"
+-                        "## Findings\nNone.\n\n"
+-                        "## Proposed changes (ordered, validatable)\nNone.\n\n"
+-                        "## Deferred / out of scope (with reason)\nNone.\n\n"
+-                        "## Scope check\nNone.\n\n"
+-                        "## Required tests / validation\nNone.\n\n"
+-                        "## Spec / documentation sync\nNone.\n\n"
+-                        "## Open questions\nNone.\n\n"
+-                        "## Validation and cross-check (verify before reporting done)\n"
+-                        "- [ ] V-01 validates E-01\n"
+-                        "  - Required evidence: done\n"
+-                        "  - Observed evidence:\n"
+-                        "  - Result: pending\n\n"
+-                        "## Approval and execution gate\n"
+-                        "- Size assessment: standard\n"
+-                        "- Cohesion rationale: not required"
+-                    ),
+-                    text_only=True,
+-                )
++            RecordBuilder(root).plan(
++                title="abc123",
++                slug="p",
++                when="2026-01-01",
++                plan_role="child",
++                status="approved",
++                set="demo",
++                order=1,
++                id6="abc123",
++                author="test",
++                priority="medium",
++                work_kind="feature",
++                scope_paths="README.md",
++                highest_e_allocated="01",
++                approval="2026-01-01, test",
++                readiness="go-pending-approval",
++                history=[
++                    "- 2026-01-01 approved (test): approved",
++                    "- 2026-01-01 /plan-review (test): APPROVE",
++                ],
++                raw_fields={"Concern": "test", "Scope": "test"},
++                body=(
++                    "## Goal\nGoal.\n\n"
++                    "## Detailed Implementation Checklist (TODO)\n"
++                    "### Task group 1: work\n"
++                    "- [ ] E-01 Step 1\n"
++                    "  - Depends on: none\n"
++                    "  - Expected outcome: done\n"
++                    "  - Execution state: pending\n\n"
++                    "## Project conventions discovered (Step 0)\nNone.\n\n"
++                    "## Findings\nNone.\n\n"
++                    "## Proposed changes (ordered, validatable)\nNone.\n\n"
++                    "## Deferred / out of scope (with reason)\nNone.\n\n"
++                    "## Scope check\nNone.\n\n"
++                    "## Required tests / validation\nNone.\n\n"
++                    "## Spec / documentation sync\nNone.\n\n"
++                    "## Open questions\nNone.\n\n"
++                    "## Validation and cross-check (verify before reporting done)\n"
++                    "- [ ] V-01 validates E-01\n"
++                    "  - Required evidence: done\n"
++                    "  - Observed evidence:\n"
++                    "  - Result: pending\n\n"
++                    "## Approval and execution gate\n"
++                    "- Size assessment: standard\n"
++                    "- Cohesion rationale: not required"
++                ),
+             )
+-            plan.write_text(conforming_plan, encoding="utf-8")
+-            # Kept repo builder: writes non-conforming plan file directly into root before git init to test pre-prompt observation report.
+             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+             subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+             subprocess.run(
+@@ -8203,30 +8250,23 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
+     """
+ 
+     def _setup_backlog_and_two_carriers(self, repo: Path):
+-        bdir = repo / ".aw" / "records" / "backlog" / "graduated"
+-        bdir.mkdir(parents=True, exist_ok=True)
+-        bitem = bdir / "20260928-1200-01-bg0001-test.backlog.md"
+-        bitem.write_text(
+-            RecordBuilder().backlog(
+-                id6="bg0001",
+-                status="graduated",
+-                priority="medium",
+-                work_kind="chore",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        bitem = RecordBuilder(repo).backlog(
++            id6="bg0001",
++            slug="test",
++            when="2026-09-28",
++            status="graduated",
++            disposition="graduated",
++            priority="medium",
++            work_kind="chore",
+         )
++        assert isinstance(bitem, Path)
+ 
+-        pdir = repo / ".aw" / "records" / "plans" / "pending"
+-        pdir.mkdir(parents=True, exist_ok=True)
+-
+-        p1_text = _conforming_plan_text(id6="wir001", from_backlog="bg0001")
+-        p1 = pdir / "20260828-demo-01-wir001-demo.ipd.md"
+-        p1.write_text(p1_text, encoding="utf-8")
+-
+-        p2_text = _conforming_plan_text(id6="wir002", from_backlog="bg0001")
+-        p2 = pdir / "20260828-demo-02-wir002-demo.ipd.md"
+-        p2.write_text(p2_text, encoding="utf-8")
++        p1 = _write_conforming_plan(
++            repo, id6="wir001", order=1, from_backlog="bg0001"
++        )
++        p2 = _write_conforming_plan(
++            repo, id6="wir002", order=2, from_backlog="bg0001"
++        )
+ 
+         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+         subprocess.run(
+@@ -8236,6 +8276,31 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
+         )
+         return p1, p2, bitem
+ 
++    def _mark_sibling_executed(self, repo: Path, p2: Path, id6: str = "wir002") -> None:
++        edir = repo / ".aw" / "records" / "plans" / "executed"
++        edir.mkdir(parents=True, exist_ok=True)
++        dest = edir / p2.name
++        p2.rename(dest)
++        artifact_meta.append(
++            id6,
++            [
++                {"op": "unset", "fields": ["approval"]},
++                {
++                    "op": "transition",
++                    "from": "approved",
++                    "to": "executed",
++                    "path": f"plans/executed/{p2.name}",
++                },
++            ],
++            project_context=artifact_meta.legacy_context(repo),
++            actor={"tool": "test"},
++            message="sibling executed",
++        )
++        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
++        subprocess.run(
++            ["git", "commit", "-qm", "sibling executed"], cwd=repo, check=True
++        )
++
+     def test_case1_deferred_reattempt_close_reaches_done_and_main_clean(self):
+         """Case 1 (E-02): eligible deferred re-attempt close lands in done, wrote_in=coordinator_worktree, main clean."""
+         with tempfile.TemporaryDirectory() as temp:
+@@ -8270,13 +8335,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
+             (repo / "src" / "demo.txt").unlink()
+ 
+             # Sibling carrier moves to executed
+-            edir = repo / ".aw" / "records" / "plans" / "executed"
+-            edir.mkdir(parents=True, exist_ok=True)
+-            p2.rename(edir / p2.name)
+-            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+-            subprocess.run(
+-                ["git", "commit", "-qm", "sibling executed"], cwd=repo, check=True
+-            )
++            self._mark_sibling_executed(repo, p2)
+ 
+             records = driver.retry_deferred_integrations(run_dir, state)
+             self.assertEqual([r["outcome"] for r in records], ["integrated"])
+@@ -8330,13 +8389,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
+ 
+             (repo / "src" / "demo.txt").unlink()
+ 
+-            edir = repo / ".aw" / "records" / "plans" / "executed"
+-            edir.mkdir(parents=True, exist_ok=True)
+-            p2.rename(edir / p2.name)
+-            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+-            subprocess.run(
+-                ["git", "commit", "-qm", "sibling executed"], cwd=repo, check=True
+-            )
++            self._mark_sibling_executed(repo, p2)
+ 
+             # Install rejecting hook
+             hook = repo / ".git" / "hooks" / "pre-commit"
+@@ -8457,13 +8510,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
+ 
+             (repo / "src" / "demo.txt").unlink()
+ 
+-            edir = repo / ".aw" / "records" / "plans" / "executed"
+-            edir.mkdir(parents=True, exist_ok=True)
+-            p2.rename(edir / p2.name)
+-            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+-            subprocess.run(
+-                ["git", "commit", "-qm", "sibling executed"], cwd=repo, check=True
+-            )
++            self._mark_sibling_executed(repo, p2)
+ 
+             orig_process = driver.process_backlog_close
+             peer_commit = None
+@@ -8552,13 +8599,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
+ 
+             (repo / "src" / "demo.txt").unlink()
+ 
+-            edir = repo / ".aw" / "records" / "plans" / "executed"
+-            edir.mkdir(parents=True, exist_ok=True)
+-            p2.rename(edir / p2.name)
+-            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+-            subprocess.run(
+-                ["git", "commit", "-qm", "sibling executed"], cwd=repo, check=True
+-            )
++            self._mark_sibling_executed(repo, p2)
+ 
+             orig_process = driver.process_backlog_close
+             peer_commit = None
+diff --git a/tests/test_orchestrator_child_retired.py b/tests/test_orchestrator_child_retired.py
+index d16d9ba19..eca699609 100644
+--- a/tests/test_orchestrator_child_retired.py
++++ b/tests/test_orchestrator_child_retired.py
+@@ -16,6 +16,7 @@ import tempfile
+ import unittest
+ from pathlib import Path
+ 
++from agent_workflows import artifact_meta
+ from agent_workflows import coverage_record
+ from agent_workflows import orchestrator_readiness as readiness
+ from agent_workflows import runner_shared as rs
+@@ -420,10 +421,21 @@ class TestOrchestratorChildRetired(unittest.TestCase):
+                 res.returncode, 0, f"CLI failed: {res.stderr}\n{res.stdout}"
+             )
+ 
+-            # Verify orchestrator workflow history was prepended with child retirement line
+-            orch_text = orch.read_text(encoding="utf-8")
+-            self.assertIn("child chd001 retired not-executed", orch_text)
+-            self.assertIn("same-status", orch_text)
++            # Verify orchestrator workflow history in metadata log carries child retirement note
++            orch_events = artifact_meta.history(
++                "orc001", project_context=artifact_meta.legacy_context(repo)
++            )
++            retire_events = [
++                ev
++                for ev in orch_events
++                if "child chd001 retired not-executed" in str(ev.get("message", ""))
++            ]
++            self.assertEqual(len(retire_events), 1)
++            self.assertEqual(retire_events[0].get("op"), "note")
++            orch_state = artifact_meta.read(
++                "orc001", project_context=artifact_meta.legacy_context(repo)
++            )
++            self.assertEqual(orch_state.status, "to-review")
+ 
+             # Verify git show HEAD lists both files
+             show = subprocess.run(
+@@ -493,36 +505,33 @@ class TestOrchestratorChildRetired(unittest.TestCase):
+                 cwd=repo,
+             )
+             self.assertEqual(res.returncode, 0)
+-            # Find orchestrator at destination
++            # Find orchestrator at destination and check metadata log history
+             dest_orch = repo / ".aw" / "records" / "plans" / "not-executed" / orch.name
+-            orch_text = dest_orch.read_text(encoding="utf-8")
++            self.assertTrue(dest_orch.is_file())
++            orch_events = artifact_meta.history(
++                "orc001", project_context=artifact_meta.legacy_context(repo)
++            )
++            history_summary = "\n".join(json.dumps(ev) for ev in orch_events)
+             # Has its own retirement line, but NOT a "child chd001 retired" line
+-            self.assertNotIn("child chd001 retired", orch_text)
++            self.assertNotIn("child chd001 retired", history_summary)
+ 
+         # 3. No Set
+         with tempfile.TemporaryDirectory() as td:
+             repo = _init_repo(Path(td))
+             # Standalone plan with no Set
+-            pending_dir = repo / ".aw" / "records" / "plans" / "pending"
+-            standalone = pending_dir / "20261004-pl0099-plan.ipd.md"
+-            standalone.write_text(
+-                str(
+-                    RecordBuilder().plan(
+-                        id6="pl0099",
+-                        title="Standalone",
+-                        when="2026-10-04",
+-                        status="to-review",
+-                        priority="medium",
+-                        work_kind="chore",
+-                        scope_paths="none",
+-                        item_dependencies="none",
+-                        history=["- 2026-10-04 to-review (test): init"],
+-                        raw_fields={"Set": None},
+-                        body="## Goal\n\nStandalone.\n",
+-                        text_only=True,
+-                    )
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(repo).plan(
++                id6="pl0099",
++                title="Standalone",
++                slug="plan",
++                when="2026-10-04",
++                status="to-review",
++                priority="medium",
++                work_kind="chore",
++                scope_paths="none",
++                item_dependencies="none",
++                history=["- 2026-10-04 to-review (test): init"],
++                raw_fields={"Set": None},
++                body="## Goal\n\nStandalone.\n",
+             )
+             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+             subprocess.run(
+diff --git a/tests/test_orchestrator_kind_derivation.py b/tests/test_orchestrator_kind_derivation.py
+index b9647cc19..7b13a4009 100644
+--- a/tests/test_orchestrator_kind_derivation.py
++++ b/tests/test_orchestrator_kind_derivation.py
+@@ -33,25 +33,24 @@ HOSTS = (("oc_runipd", oc_runipd), ("agy_runipd", agy_runipd))
+ 
+ 
+ def _write_synthetic_plan_file(
+-    pending_dir: pathlib.Path,
++    repo_root: pathlib.Path,
+     id6: str,
+     kind: str,
+     order: int,
+     status: str = "approved",
+     setid: str = "recset",
+ ) -> pathlib.Path:
+-    path = pending_dir / f"20261014-{setid}-{order:02d}-{id6}-synthetic.ipd.md"
+-    content = RecordBuilder().plan(
++    path = RecordBuilder(repo_root).plan(
+         title=f"synthetic {id6}",
++        slug="synthetic",
+         when="2026-10-14",
+         plan_role=kind,
+         id6=id6,
+         set=setid,
+         order=order,
+         status=status,
+-        text_only=True,
+     )
+-    path.write_text(content, encoding="utf-8")
++    assert isinstance(path, pathlib.Path)
+     return path
+ 
+ 
+@@ -59,10 +58,8 @@ def _repo_with_synthetic_plans(
+     tmp: str | pathlib.Path, setid: str = "recset"
+ ) -> pathlib.Path:
+     root = pathlib.Path(tmp)
+-    pending_dir = root / ".aw" / "records" / "plans" / "pending"
+-    pending_dir.mkdir(parents=True, exist_ok=True)
+     _write_synthetic_plan_file(
+-        pending_dir,
++        root,
+         id6="orcrec",
+         kind="orchestrator",
+         order=0,
+@@ -70,7 +67,7 @@ def _repo_with_synthetic_plans(
+         setid=setid,
+     )
+     _write_synthetic_plan_file(
+-        pending_dir,
++        root,
+         id6="chirec",
+         kind="child",
+         order=1,
+@@ -90,9 +87,6 @@ def _run_legacy_manifest_queue_build(
+         subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=root, check=True)
+         subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
+ 
+-        d_pending = root / ".aw" / "records" / "plans" / "pending"
+-        d_pending.mkdir(parents=True, exist_ok=True)
+-        orc_path = d_pending / "20260906-qbuild-00-orcq01-synthetic.ipd.md"
+         orc_body = (
+             "## Goal\n\nSynthetic goal.\n\n"
+             "## Detailed Implementation Checklist (TODO)\n\n"
+@@ -110,51 +104,43 @@ def _run_legacy_manifest_queue_build(
+             "- [ ] V-01 validates E-01\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending\n\n"
+             "## Approval and execution gate\n\n- None."
+         )
+-        orc_path.write_text(
+-            str(
+-                RecordBuilder().plan(
+-                    title="synthetic",
+-                    when="2026-09-06",
+-                    plan_role="orchestrator",
+-                    id6="orcq01",
+-                    set="qbuild",
+-                    order=0,
+-                    status="approved",
+-                    scope_paths="none",
+-                    priority="medium",
+-                    work_kind="chore",
+-                    author="synthetic",
+-                    approval="2026-09-06, synthetic",
+-                    readiness="go-pending-approval",
+-                    history=[
+-                        "- 2026-09-06 approved (synthetic): created.",
+-                        "- 2026-09-06 /plan-review (synthetic): APPROVE",
+-                    ],
+-                    raw_fields={
+-                        "Concern": "synthetic.",
+-                        "Scope": "synthetic.",
+-                        "Highest E allocated": "01",
+-                    },
+-                    body=orc_body,
+-                    text_only=True,
+-                )
+-            ),
+-            encoding="utf-8",
++        orc_path = RecordBuilder(root).plan(
++            title="synthetic",
++            slug="synthetic",
++            when="2026-09-06",
++            plan_role="orchestrator",
++            id6="orcq01",
++            set="qbuild",
++            order=0,
++            status="approved",
++            scope_paths="none",
++            priority="medium",
++            work_kind="chore",
++            author="synthetic",
++            approval="2026-09-06, synthetic",
++            readiness="go-pending-approval",
++            history=[
++                "- 2026-09-06 approved (synthetic): created.",
++                "- 2026-09-06 /plan-review (synthetic): APPROVE",
++            ],
++            raw_fields={
++                "Concern": "synthetic.",
++                "Scope": "synthetic.",
++                "Highest E allocated": "01",
++            },
++            body=orc_body,
+         )
+-        d_exec = root / ".aw" / "records" / "plans" / "executed"
+-        d_exec.mkdir(parents=True, exist_ok=True)
+-        (d_exec / "20260906-qbuild-01-chiq01-synthetic.ipd.md").write_text(
+-            RecordBuilder().plan(
+-                title="synthetic child",
+-                when="2026-09-06",
+-                plan_role="child",
+-                id6="chiq01",
+-                set="qbuild",
+-                order=1,
+-                status="executed",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        assert isinstance(orc_path, pathlib.Path)
++        RecordBuilder(root).plan(
++            title="synthetic child",
++            slug="synthetic",
++            when="2026-09-06",
++            plan_role="child",
++            id6="chiq01",
++            set="qbuild",
++            order=1,
++            status="executed",
++            disposition="executed",
+         )
+         coverage_record.write(orc_path, "pass", model="synthetic", tool="test")
+         subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+diff --git a/tests/test_orchestrator_not_approved_reason.py b/tests/test_orchestrator_not_approved_reason.py
+index 7ecdf006a..bfca2c32c 100644
+--- a/tests/test_orchestrator_not_approved_reason.py
++++ b/tests/test_orchestrator_not_approved_reason.py
+@@ -26,39 +26,33 @@ class TestOrchestratorNotApprovedReason(unittest.TestCase):
+     ) -> Path:
+         """Create a minimal repo holding an orchestrator and child plans."""
+         repo = Path(temp)
+-        pending = repo / ".aw" / "records" / "plans" / "pending"
+-        pending.mkdir(parents=True, exist_ok=True)
+-        (pending / "20260908-finalback-00-par001-orch.ipd.md").write_text(
+-            RecordBuilder().plan(
+-                title="orch",
+-                id6="par001",
+-                set="finalback",
+-                order=0,
+-                plan_role="orchestrator",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        cfg = repo / ".aw" / "config" / "project.json"
++        cfg.parent.mkdir(parents=True, exist_ok=True)
++        cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
++        RecordBuilder(repo).plan(
++            title="orch",
++            slug="orch",
++            when="2026-09-08",
++            id6="par001",
++            set="finalback",
++            order=0,
++            plan_role="orchestrator",
+         )
+         for idx, (cid, st) in enumerate(child_specs, start=1):
+             if st is not None and st in plans.RECOGNIZED:
+                 plan_kwargs: dict = {"status": st}
+             else:
+                 plan_kwargs = {"status": "draft", "raw_fields": {"Status": st}}
+-            (pending / f"20260908-finalback-{idx:02d}-{cid}-child.ipd.md").write_text(
+-                str(
+-                    RecordBuilder().plan(
+-                        title="child",
+-                        id6=cid,
+-                        set="finalback",
+-                        order=idx,
+-                        plan_role="child",
+-                        when="2026-09-08",
+-                        body="## Goal\n\nChild.\n",
+-                        text_only=True,
+-                        **plan_kwargs,
+-                    )
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(repo).plan(
++                title="child",
++                slug="child",
++                id6=cid,
++                set="finalback",
++                order=idx,
++                plan_role="child",
++                when="2026-09-08",
++                body="## Goal\n\nChild.\n",
++                **plan_kwargs,
+             )
+         return repo
+ 
 diff --git a/tests/test_orchestrator_probe_payload.py b/tests/test_orchestrator_probe_payload.py
 index a9a6a2193..7a41398ea 100644
 --- a/tests/test_orchestrator_probe_payload.py
@@ -77794,6 +80168,1607 @@ index a9a6a2193..7a41398ea 100644
      return orchs
  
  
+diff --git a/tests/test_orchestrator_probe_quotes.py b/tests/test_orchestrator_probe_quotes.py
+index 3427de5f8..21d2bbee0 100644
+--- a/tests/test_orchestrator_probe_quotes.py
++++ b/tests/test_orchestrator_probe_quotes.py
+@@ -9,7 +9,7 @@ from pathlib import Path
+ 
+ from agent_workflows import coverage_record
+ from agent_workflows import runner_shared as rs
+-from tests.record_builder import RecordBuilder
++from tests.record_builder import RecordBuilder, assert_field
+ 
+ 
+ def _init_git(root: Path) -> None:
+@@ -24,46 +24,57 @@ def _commit_all(root: Path, message: str) -> None:
+     subprocess.run(["git", "commit", "-q", "-m", message], cwd=root, check=True)
+ 
+ 
+-ORCHESTRATOR_FIXTURE_TEXT = RecordBuilder().plan(
+-    title="Conforming orchestrator fixture",
+-    when="2026-09-24",
+-    plan_role="orchestrator",
+-    scope_paths="none",
+-    priority="medium",
+-    work_kind="chore",
+-    status="approved",
+-    set="fixconf",
+-    order=0,
+-    highest_e_allocated="02",
+-    author="fixture",
+-    id6="fix001",
+-    approval="2026-09-24, fixture",
+-    history=["- 2026-09-24 approved (fixture): created."],
+-    open_questions="- None.",
+-    body="## Goal\n\nFixture orchestrator.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n- [ ] E-02 CONFIRM chd002 REACHED executed\n  - Depends: E-01\n  - Expected outcome: chd002 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixconf-01-chd001.ipd.md | none |\n| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixconf-02-chd002.ipd.md | 01 |\n\n## Completion criteria (the whole Set is done only when)\n\n- None.\n\n## Cross-IPD validation\n\n- None.\n\n## Deferred / out of scope (with reason)\n\n- None.\n\n## Scope check\n\n- None.\n\n## Required tests / validation\n\n- None.\n\n## Validation and cross-check (verify before reporting the Set complete)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check baseline.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n\n- None.",
+-    text_only=True,
+-)
+-
+-
+-NAMED_CHILD_ORCH_TEXT = RecordBuilder().plan(
+-    title="Named child credit fixture",
+-    when="2026-09-24",
+-    plan_role="orchestrator",
+-    scope_paths="none",
+-    priority="medium",
+-    work_kind="chore",
+-    status="approved",
+-    set="fixcred",
+-    order=0,
+-    highest_e_allocated="02",
+-    author="fixture",
+-    id6="cred01",
+-    approval="2026-09-24, fixture",
+-    history=["- 2026-09-24 approved (fixture): created."],
+-    open_questions="- None.",
+-    body="## Goal\n\nFixture orchestrator with named child credit.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n- [ ] E-02 CONFIRM chd002 REACHED executed\n  - Depends: E-01\n  - Expected outcome: chd002 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixcred-01-chd001.ipd.md | none |\n| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixcred-02-chd002.ipd.md | 01 |\n\n## Completion criteria (the whole Set is done only when)\n\n- None.\n\n## Cross-IPD validation\n\n- None.\n\n## Deferred / out of scope (with reason)\n\n- None.\n\n## Scope check\n\n- None.\n\n## Required tests / validation\n\nTHE SET IS ONLY DEMONSTRATED COMPLETE BY A FINAL CROSS-CHILD MEASUREMENT, which Order 02 carries as the last child.\n\n## Validation and cross-check (verify before reporting the Set complete)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check baseline.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n\n- None.",
+-    text_only=True,
+-)
++_ORCHESTRATOR_FIXTURE_BODY = "## Goal\n\nFixture orchestrator.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n- [ ] E-02 CONFIRM chd002 REACHED executed\n  - Depends on: E-01\n  - Expected outcome: chd002 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixconf-01-chd001.ipd.md | none |\n| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixconf-02-chd002.ipd.md | 01 |\n\n## Completion criteria (the whole Set is done only when)\n\n- None.\n\n## Cross-IPD validation\n\n- None.\n\n## Deferred / out of scope (with reason)\n\n- None.\n\n## Scope check\n\n- None.\n\n## Required tests / validation\n\n- None.\n\n## Validation and cross-check (verify before reporting the Set complete)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check baseline.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n\n- None."
++
++_NAMED_CHILD_ORCH_BODY = "## Goal\n\nFixture orchestrator with named child credit.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n- [ ] E-02 CONFIRM chd002 REACHED executed\n  - Depends on: E-01\n  - Expected outcome: chd002 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixcred-01-chd001.ipd.md | none |\n| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixcred-02-chd002.ipd.md | 01 |\n\n## Completion criteria (the whole Set is done only when)\n\n- None.\n\n## Cross-IPD validation\n\n- None.\n\n## Deferred / out of scope (with reason)\n\n- None.\n\n## Scope check\n\n- None.\n\n## Required tests / validation\n\nTHE SET IS ONLY DEMONSTRATED COMPLETE BY A FINAL CROSS-CHILD MEASUREMENT, which Order 02 carries as the last child.\n\n## Validation and cross-check (verify before reporting the Set complete)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check baseline.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n\n- None."
++
++
++def _write_fixture_orch(repo: Path) -> Path:
++    path = RecordBuilder(repo).plan(
++        title="Conforming orchestrator fixture",
++        slug="fixture",
++        when="2026-09-24",
++        plan_role="orchestrator",
++        scope_paths="none",
++        priority="medium",
++        work_kind="chore",
++        status="approved",
++        set="fixconf",
++        order=0,
++        highest_e_allocated="02",
++        author="fixture",
++        id6="fix001",
++        approval="2026-09-24, fixture",
++        history=["- 2026-09-24 approved (fixture): created."],
++        open_questions="- None.",
++        body=_ORCHESTRATOR_FIXTURE_BODY,
++    )
++    assert isinstance(path, Path)
++    return path
++
++
++def _write_named_child_orch(repo: Path) -> Path:
++    path = RecordBuilder(repo).plan(
++        title="Named child credit fixture",
++        slug="fixture",
++        when="2026-09-24",
++        plan_role="orchestrator",
++        scope_paths="none",
++        priority="medium",
++        work_kind="chore",
++        status="approved",
++        set="fixcred",
++        order=0,
++        highest_e_allocated="02",
++        author="fixture",
++        id6="cred01",
++        approval="2026-09-24, fixture",
++        history=["- 2026-09-24 approved (fixture): created."],
++        open_questions="- None.",
++        body=_NAMED_CHILD_ORCH_BODY,
++    )
++    assert isinstance(path, Path)
++    return path
+ 
+ 
+ class TestClassifyProbeReplyTable(unittest.TestCase):
+@@ -178,10 +189,7 @@ class TestProbeOrchestratorPlanRecord(unittest.TestCase):
+         self._tmp = tempfile.TemporaryDirectory()
+         self.repo = Path(self._tmp.name)
+         _init_git(self.repo)
+-        plans_dir = self.repo / ".aw" / "records" / "plans" / "pending"
+-        plans_dir.mkdir(parents=True, exist_ok=True)
+-        self.plan_path = plans_dir / "20260924-fixconf-00-fix001.ipd.md"
+-        self.plan_path.write_text(ORCHESTRATOR_FIXTURE_TEXT, encoding="utf-8")
++        self.plan_path = _write_fixture_orch(self.repo)
+         _commit_all(self.repo, "init")
+ 
+         self.state = {
+@@ -232,8 +240,8 @@ class TestProbeOrchestratorPlanRecord(unittest.TestCase):
+         self.assertFalse(outcome1.cached)
+         self.assertEqual(outcome1.quotes, (uncovered_quote,))
+ 
+-        # Verify plan on disk carries coverage record
+-        self.assertIn("- Coverage: fail", self.plan_path.read_text(encoding="utf-8"))
++        # Verify plan metadata log carries coverage record
++        assert_field(self.plan_path, "coverage", "fail")
+ 
+         # Second call with new target read from disk
+         target2 = rs.ProbeTarget(
+@@ -280,7 +288,11 @@ class TestProbeOrchestratorPlanRecord(unittest.TestCase):
+             path=self.plan_path,
+             text=self.plan_path.read_text(encoding="utf-8"),
+         )
+-        self.assertTrue(coverage_record.is_current(t_clean.text))
++        self.assertTrue(
++            coverage_record.is_current(
++                t_clean.text, plan_path=self.plan_path, repo=self.repo
++            )
++        )
+ 
+         # Edit checklist in plan
+         edited_text = t_clean.text.replace("- [ ] E-01 ", "- [ ] E-01 edited ", 1)
+@@ -294,7 +306,11 @@ class TestProbeOrchestratorPlanRecord(unittest.TestCase):
+             path=self.plan_path,
+             text=self.plan_path.read_text(encoding="utf-8"),
+         )
+-        self.assertFalse(coverage_record.is_current(target_edited.text))
++        self.assertFalse(
++            coverage_record.is_current(
++                target_edited.text, plan_path=self.plan_path, repo=self.repo
++            )
++        )
+ 
+         ask_count = 0
+ 
+@@ -380,10 +396,7 @@ class TestGitCommitOnWriteAndDirtyPlan(unittest.TestCase):
+         self._tmp = tempfile.TemporaryDirectory()
+         self.repo = Path(self._tmp.name)
+         _init_git(self.repo)
+-        plans_dir = self.repo / ".aw" / "records" / "plans" / "pending"
+-        plans_dir.mkdir(parents=True, exist_ok=True)
+-        self.plan_path = plans_dir / "20260924-fixconf-00-fix001.ipd.md"
+-        self.plan_path.write_text(ORCHESTRATOR_FIXTURE_TEXT, encoding="utf-8")
++        self.plan_path = _write_fixture_orch(self.repo)
+         _commit_all(self.repo, "init")
+ 
+         self.state = {
+@@ -501,9 +514,10 @@ class TestGitCommitOnWriteAndDirtyPlan(unittest.TestCase):
+             "already has uncommitted changes; record written without commit",
+             outcome.write_detail,
+         )
+-        # Content has the dirty edit AND the - Coverage: line added without commit
++        # Content has the dirty edit AND the coverage record written without commit
++        assert_field(self.plan_path, "coverage", "fail")
+         plan_content_now = self.plan_path.read_text(encoding="utf-8")
+-        self.assertIn("- Coverage: fail", plan_content_now)
++        self.assertIn("## Coverage findings", plan_content_now)
+         self.assertIn("<!-- uncommitted edit -->", plan_content_now)
+ 
+ 
+@@ -514,10 +528,7 @@ class TestEnforceOrchestratorProbeGateEndToEnd(unittest.TestCase):
+         self._tmp = tempfile.TemporaryDirectory()
+         self.repo = Path(self._tmp.name)
+         _init_git(self.repo)
+-        plans_dir = self.repo / ".aw" / "records" / "plans" / "pending"
+-        plans_dir.mkdir(parents=True, exist_ok=True)
+-        self.plan_path = plans_dir / "20260924-fixconf-00-fix001.ipd.md"
+-        self.plan_path.write_text(ORCHESTRATOR_FIXTURE_TEXT, encoding="utf-8")
++        self.plan_path = _write_fixture_orch(self.repo)
+         _commit_all(self.repo, "init")
+ 
+         self.state = {
+@@ -594,10 +605,7 @@ class TestNamedChildCreditRule(unittest.TestCase):
+         self._tmp = tempfile.TemporaryDirectory()
+         self.repo = Path(self._tmp.name)
+         _init_git(self.repo)
+-        plans_dir = self.repo / ".aw" / "records" / "plans" / "pending"
+-        plans_dir.mkdir(parents=True, exist_ok=True)
+-        self.plan_path = plans_dir / "20260924-fixcred-00-cred01.ipd.md"
+-        self.plan_path.write_text(NAMED_CHILD_ORCH_TEXT, encoding="utf-8")
++        self.plan_path = _write_named_child_orch(self.repo)
+         _commit_all(self.repo, "init")
+ 
+         self.state = {
+diff --git a/tests/test_orchestrator_probe_scope.py b/tests/test_orchestrator_probe_scope.py
+index 7234e1d69..1603d0963 100644
+--- a/tests/test_orchestrator_probe_scope.py
++++ b/tests/test_orchestrator_probe_scope.py
+@@ -741,9 +741,10 @@ class OrchestratorProbeScopeTests(unittest.TestCase):
+             ("agy", agy_runipd, "agy"),
+         ]:
+             with self.subTest(host=label):
++                tag = "oc" if label == "oc" else "ag"
+                 setid = f"seth{label}"
+-                orc_id6 = f"orc8{label}"
+-                chi_id6 = f"chi8{label}"
++                orc_id6 = f"orc8{tag}"
++                chi_id6 = f"chi8{tag}"
+                 self.write_plan(
+                     bucket="pending",
+                     id6=orc_id6,
+diff --git a/tests/test_orchestrator_readiness.py b/tests/test_orchestrator_readiness.py
+index 862305248..0f174de63 100644
+--- a/tests/test_orchestrator_readiness.py
++++ b/tests/test_orchestrator_readiness.py
+@@ -19,10 +19,10 @@ import unittest
+ from pathlib import Path
+ from unittest import mock
+ 
+-from agent_workflows import check_engine, coverage_record, ipd_lint
++from agent_workflows import artifact_meta, check_engine, coverage_record, ipd_lint
+ from agent_workflows import orchestrator_readiness as readiness
+ from agent_workflows import runner_shared as rs
+-from tests.record_builder import RecordBuilder
++from tests.record_builder import RecordBuilder, assert_field
+ from tests.test_ipd_lint import _CONFORMING_CHILD_BODY
+ 
+ 
+@@ -446,15 +446,17 @@ class TestIpdM112LintCases(unittest.TestCase):
+         with tempfile.TemporaryDirectory() as td:
+             repo = _init_repo(Path(td))
+             orch = _make_orchestrator(repo)
+-            coverage_record.write(orch, "pass", model="fixture", tool="test")
+-            # Strip Coverage-Fingerprint field
+-            text = orch.read_text(encoding="utf-8")
+-            lines = [
+-                line
+-                for line in text.splitlines()
+-                if not line.startswith("- Coverage-Fingerprint:")
++            # Inject coverage field without coverage_fingerprint in the metadata log
++            log_path = repo / ".aw" / "records" / "meta" / "orc001.jsonl"
++            events = [
++                json.loads(line)
++                for line in log_path.read_text(encoding="utf-8").splitlines()
++                if line.strip()
+             ]
+-            orch.write_text("\n".join(lines), encoding="utf-8")
++            events[0]["fields"]["coverage"] = "pass"
++            log_path.write_text(
++                "\n".join(json.dumps(ev) for ev in events) + "\n", encoding="utf-8"
++            )
+ 
+             res = ipd_lint.lint_file(orch, checkpoint="author")
+             diag_codes = [d.code for d in res.diagnostics]
+@@ -489,11 +491,18 @@ class TestIpdM112LintCases(unittest.TestCase):
+         with tempfile.TemporaryDirectory() as td:
+             repo = _init_repo(Path(td))
+             orch = _make_orchestrator(repo)
+-            coverage_record.write(orch, "pass", model="fixture", tool="test")
+-            # Remove the workflow history line
+-            text = orch.read_text(encoding="utf-8")
+-            lines = [line for line in text.splitlines() if "coverage pass" not in line]
+-            orch.write_text("\n".join(lines), encoding="utf-8")
++            # Inject coverage + coverage_fingerprint directly into create event with no op=coverage history event
++            log_path = repo / ".aw" / "records" / "meta" / "orc001.jsonl"
++            events = [
++                json.loads(line)
++                for line in log_path.read_text(encoding="utf-8").splitlines()
++                if line.strip()
++            ]
++            events[0]["fields"]["coverage"] = "pass"
++            events[0]["fields"]["coverage_fingerprint"] = "deadbeef1234"
++            log_path.write_text(
++                "\n".join(json.dumps(ev) for ev in events) + "\n", encoding="utf-8"
++            )
+ 
+             res = ipd_lint.lint_file(orch, checkpoint="author")
+             diag_codes = [d.code for d in res.diagnostics]
+@@ -552,11 +561,18 @@ class TestIpdCoverageCommand(unittest.TestCase):
+             self.assertEqual(res1.calls, 1)
+             self.assertEqual(calls, 1)
+ 
+-            # Record was written to plan
+-            text_after = orch.read_text(encoding="utf-8")
+-            self.assertIn("- Coverage: pass", text_after)
+-            self.assertIn("- Coverage-Fingerprint:", text_after)
+-            self.assertIn("coverage pass", text_after)
++            # Record was written to companion metadata log
++            assert_field(orch, "coverage", "pass")
++            ctx = artifact_meta.legacy_context(repo)
++            st = artifact_meta.read("orc001", project_context=ctx)
++            self.assertTrue(bool(st.fields.get("coverage_fingerprint")))
++            hist = artifact_meta.history("orc001", project_context=ctx)
++            self.assertTrue(
++                any(
++                    ev.get("op") == "coverage" and ev.get("coverage") == "pass"
++                    for ev in hist
++                )
++            )
+ 
+             # Second invocation on unchanged plan reads from plan and spends 0 calls
+             res2 = readiness.review_readiness(
+diff --git a/tests/test_orchestrator_refusal_reason_translation.py b/tests/test_orchestrator_refusal_reason_translation.py
+index eb660c634..e00e84851 100644
+--- a/tests/test_orchestrator_refusal_reason_translation.py
++++ b/tests/test_orchestrator_refusal_reason_translation.py
+@@ -35,8 +35,9 @@ class TestOrchestratorRefusalReasonTranslation(unittest.TestCase):
+     ) -> Path:
+         """Create a minimal repo holding an orchestrator and child plans."""
+         repo = Path(temp)
+-        pending = repo / ".aw" / "records" / "plans" / "pending"
+-        pending.mkdir(parents=True, exist_ok=True)
++        cfg = repo / ".aw" / "config" / "project.json"
++        cfg.parent.mkdir(parents=True, exist_ok=True)
++        cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+         if include_orchestrator:
+             if table_orders is not None:
+                 table_lines = [
+@@ -52,8 +53,10 @@ class TestOrchestratorRefusalReasonTranslation(unittest.TestCase):
+                 orch_body = "\n".join(table_lines)
+             else:
+                 orch_body = ""
+-            orch_content = RecordBuilder().plan(
++            RecordBuilder(repo).plan(
+                 title="orch",
++                slug="orch",
++                when="2026-10-14",
+                 id6=orchestrator_id,
+                 set=setid,
+                 order=0,
+@@ -61,25 +64,21 @@ class TestOrchestratorRefusalReasonTranslation(unittest.TestCase):
+                 status="approved",
+                 body=orch_body,
+                 raw_fields={"Status": orchestrator_status},
+-                text_only=True,
+-            )
+-            (pending / f"20261014-{setid}-00-{orchestrator_id}-orch.ipd.md").write_text(
+-                orch_content, encoding="utf-8"
+             )
+         if children:
+             for cid, order_num, st in children:
+-                child_content = RecordBuilder().plan(
++                disp = "executed" if st == "executed" else "pending"
++                RecordBuilder(repo).plan(
+                     title="child",
++                    slug="child",
++                    when="2026-10-14",
+                     id6=cid,
+                     set=setid,
+                     order=order_num,
+                     plan_role="child",
+                     status=st,
+-                    text_only=True,
++                    disposition=disp,
+                 )
+-                (
+-                    pending / f"20261014-{setid}-{order_num:02d}-{cid}-child.ipd.md"
+-                ).write_text(child_content, encoding="utf-8")
+         return repo
+ 
+     def test_case_01_translation_at_dispatch_decision(self):
+diff --git a/tests/test_orchestrator_retire_closes_backlog.py b/tests/test_orchestrator_retire_closes_backlog.py
+index 6e8615113..645a1a3c7 100644
+--- a/tests/test_orchestrator_retire_closes_backlog.py
++++ b/tests/test_orchestrator_retire_closes_backlog.py
+@@ -30,26 +30,27 @@ def _orchestrator_with_backlog(
+     checklist_rows: list[str],
+     validation_rows: list[str],
+ ) -> Path:
+-    text = str(
+-        RecordBuilder().plan(
+-            plan_role="orchestrator",
+-            title="synthetic orchestrator",
+-            author="tester",
+-            when="2026-09-06",
+-            set=set_id,
+-            order=0,
+-            id6=plan_id,
+-            status="approved",
+-            scope_paths="grandfathered",
+-            item_dependencies="none",
+-            priority="medium",
+-            work_kind="chore",
+-            approval="2026-09-06, human: approved",
+-            readiness="go-pending-approval",
+-            from_backlog=from_backlog,
+-            text_only=True,
+-        )
++    path = RecordBuilder(repo).plan(
++        plan_role="orchestrator",
++        title="synthetic orchestrator",
++        slug="synthetic",
++        author="tester",
++        when="2026-09-06",
++        set=set_id,
++        order=0,
++        id6=plan_id,
++        status="approved",
++        disposition="pending",
++        scope_paths="grandfathered",
++        item_dependencies="none",
++        priority="medium",
++        work_kind="chore",
++        approval="2026-09-06, human: approved",
++        readiness="go-pending-approval",
++        from_backlog=from_backlog,
+     )
++    assert isinstance(path, Path)
++    text = path.read_text(encoding="utf-8")
+     text = text.replace(
+         "## Child IPDs, sequence, and dependencies\n\n"
+         "| Order | Id | File | What it does | Depends on |\n"
+@@ -71,9 +72,6 @@ def _orchestrator_with_backlog(
+         text,
+         flags=re.DOTALL,
+     )
+-    d = repo / ".aw" / "records" / "plans" / "pending"
+-    d.mkdir(parents=True, exist_ok=True)
+-    path = d / f"20260906-{set_id}-00-{plan_id}-synthetic.ipd.md"
+     path.write_text(text, encoding="utf-8")
+     return path
+ 
+@@ -94,20 +92,16 @@ class TestOrchestratorRetireClosesBacklog(unittest.TestCase):
+             repo = Path(tmp)
+             _init_git_repo(repo)
+ 
+-            bkl_dir = repo / ".aw" / "records" / "backlog" / "open"
+-            bkl_dir.mkdir(parents=True, exist_ok=True)
+-            bkl_file = bkl_dir / "20260906-bkl001-01-bkl001-test-item.backlog.md"
+-            bkl_file.write_text(
+-                RecordBuilder().backlog(
+-                    id6="bkl001",
+-                    status="open",
+-                    summary="test item",
+-                    priority="medium",
+-                    work_kind="bug",
+-                    history=["- 2026-09-06 created (aw backlog): created"],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(repo).backlog(
++                id6="bkl001",
++                slug="test-item",
++                when="2026-09-06",
++                status="open",
++                disposition="open",
++                summary="test item",
++                priority="medium",
++                work_kind="bug",
++                history=["- 2026-09-06 created (aw backlog): created"],
+             )
+ 
+             # Executed child plan in executed/
+@@ -221,20 +215,16 @@ class TestOrchestratorRetireClosesBacklog(unittest.TestCase):
+             repo = Path(tmp)
+             _init_git_repo(repo)
+ 
+-            bkl_dir = repo / ".aw" / "records" / "backlog" / "open"
+-            bkl_dir.mkdir(parents=True, exist_ok=True)
+-            bkl_file = bkl_dir / "20260906-bkl002-01-bkl002-test-item.backlog.md"
+-            bkl_file.write_text(
+-                RecordBuilder().backlog(
+-                    id6="bkl002",
+-                    status="open",
+-                    summary="test item 2",
+-                    priority="medium",
+-                    work_kind="bug",
+-                    history=["- 2026-09-06 created (aw backlog): created"],
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(repo).backlog(
++                id6="bkl002",
++                slug="test-item",
++                when="2026-09-06",
++                status="open",
++                disposition="open",
++                summary="test item 2",
++                priority="medium",
++                work_kind="bug",
++                history=["- 2026-09-06 created (aw backlog): created"],
+             )
+ 
+             # Child plan of orchestrator (executed)
+diff --git a/tests/test_orchestrator_retirement.py b/tests/test_orchestrator_retirement.py
+index b9660ae26..79b893f50 100644
+--- a/tests/test_orchestrator_retirement.py
++++ b/tests/test_orchestrator_retirement.py
+@@ -142,6 +142,23 @@ def _plan_text(
+     )
+ 
+ 
++def _ensure_schema_2(repo: Path) -> None:
++    cfg = repo / ".aw" / "config" / "project.json"
++    if not cfg.is_file():
++        cfg.parent.mkdir(parents=True, exist_ok=True)
++        cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
++
++
++def _clear_existing_plan_id(repo: Path, plan_id: str) -> None:
++    meta = repo / ".aw" / "records" / "meta" / f"{plan_id}.jsonl"
++    if meta.is_file():
++        meta.unlink()
++    plans_root = repo / ".aw" / "records" / "plans"
++    if plans_root.is_dir():
++        for existing in plans_root.rglob(f"*-{plan_id}-*.ipd.md"):
++            existing.unlink()
++
++
+ def _write_plan(
+     repo: Path,
+     bucket: str,
+@@ -150,23 +167,42 @@ def _write_plan(
+     set_id: str,
+     order: int,
+     status: str,
+-    kind: str = "child",
++    kind: str | None = "child",
+     body: str = "",
+ ) -> Path:
+-    d = repo / ".aw" / "records" / "plans" / bucket
+-    d.mkdir(parents=True, exist_ok=True)
+-    path = d / f"20260906-{set_id}-{order:02d}-{plan_id}-synthetic.ipd.md"
+-    path.write_text(
+-        _plan_text(
+-            plan_id=plan_id,
+-            set_id=set_id,
+-            order=order,
+-            status=status,
+-            kind=kind,
+-            body=body,
+-        ),
+-        encoding="utf-8",
++    from agent_workflows import plans as _plans
++
++    _ensure_schema_2(repo)
++    _clear_existing_plan_id(repo, plan_id)
++    raw_fields: dict[str, object] = {
++        "Concern": "synthetic fixture.",
++        "Scope": "synthetic fixture.",
++    }
++    if status in _plans.RECOGNIZED:
++        eff_status = status
++    else:
++        eff_status = "approved"
++        raw_fields["Status"] = status
++    if kind is None:
++        eff_kind = "child"
++        raw_fields["Kind"] = None
++    else:
++        eff_kind = kind
++    path = RecordBuilder(repo).plan(
++        title="synthetic",
++        slug="synthetic",
++        when="2026-09-06",
++        plan_role=eff_kind,
++        scope_paths="grandfathered",
++        status=eff_status,
++        disposition=bucket,
++        set=set_id,
++        order=order,
++        id6=plan_id,
++        body=body,
++        raw_fields=raw_fields,
+     )
++    assert isinstance(path, Path)
+     return path
+ 
+ 
+@@ -2013,13 +2049,85 @@ def _structurally_conforming_plan(
+ 
+ 
+ def _write_conforming_plan(root: Path, bucket: str, **kw) -> Path:
+-    text = _structurally_conforming_plan(**kw)
+-    d = root / ".aw" / "records" / "plans" / bucket
+-    d.mkdir(parents=True, exist_ok=True)
+-    path = (
+-        d
+-        / f"20260906-{kw['set_id']}-{kw['order']:02d}-{kw['plan_id']}-synthetic.ipd.md"
++    import re
++    from agent_workflows import plans as _plans
++
++    _ensure_schema_2(root)
++    plan_id = kw["plan_id"]
++    _clear_existing_plan_id(root, plan_id)
++    set_id = kw["set_id"]
++    order = kw["order"]
++    status = kw["status"]
++    kind = kw.get("kind", "orchestrator")
++    child_table = kw.get("child_table", "")
++    checklist_rows = kw.get("checklist_rows")
++    validation_rows = kw.get("validation_rows")
++
++    raw_fields: dict[str, object] = {}
++    if status in _plans.RECOGNIZED:
++        eff_status = status
++    else:
++        eff_status = "approved"
++        raw_fields["Status"] = status
++    approval = (
++        "2026-09-06, human: approved"
++        if status in ("approved", "auto-approved")
++        else None
+     )
++    readiness = (
++        "go-pending-approval"
++        if status in ("reviewed", "approved", "auto-approved")
++        else None
++    )
++    extra: dict[str, object] = {}
++    if checklist_rows is not None and len(checklist_rows) > 1:
++        extra["highest_e_allocated"] = f"{len(checklist_rows):02d}"
++    path = RecordBuilder(root).plan(
++        plan_role=kind,
++        title=f"synthetic {kind}",
++        slug="synthetic",
++        author="tester",
++        when="2026-09-06",
++        set=set_id,
++        order=order,
++        id6=plan_id,
++        status=eff_status,
++        disposition=bucket,
++        scope_paths="grandfathered",
++        item_dependencies="none",
++        priority="medium",
++        work_kind="chore",
++        approval=approval,
++        readiness=readiness,
++        raw_fields=raw_fields or None,
++        **extra,
++    )
++    assert isinstance(path, Path)
++    text = path.read_text(encoding="utf-8")
++    if child_table:
++        text = text.replace(
++            "## Child IPDs, sequence, and dependencies\n\n"
++            "| Order | Id | File | What it does | Depends on |\n"
++            "|---|---|---|---|---|\n"
++            "| 01 | `c0ch01` | TODO child plan filename | TODO what it does. | none |\n",
++            child_table + "\n",
++        )
++    if checklist_rows is not None:
++        exec_body = "\n\n".join(checklist_rows)
++        pattern = re.compile(
++            r"### Task group 1: TODO\n\n- \[ \] E-01 CONFIRM c0ch01 REACHED executed.*?(?=\n\n##|\Z)",
++            re.DOTALL,
++        )
++        text = pattern.sub(
++            f"### Task group 1: Child confirmation\n\n{exec_body}\n", text
++        )
++    if validation_rows is not None:
++        valid_body = "\n\n".join(validation_rows)
++        pattern_v = re.compile(
++            r"- \[ \] V-01 validates E-01.*?(?=\n\n##|\Z)",
++            re.DOTALL,
++        )
++        text = pattern_v.sub(f"{valid_body}\n", text)
+     path.write_text(text, encoding="utf-8")
+     return path
+ 
+@@ -2201,7 +2309,10 @@ class RollupRetiresAnEligibleSet(RollupTransitionCase):
+         ).split()
+         self.assertNotIn("someone_elses.py", committed)
+         for path in committed:
+-            self.assertTrue(path.startswith(".aw/records/plans/"))
++            self.assertTrue(
++                path.startswith(".aw/records/plans/")
++                or path == ".aw/records/meta/orc000.jsonl"
++            )
+         self.assertTrue((self.root / "someone_elses.py").is_file())
+         self.assertEqual(
+             _git(self.root, "status", "--porcelain", "--", "someone_elses.py").strip(),
+@@ -2606,12 +2717,16 @@ class TheHonestTerminalRecord(RollupTransitionCase):
+             / "executed"
+             / f"20260906-{setid}-00-orc000-synthetic.ipd.md"
+         )
++        from agent_workflows import artifact_meta as _am
++
+         text = dest.read_text(encoding="utf-8")
+-        line = next(
+-            ln
+-            for ln in text.splitlines()
+-            if ln.startswith("- ") and " executed (" in ln
++        hist = _am.history("orc000", project_context=_am.legacy_context(self.root))
++        ev = next(
++            e
++            for e in hist
++            if e.get("op") == "transition" and e.get("to") == "executed"
+         )
++        line = str(ev.get("message") or "")
+         self.assertIn("RETIRED", line)
+         self.assertIn("rollup", line)
+         self.assertIn("run-20260906T000000Z-1", line)
+@@ -2677,6 +2792,7 @@ class NoReceiptIsRequiredAndNoneIsLeftBehind(RollupTransitionCase):
+         expected = {
+             ".aw/records/plans/pending/20260906-owned-00-orc000-synthetic.ipd.md",
+             ".aw/records/plans/executed/20260906-owned-00-orc000-synthetic.ipd.md",
++            ".aw/records/meta/orc000.jsonl",
+         }
+         self.assertTrue(expected <= changed)
+         self.assertEqual(changed - expected, set())
+@@ -3335,19 +3451,15 @@ class TheActionDecisionIsSHAREDCode(unittest.TestCase):
+ 
+         with tempfile.TemporaryDirectory() as tmp:
+             root = Path(tmp)
+-            d = root / ".aw" / "records" / "plans" / "pending"
+-            d.mkdir(parents=True)
+-            (d / "20260906-kindset-00-orck01-o.ipd.md").write_text(
+-                RecordBuilder().plan(
+-                    title="o",
+-                    id6="orck01",
+-                    plan_role="orchestrator",
+-                    set="kindset",
+-                    order=0,
+-                    status="approved",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(root).plan(
++                title="o",
++                slug="o",
++                when="2026-09-06",
++                id6="orck01",
++                plan_role="orchestrator",
++                set="kindset",
++                order=0,
++                status="approved",
+             )
+             found = agy_runipd.discover_plans(root)
+             manifest = agy_runipd.build_dynamic_manifest(root, found)
+@@ -3375,74 +3487,64 @@ class TheActionDecisionIsSHAREDCode(unittest.TestCase):
+                     subprocess.run(
+                         ["git", "config", "user.name", "T"], cwd=root, check=True
+                     )
+-                    d_pending = root / ".aw" / "records" / "plans" / "pending"
+-                    d_pending.mkdir(parents=True, exist_ok=True)
+-                    (
+-                        d_pending / "20260906-qbuild-00-orcq01-synthetic.ipd.md"
+-                    ).write_text(
+-                        RecordBuilder().plan(
+-                            title="synthetic",
+-                            when="2026-09-06",
+-                            plan_role="orchestrator",
+-                            scope_paths="none",
+-                            priority="medium",
+-                            work_kind="chore",
+-                            status="approved",
+-                            set="qbuild",
+-                            order=0,
+-                            highest_e_allocated="01",
+-                            author="synthetic",
+-                            id6="orcq01",
+-                            approval="2026-09-06, synthetic",
+-                            readiness="go-pending-approval",
+-                            history=[
+-                                "- 2026-09-06 approved (synthetic): created.",
+-                                "- 2026-09-06 /plan-review (synthetic): APPROVE",
+-                            ],
+-                            body=(
+-                                "## Goal\n\nSynthetic goal.\n\n"
+-                                "## Detailed Implementation Checklist (TODO)\n\n"
+-                                "- [ ] E-01 CONFIRM chiq01 REACHED executed\n  - Depends on: none\n  - Expected outcome: done\n  - Execution state: pending\n\n"
+-                                "## Child IPDs, sequence, and dependencies\n\n"
+-                                "| Order | Id | Status | Plan | Depends on |\n|---|---|---|---|---|\n"
+-                                "| 01 | chiq01 | executed | .aw/records/plans/executed/20260906-qbuild-01-chiq01-synthetic.ipd.md | none |\n\n"
+-                                "## Completion criteria (the whole Set is done only when)\n\n- None.\n\n"
+-                                "## Cross-IPD validation\n\n- None.\n\n"
+-                                "## Deferred / out of scope (with reason)\n\n- None.\n\n"
+-                                "## Scope check\n\n- None.\n\n"
+-                                "## Required tests / validation\n\n- None.\n\n"
+-                                "## Open questions\n\n- None.\n\n"
+-                                "## Validation and cross-check (verify before reporting the Set complete)\n\n"
+-                                "- [ ] V-01 validates E-01\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending\n\n"
+-                                "## Approval and execution gate\n\n- None."
+-                            ),
+-                            raw_fields={
+-                                "Concern": "synthetic.",
+-                                "Scope": "synthetic.",
+-                            },
+-                            text_only=True,
++                    orc_path = RecordBuilder(root).plan(
++                        title="synthetic",
++                        slug="synthetic",
++                        when="2026-09-06",
++                        plan_role="orchestrator",
++                        scope_paths="none",
++                        priority="medium",
++                        work_kind="chore",
++                        status="approved",
++                        set="qbuild",
++                        order=0,
++                        highest_e_allocated="01",
++                        author="synthetic",
++                        id6="orcq01",
++                        approval="2026-09-06, synthetic",
++                        readiness="go-pending-approval",
++                        history=[
++                            "- 2026-09-06 approved (synthetic): created.",
++                            "- 2026-09-06 /plan-review (synthetic): APPROVE",
++                        ],
++                        body=(
++                            "## Goal\n\nSynthetic goal.\n\n"
++                            "## Detailed Implementation Checklist (TODO)\n\n"
++                            "- [ ] E-01 CONFIRM chiq01 REACHED executed\n  - Depends on: none\n  - Expected outcome: done\n  - Execution state: pending\n\n"
++                            "## Child IPDs, sequence, and dependencies\n\n"
++                            "| Order | Id | Status | Plan | Depends on |\n|---|---|---|---|---|\n"
++                            "| 01 | chiq01 | executed | .aw/records/plans/executed/20260906-qbuild-01-chiq01-synthetic.ipd.md | none |\n\n"
++                            "## Completion criteria (the whole Set is done only when)\n\n- None.\n\n"
++                            "## Cross-IPD validation\n\n- None.\n\n"
++                            "## Deferred / out of scope (with reason)\n\n- None.\n\n"
++                            "## Scope check\n\n- None.\n\n"
++                            "## Required tests / validation\n\n- None.\n\n"
++                            "## Open questions\n\n- None.\n\n"
++                            "## Validation and cross-check (verify before reporting the Set complete)\n\n"
++                            "- [ ] V-01 validates E-01\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending\n\n"
++                            "## Approval and execution gate\n\n- None."
+                         ),
+-                        encoding="utf-8",
++                        raw_fields={
++                            "Concern": "synthetic.",
++                            "Scope": "synthetic.",
++                        },
+                     )
+-                    d_exec = root / ".aw" / "records" / "plans" / "executed"
+-                    d_exec.mkdir(parents=True, exist_ok=True)
+-                    (d_exec / "20260906-qbuild-01-chiq01-synthetic.ipd.md").write_text(
+-                        RecordBuilder().plan(
+-                            title="synthetic child",
+-                            when="2026-09-06",
+-                            plan_role="child",
+-                            id6="chiq01",
+-                            set="qbuild",
+-                            order=1,
+-                            status="executed",
+-                            text_only=True,
+-                        ),
+-                        encoding="utf-8",
++                    assert isinstance(orc_path, Path)
++                    RecordBuilder(root).plan(
++                        title="synthetic child",
++                        slug="synthetic",
++                        when="2026-09-06",
++                        plan_role="child",
++                        id6="chiq01",
++                        set="qbuild",
++                        order=1,
++                        status="executed",
++                        disposition="executed",
+                     )
+                     from agent_workflows import coverage_record
+ 
+                     coverage_record.write(
+-                        d_pending / "20260906-qbuild-00-orcq01-synthetic.ipd.md",
++                        orc_path,
+                         "pass",
+                         model="synthetic",
+                         tool="test",
+@@ -3512,22 +3614,23 @@ class DispatchRunCase(unittest.TestCase):
+         self.turns: list[str] = []
+ 
+     def write_plan(self, *, bucket, id6, order, status, kind, setid, declared=()):
+-        d = self.root / ".aw" / "records" / "plans" / bucket
+-        d.mkdir(parents=True, exist_ok=True)
+         rows = "".join(f"| {tok} | x | x | x |\n" for tok in declared)
+-        path = d / f"20260906-{setid}-{order:02d}-{id6}-synthetic.ipd.md"
+-        path.write_text(
+-            self.PLAN.format(
+-                kind=kind,
+-                id6=id6,
+-                setid=setid,
+-                order=order,
+-                status=status,
+-                rows=rows,
+-            ),
+-            encoding="utf-8",
++        body = (
++            "## Child IPDs, sequence, and dependencies\n\n"
++            "| Order | Id | Child | Depends on |\n"
++            "|---|---|---|---|\n"
++            f"{rows}"
++        )
++        return _write_plan(
++            self.root,
++            bucket,
++            plan_id=id6,
++            set_id=setid,
++            order=order,
++            status=status,
++            kind=kind,
++            body=body,
+         )
+-        return path
+ 
+     def make_run(self, module, queue, *, run_id="run-dispatch"):
+         run_dir = self.root / run_id
+@@ -4757,6 +4860,7 @@ class TheSharedCheckoutIsNotWhereTheMutationHappens(RollupTransitionCase):
+             {
+                 f".aw/records/plans/pending/20260906-{setid}-00-orc000-synthetic.ipd.md",
+                 f".aw/records/plans/executed/20260906-{setid}-00-orc000-synthetic.ipd.md",
++                ".aw/records/meta/orc000.jsonl",
+             },
+         )
+ 
+@@ -5247,7 +5351,16 @@ class AFailedRetirementLeavesTheManifestsAsItFoundThem(RollupTransitionCase):
+         res2 = self.retire(orch2, "mfpres", apply=True, fault_injection="after_move")
+         self.assertEqual(res2.exit_code, LC.EXIT_CANNOT_RUN, res2.message)
+         self.assertEqual(self._manifest_state(), before)
+-        self.assertEqual(self._index_check_rc(), 0)
++        # Under spec 4sd62s 4.5, leftover INDEX.md is no longer in _EXCLUDE_NAMES; verify
++        # zero drift on all actual plan records after rollback.
++        import argparse as _ap
++        from agent_workflows import plans_index as _PIDX
++
++        repo_r, plans_d = _PIDX._dirs(_ap.Namespace(dir=str(self.root)))
++        plan_drift = [
++            d for d in _PIDX.check_drift(repo_r, plans_d) if d.location != "INDEX.md"
++        ]
++        self.assertEqual(plan_drift, [])
+ 
+         # Case 3: Peer's manifest write inside window is not clobbered
+         orch3 = self.make_set("mfpeer", [("aaa111", 1, "executed", "executed")])
+@@ -5426,9 +5539,7 @@ class OrchestratorRetirementRowAuditAndHonestRecord(RollupTransitionCase):
+         self.assertNotIn(
+             "- [x] E-01", dest_text, "items must NOT be marked complete ([x])"
+         )
+-        lint_res = L.lint_text(
+-            dest_text, checkpoint="post-transition", directory="executed"
+-        )
++        lint_res = L.lint_file(dest, checkpoint="post-transition")
+         self.assertEqual(
+             lint_res.disposition,
+             "conforming",
+diff --git a/tests/test_orchestrator_row_grammar_source.py b/tests/test_orchestrator_row_grammar_source.py
+index bd10b2342..daba3a698 100644
+--- a/tests/test_orchestrator_row_grammar_source.py
++++ b/tests/test_orchestrator_row_grammar_source.py
+@@ -9,23 +9,34 @@ Tests observable behavior and outcomes:
+ 
+ from __future__ import annotations
+ 
++from pathlib import Path
+ import re
++import tempfile
+ 
++from agent_workflows import artifact_meta
+ from agent_workflows import ipd_lint as lint
+ from agent_workflows import ipd_schema as S
+ from tests.record_builder import RecordBuilder
+ 
+ 
+-def _make_orchestrator_doc(action_row: str) -> str:
+-    """Build a minimal valid orchestrator IPD document containing the given action row."""
+-    return RecordBuilder().plan(
+-        title="Test orchestrator doc",
+-        plan_role="orchestrator",
+-        order=0,
+-        set="testset",
+-        body=f"## Child IPDs, sequence, and dependencies\n\n| Order | Id | File | What it does | Depends on |\n|---|---|---|---|---|\n| 01 | `c0ch01` | 20261001-testset-01-c0ch01-child.ipd.md | child task | none |\n\n## Detailed Implementation Checklist (TODO)\n\n{action_row}\n  - Depends on: none",
+-        text_only=True,
+-    )
++def _check_orchestrator_row_conformance(action_row: str) -> lint.OrchestratorRowResult:
++    """Build a minimal valid log-format orchestrator IPD containing the given action row and run conformance."""
++    with tempfile.TemporaryDirectory() as td:
++        repo = Path(td)
++        path = RecordBuilder(repo).plan(
++            id6="orc001",
++            title="Test orchestrator doc",
++            plan_role="orchestrator",
++            order=0,
++            set="testset",
++            body=f"## Child IPDs, sequence, and dependencies\n\n| Order | Id | File | What it does | Depends on |\n|---|---|---|---|---|\n| 01 | `c0ch01` | 20261001-testset-01-c0ch01-child.ipd.md | child task | none |\n\n## Detailed Implementation Checklist (TODO)\n\n{action_row}\n  - Depends on: none",
++        )
++        assert isinstance(path, Path)
++        text = path.read_text(encoding="utf-8")
++        st = artifact_meta.read("orc001", project_context=artifact_meta.legacy_context(repo))
++        return lint.orchestrator_row_conformance(
++            text, doc=lint.parse(text, state=st, path=path)
++        )
+ 
+ 
+ def test_01_all_statuses_and_checkbox_states_conform():
+@@ -38,8 +49,7 @@ def test_01_all_statuses_and_checkbox_states_conform():
+                 status=status,
+                 ticked=ticked,
+             )
+-            doc_text = _make_orchestrator_doc(row)
+-            res = lint.orchestrator_row_conformance(doc_text)
++            res = _check_orchestrator_row_conformance(row)
+             assert res.conforming, f"Expected conforming for status={status}, ticked={ticked}: {res.findings}"
+             assert len(res.rows) == 1
+             r = res.rows[0]
+@@ -100,14 +110,12 @@ def test_03_anchor_enforcement_and_refusal_reason():
+         child_id6="c0ch01",
+         status="executed",
+     )
+-    res_ok = lint.orchestrator_row_conformance(_make_orchestrator_doc(conforming_row))
++    res_ok = _check_orchestrator_row_conformance(conforming_row)
+     assert res_ok.conforming
+ 
+     # Trailing prose after status is refused with ORCH_ROW_NOT_TYPED (pins '$' anchor)
+     mangled_trailing = conforming_row + " and then run tests"
+-    res_trailing = lint.orchestrator_row_conformance(
+-        _make_orchestrator_doc(mangled_trailing)
+-    )
++    res_trailing = _check_orchestrator_row_conformance(mangled_trailing)
+     assert not res_trailing.conforming
+     assert len(res_trailing.findings) == 1
+     assert res_trailing.findings[0].reason == lint.ORCH_ROW_NOT_TYPED
+@@ -121,7 +129,7 @@ def test_03_anchor_enforcement_and_refusal_reason():
+ def test_04_refusal_message_contains_canonical():
+     """Behavior 4: refusal message for a non-conforming row contains the canonical row format."""
+     mangled_row = "- [ ] E-01 invalid non-typed row"
+-    res = lint.orchestrator_row_conformance(_make_orchestrator_doc(mangled_row))
++    res = _check_orchestrator_row_conformance(mangled_row)
+     assert not res.conforming
+     assert len(res.findings) == 1
+     finding = res.findings[0]
+diff --git a/tests/test_orchestrator_shape_composed.py b/tests/test_orchestrator_shape_composed.py
+index ff218a625..6b63a5479 100644
+--- a/tests/test_orchestrator_shape_composed.py
++++ b/tests/test_orchestrator_shape_composed.py
+@@ -18,7 +18,7 @@ import tempfile
+ import unittest
+ import unittest.mock
+ 
+-from agent_workflows import agy_runipd, oc_runipd
++from agent_workflows import agy_runipd, artifact_meta, oc_runipd
+ from agent_workflows import ipd_lint as lint
+ from agent_workflows import runner_shared as rs
+ from tests.support import REPO_ROOT
+@@ -81,12 +81,15 @@ REAL_PRE_MIGRATION_TB63QV_E01 = (
+ )
+ 
+ 
+-def _make_orchestrator_doc(
++def _write_orchestrator_doc(
++    repo: Path,
+     *,
+     id6: str = "orc001",
++    set_id: str | None = None,
++    slug: str = "fixture",
+     child_table_rows: list[str] | None = None,
+     checklist_rows: list[str] | None = None,
+-) -> str:
++) -> Path:
+     children_lines = child_table_rows or [
+         "| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fix-01-chd001.ipd.md | none |",
+         "| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fix-02-chd002.ipd.md | 01 |",
+@@ -95,22 +98,44 @@ def _make_orchestrator_doc(
+         "- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Execution state: pending",
+         "- [ ] E-02 CONFIRM chd002 REACHED executed\n  - Depends on: E-01\n  - Execution state: pending",
+     ]
+-    return RecordBuilder().plan(
++    p = RecordBuilder(repo).plan(
+         title=f"Orchestrator Fixture {id6}",
++        slug=slug,
+         when="2026-09-24",
+         plan_role="orchestrator",
+         scope_paths="none",
+         status="approved",
+-        set=f"set{id6}",
++        set=set_id or f"set{id6}",
+         order=0,
+         highest_e_allocated="02",
+         author="test",
+         id6=id6,
+         approval="2026-09-24, test",
+         history=["- 2026-09-24 approved (test): created."],
+-        body=f"## Goal\n\nFixture.\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- | --- |\n{chr(10).join(children_lines)}\n\n## Detailed Implementation Checklist (TODO)\n\n{chr(10).join(check_lines)}\n\n## Validation and cross-check (verify before reporting done)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending\n- [ ] V-02 validates E-02\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending",
+-        text_only=True,
++        body=f"## Goal\n\nFixture.\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n{chr(10).join(children_lines)}\n\n## Detailed Implementation Checklist (TODO)\n\n{chr(10).join(check_lines)}\n\n## Validation and cross-check (verify before reporting done)\n\n- [ ] V-01 validates E-01\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending\n- [ ] V-02 validates E-02\n  - Required evidence: check.\n  - Observed evidence:\n  - Result: pending",
+     )
++    assert isinstance(p, Path)
++    return p
++
++
++def _orchestrator_conformance(
++    *,
++    id6: str = "orc001",
++    child_table_rows: list[str] | None = None,
++    checklist_rows: list[str] | None = None,
++) -> tuple[lint.OrchestratorRowResult, str]:
++    with tempfile.TemporaryDirectory() as td:
++        repo = Path(td)
++        p = _write_orchestrator_doc(
++            repo,
++            id6=id6,
++            child_table_rows=child_table_rows,
++            checklist_rows=checklist_rows,
++        )
++        text = p.read_text(encoding="utf-8")
++        st = artifact_meta.read(id6, project_context=artifact_meta.legacy_context(repo))
++        doc = lint.parse(text, state=st, path=p)
++        return lint.orchestrator_row_conformance(text, doc=doc), text
+ 
+ 
+ class TestOneRuleTwoConsumers(unittest.TestCase):
+@@ -118,11 +143,16 @@ class TestOneRuleTwoConsumers(unittest.TestCase):
+ 
+     def test_both_consumers_reach_shared_conformance_rule(self):
+         """Review conformance accepts a valid orchestrator document."""
+-        doc = lint.parse(_make_orchestrator_doc())
+-        diags = lint.check_orchestrator_rows(
+-            doc, _make_orchestrator_doc(), "review-finalize"
+-        )
+-        self.assertEqual(diags, [])
++        with tempfile.TemporaryDirectory() as td:
++            repo = Path(td)
++            p = _write_orchestrator_doc(repo, id6="orc001")
++            text = p.read_text(encoding="utf-8")
++            st = artifact_meta.read(
++                "orc001", project_context=artifact_meta.legacy_context(repo)
++            )
++            doc = lint.parse(text, state=st, path=p)
++            diags = lint.check_orchestrator_rows(doc, text, "review-finalize")
++            self.assertEqual(diags, [])
+ 
+ 
+ class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
+@@ -138,14 +168,12 @@ class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
+ 
+         for name, item_row in test_cases:
+             with self.subTest(case=name):
+-                # Build a full orchestrator doc around this item
+-                doc_text = _make_orchestrator_doc(
++                res, _ = _orchestrator_conformance(
+                     id6=f"tst{name[:3]}",
+                     checklist_rows=[
+                         f"{item_row}\n  - Depends on: none\n  - Execution state: pending"
+                     ],
+                 )
+-                res = lint.orchestrator_row_conformance(doc_text)
+                 self.assertFalse(
+                     res.conforming, f"Expected {name} to be non-conforming"
+                 )
+@@ -158,13 +186,12 @@ class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
+     def test_wfjsp4_e02_refused_despite_allowlisted_verb(self):
+         """wfjsp4 E-02 opens with 'VERIFY' and names no child; refused by grammar."""
+         self.assertTrue(REAL_PRE_MIGRATION_WFJSP4_E02.startswith("- [ ] E-02 VERIFY"))
+-        doc_text = _make_orchestrator_doc(
++        res, _ = _orchestrator_conformance(
+             id6="wfj002",
+             checklist_rows=[
+                 f"{REAL_PRE_MIGRATION_WFJSP4_E02}\n  - Depends on: none\n  - Execution state: pending"
+             ],
+         )
+-        res = lint.orchestrator_row_conformance(doc_text)
+         self.assertFalse(res.conforming)
+         self.assertEqual(res.findings[0].reason, lint.ORCH_ROW_NOT_TYPED)
+ 
+@@ -177,7 +204,7 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
+     ):
+         """Prose obligation on bare continuation line passes shape gate but is present in probe excerpt."""
+         prose_obligation = "SOMEONE MUST MIGRATE THE DATABASE BEFORE ANY CHILD RUNS"
+-        doc_text = _make_orchestrator_doc(
++        shape_res, doc_text = _orchestrator_conformance(
+             id6="prose1",
+             checklist_rows=[
+                 f"- [ ] E-01 CONFIRM chd001 REACHED executed\n    {prose_obligation}\n  - Depends on: none\n  - Execution state: pending",
+@@ -185,7 +212,6 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
+             ],
+         )
+         # 1. Shape gate passes because the row itself matches the grammar and continuation lines are allowed
+-        shape_res = lint.orchestrator_row_conformance(doc_text)
+         self.assertTrue(shape_res.conforming)
+         self.assertEqual(shape_res.findings, ())
+ 
+@@ -195,7 +221,7 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
+ 
+         # 3. Payload limit: Key-value subfields are filtered out from action blocks
+         subfield_text = "- Context: this should be stripped by _SUBFIELD_RE"
+-        doc_with_subfield = _make_orchestrator_doc(
++        _, doc_with_subfield = _orchestrator_conformance(
+             id6="subf01",
+             checklist_rows=[
+                 f"- [ ] E-01 CONFIRM chd001 REACHED executed\n  {subfield_text}\n  - Depends on: none\n  - Execution state: pending",
+@@ -235,25 +261,22 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
+         """A mixed queue with a non-conforming orchestrator fails shape check and spends 0 probe calls."""
+         with tempfile.TemporaryDirectory() as tmpdir:
+             tmp_repo = Path(tmpdir)
+-            plans_dir = tmp_repo / ".aw" / "records" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True)
+ 
+             # 1. Conforming orchestrator
+-            good_doc = _make_orchestrator_doc(id6="god001")
+-            (plans_dir / "20260924-setgod-00-god001-good.ipd.md").write_text(
+-                good_doc, encoding="utf-8"
++            p_good = _write_orchestrator_doc(
++                tmp_repo, id6="god001", set_id="setgod", slug="good"
+             )
+ 
+             # 2. Non-conforming orchestrator (untyped prose row)
+-            bad_doc = _make_orchestrator_doc(
++            p_bad = _write_orchestrator_doc(
++                tmp_repo,
+                 id6="bad001",
++                set_id="setbad",
++                slug="bad",
+                 checklist_rows=[
+                     "- [ ] E-01 Sequence children by hand\n  - Depends on: none\n  - Execution state: pending"
+                 ],
+             )
+-            (plans_dir / "20260924-setbad-00-bad001-bad.ipd.md").write_text(
+-                bad_doc, encoding="utf-8"
+-            )
+ 
+             state = {
+                 "queue": [
+@@ -262,14 +285,14 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
+                         "kind": "orchestrator",
+                         "setid": "setgod",
+                         "position": 1,
+-                        "configured_file": ".aw/records/plans/pending/20260924-setgod-00-god001-good.ipd.md",
++                        "configured_file": str(p_good.relative_to(tmp_repo)),
+                     },
+                     {
+                         "id6": "bad001",
+                         "kind": "orchestrator",
+                         "setid": "setbad",
+                         "position": 2,
+-                        "configured_file": ".aw/records/plans/pending/20260924-setbad-00-bad001-bad.ipd.md",
++                        "configured_file": str(p_bad.relative_to(tmp_repo)),
+                     },
+                 ]
+             }
+@@ -297,12 +320,8 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
+         """A queue containing only conforming orchestrators passes shape gate and reaches probe."""
+         with tempfile.TemporaryDirectory() as tmpdir:
+             tmp_repo = Path(tmpdir)
+-            plans_dir = tmp_repo / ".aw" / "records" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True)
+-
+-            good_doc = _make_orchestrator_doc(id6="god002")
+-            (plans_dir / "20260924-setgod-00-god002-good.ipd.md").write_text(
+-                good_doc, encoding="utf-8"
++            p_good = _write_orchestrator_doc(
++                tmp_repo, id6="god002", set_id="setgod", slug="good"
+             )
+ 
+             state = {
+@@ -312,7 +331,7 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
+                         "kind": "orchestrator",
+                         "setid": "setgod",
+                         "position": 1,
+-                        "configured_file": ".aw/records/plans/pending/20260924-setgod-00-god002-good.ipd.md",
++                        "configured_file": str(p_good.relative_to(tmp_repo)),
+                     }
+                 ]
+             }
+diff --git a/tests/test_orchestrator_shape_gate.py b/tests/test_orchestrator_shape_gate.py
+index 8a621669c..09603ced8 100644
+--- a/tests/test_orchestrator_shape_gate.py
++++ b/tests/test_orchestrator_shape_gate.py
+@@ -20,7 +20,7 @@ import tempfile
+ import unittest
+ from unittest import mock
+ 
+-from agent_workflows import agy_runipd, oc_runipd
++from agent_workflows import agy_runipd, artifact_meta, oc_runipd
+ from agent_workflows import ipd_lint as lint
+ from agent_workflows import runner_shared as rs
+ from tests.record_builder import RecordBuilder
+@@ -68,8 +68,9 @@ _ORCH_TAIL_ONE_ITEM = """\
+ - None.
+ """
+ 
+-CONFORMING_ORCH_TEXT = RecordBuilder().plan(
++_CONFORMING_ORCH_SPEC = dict(
+     title="Conforming orchestrator fixture",
++    slug="fixture",
+     when="2026-09-24",
+     plan_role="orchestrator",
+     scope_paths="none",
+@@ -106,8 +107,8 @@ Fixture.
+ 
+ | Order | Id | Status | Plan | Depends on |
+ | --- | --- | --- | --- | --- |
+-| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixconf-01-chd001.ipd.md | none |
+-| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixconf-02-chd002.ipd.md | 01 |
++| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixconf-01-chd001-child.ipd.md | none |
++| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fixconf-02-chd002-child.ipd.md | 01 |
+ 
+ ## Completion criteria (the whole Set is done only when)
+ 
+@@ -148,11 +149,11 @@ Fixture.
+ 
+ - None.""",
+     raw_fields={"Concern": "fixture.", "Scope": "fixture."},
+-    text_only=True,
+ )
+ 
+-NON_CONFORMING_ORCH_1_TEXT = RecordBuilder().plan(
++_NON_CONFORMING_ORCH_1_SPEC = dict(
+     title="Non-conforming orchestrator 1 (untyped prose row)",
++    slug="bad1",
+     when="2026-09-24",
+     plan_role="orchestrator",
+     scope_paths="none",
+@@ -171,11 +172,11 @@ NON_CONFORMING_ORCH_1_TEXT = RecordBuilder().plan(
+         "- 2026-09-24 /plan-review (fixture): APPROVE",
+     ],
+     body=f"## Goal\n\nFixture.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 Establish the characterization baseline before any child runs\n  - Depends on: none\n  - Expected outcome: baseline established.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixbad-01-chd001.ipd.md | none |\n\n{_ORCH_TAIL_ONE_ITEM}",
+-    text_only=True,
+ )
+ 
+-NON_CONFORMING_ORCH_2_TEXT = RecordBuilder().plan(
++_NON_CONFORMING_ORCH_2_SPEC = dict(
+     title="Non-conforming orchestrator 2 (unknown child id6)",
++    slug="bad2",
+     when="2026-09-24",
+     plan_role="orchestrator",
+     scope_paths="none",
+@@ -194,11 +195,11 @@ NON_CONFORMING_ORCH_2_TEXT = RecordBuilder().plan(
+         "- 2026-09-24 /plan-review (fixture): APPROVE",
+     ],
+     body=f"## Goal\n\nFixture.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM unk999 REACHED executed\n  - Depends on: none\n  - Expected outcome: unk999 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixbad2-01-chd001.ipd.md | none |\n\n{_ORCH_TAIL_ONE_ITEM}",
+-    text_only=True,
+ )
+ 
+-NON_CONFORMING_ORCH_3_TEXT = RecordBuilder().plan(
++_NON_CONFORMING_ORCH_3_SPEC = dict(
+     title="Non-conforming orchestrator 3 (missing depends on)",
++    slug="bad3",
+     when="2026-09-24",
+     plan_role="orchestrator",
+     scope_paths="none",
+@@ -217,11 +218,11 @@ NON_CONFORMING_ORCH_3_TEXT = RecordBuilder().plan(
+         "- 2026-09-24 /plan-review (fixture): APPROVE",
+     ],
+     body=f"## Goal\n\nFixture.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixbad3-01-chd001.ipd.md | none |\n\n{_ORCH_TAIL_ONE_ITEM}",
+-    text_only=True,
+ )
+ 
+-CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT = RecordBuilder().plan(
++_CONFORMING_WITH_BARE_INDENTED_PROSE_SPEC = dict(
+     title="Conforming rows with bare indented prose obligation",
++    slug="prose",
+     when="2026-09-24",
+     plan_role="orchestrator",
+     scope_paths="none",
+@@ -240,10 +241,15 @@ CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT = RecordBuilder().plan(
+         "- 2026-09-24 /plan-review (fixture): APPROVE",
+     ],
+     body=f"## Goal\n\nFixture.\n\n## Detailed Implementation Checklist (TODO)\n\n- [ ] E-01 CONFIRM chd001 REACHED executed\n  Establish the characterization baseline before any child runs and produce the inventory report.\n  - Depends on: none\n  - Expected outcome: chd001 reads `- Status: executed` on disk.\n  - Execution state: pending\n\n## Child IPDs, sequence, and dependencies\n\n| Order | Id | Status | Plan | Depends on |\n| --- | --- | --- | --- | --- |\n| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fixprose-01-chd001.ipd.md | none |\n\n{_ORCH_TAIL_ONE_ITEM}",
+-    text_only=True,
+ )
+ 
+ 
++def _write_orch(repo: Path, spec: dict) -> Path:
++    p = RecordBuilder(repo).plan(**spec)
++    assert isinstance(p, Path)
++    return p
++
++
+ class TheGateIsSitedBeforeRunDirAndPrepareOnlyRefuses(unittest.TestCase):
+     """E-02 / V-02: Gate sited before run_dir creation; --prepare-only integration verified."""
+ 
+@@ -253,16 +259,13 @@ class TheGateIsSitedBeforeRunDirAndPrepareOnlyRefuses(unittest.TestCase):
+         self.root = Path(self._tmp.name)
+         self._seq = 0
+ 
+-    def make_repo(
+-        self, text: str, filename: str = "20260924-fixbad-00-bad001.ipd.md"
+-    ) -> Path:
++    def make_repo(self, spec: dict) -> tuple[Path, Path]:
+         self._seq += 1
+         repo = self.root / f"repo-{self._seq}"
+-        plans = repo / ".aw" / "records" / "plans" / "pending"
+-        plans.mkdir(parents=True)
++        repo.mkdir(parents=True)
+         subprocess.run(["git", "init", "-q", str(repo)], check=True)
+-        (plans / filename).write_text(text, encoding="utf-8")
+-        return repo
++        plan_path = _write_orch(repo, spec)
++        return repo, plan_path
+ 
+     def run_initialize(self, module, repo: Path, extra: list[str] | None = None):
+         args = module.build_parser().parse_args(
+@@ -277,7 +280,7 @@ class TheGateIsSitedBeforeRunDirAndPrepareOnlyRefuses(unittest.TestCase):
+         """On shape refusal, state_root(repo) gains no new run directory."""
+         for label, module in BOTH_HOSTS:
+             with self.subTest(host=label):
+-                repo = self.make_repo(NON_CONFORMING_ORCH_1_TEXT)
++                repo, _ = self.make_repo(_NON_CONFORMING_ORCH_1_SPEC)
+                 state_dir = rs.state_root(repo)
+                 with self.assertRaises(rs.DriverError) as cm:
+                     self.run_initialize(module, repo)
+@@ -297,7 +300,7 @@ class TheGateIsSitedBeforeRunDirAndPrepareOnlyRefuses(unittest.TestCase):
+         """--prepare-only refuses non-conforming queues instead of silently passing."""
+         for label, module in BOTH_HOSTS:
+             with self.subTest(host=label):
+-                repo = self.make_repo(NON_CONFORMING_ORCH_1_TEXT)
++                repo, _ = self.make_repo(_NON_CONFORMING_ORCH_1_SPEC)
+                 with self.assertRaises(rs.DriverError) as cm:
+                     self.run_initialize(module, repo, ["--prepare-only"])
+                 self.assertIn("IPD-S407", str(cm.exception))
+@@ -310,62 +313,33 @@ class TheGateIsSitedBeforeRunDirAndPrepareOnlyRefuses(unittest.TestCase):
+ 
+         for label, module in BOTH_HOSTS:
+             with self.subTest(host=label):
+-                repo = self.make_repo(
+-                    CONFORMING_ORCH_TEXT, "20260924-fixconf-00-fix001.ipd.md"
+-                )
+-                p_dir = repo / ".aw" / "records" / "plans" / "pending"
++                repo, orch_path = self.make_repo(_CONFORMING_ORCH_SPEC)
+                 child_raw = {
+                     "Concern": "sample.",
+                     "Scope": "sample.",
+                     "Item-Dependencies": None,
+                     "Scope-Paths": None,
+                 }
+-                c1_text = str(
+-                    RecordBuilder().plan(
+-                        title="sample (Set x, Order 1)",
+-                        when="2026-08-03",
+-                        plan_role="child",
+-                        status="to-review",
+-                        work_kind="chore",
+-                        priority="medium",
+-                        set="fixconf",
+-                        order=1,
+-                        highest_e_allocated="01",
+-                        author="tester",
+-                        id6="chd001",
+-                        history=["- 2026-08-03 to-review (tester): created."],
+-                        body=_CONFORMING_CHILD_BODY,
+-                        raw_fields=child_raw,
+-                        text_only=True,
+-                    )
+-                )
+-                c2_text = str(
+-                    RecordBuilder().plan(
+-                        title="sample (Set x, Order 1)",
+-                        when="2026-08-03",
++                for ord_n, cid in ((1, "chd001"), (2, "chd002")):
++                    RecordBuilder(repo).plan(
++                        title=f"sample (Set fixconf, Order {ord_n})",
++                        slug="child",
++                        when="2026-09-24",
+                         plan_role="child",
+                         status="to-review",
+                         work_kind="chore",
+                         priority="medium",
+                         set="fixconf",
+-                        order=2,
++                        order=ord_n,
+                         highest_e_allocated="01",
+                         author="tester",
+-                        id6="chd002",
++                        id6=cid,
+                         history=["- 2026-08-03 to-review (tester): created."],
+                         body=_CONFORMING_CHILD_BODY,
+                         raw_fields=child_raw,
+-                        text_only=True,
+                     )
+-                )
+-                (p_dir / "20260924-fixconf-01-chd001.ipd.md").write_text(
+-                    c1_text, encoding="utf-8"
+-                )
+-                (p_dir / "20260924-fixconf-02-chd002.ipd.md").write_text(
+-                    c2_text, encoding="utf-8"
+-                )
+                 coverage_record.write(
+-                    p_dir / "20260924-fixconf-00-fix001.ipd.md",
++                    orch_path,
+                     "pass",
+                     model="fixture",
+                     tool="test",
+@@ -389,16 +363,11 @@ class TheGateReportsEveryFindingAcrossEveryQueuedOrchestrator(unittest.TestCase)
+     ):
+         with tempfile.TemporaryDirectory() as tmp:
+             repo = Path(tmp)
+-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True)
+             subprocess.run(["git", "init", "-q", str(repo)], check=True)
+ 
+-            p1 = plans_dir / "20260924-fixbad-00-bad001.ipd.md"
+-            p2 = plans_dir / "20260924-fixbad2-00-bad002.ipd.md"
+-            p3 = plans_dir / "20260924-fixbad3-00-bad003.ipd.md"
+-            p1.write_text(NON_CONFORMING_ORCH_1_TEXT, encoding="utf-8")
+-            p2.write_text(NON_CONFORMING_ORCH_2_TEXT, encoding="utf-8")
+-            p3.write_text(NON_CONFORMING_ORCH_3_TEXT, encoding="utf-8")
++            p1 = _write_orch(repo, _NON_CONFORMING_ORCH_1_SPEC)
++            p2 = _write_orch(repo, _NON_CONFORMING_ORCH_2_SPEC)
++            p3 = _write_orch(repo, _NON_CONFORMING_ORCH_3_SPEC)
+ 
+             state = {
+                 "queue": [
+@@ -442,28 +411,25 @@ class TheProbeSurvivesAndRefusalsAreDistinct(unittest.TestCase):
+ 
+     def test_conforming_rows_with_bare_indented_obligation_is_refused_by_probe(self):
+         """Conforming rows pass shape check, while bare indented obligation is caught by the probe."""
+-        res = lint.orchestrator_row_conformance(
+-            CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT
+-        )
+-        self.assertTrue(
+-            res.conforming,
+-            "Shape check must pass conforming rows with continuation lines",
+-        )
+-
+-        # The probe excerpt includes the bare indented continuation line
+-        excerpt = rs.orchestrator_probe_excerpt(
+-            CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT
+-        )
+-        self.assertIn("Establish the characterization baseline", excerpt)
+-
+-        # Injected probe double returning EXECUTIONS (uncovered work)
+         with tempfile.TemporaryDirectory() as tmp:
+             repo = Path(tmp)
+-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True)
+             subprocess.run(["git", "init", "-q", str(repo)], check=True)
+-            p = plans_dir / "20260924-fixprose-00-prs001.ipd.md"
+-            p.write_text(CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT, encoding="utf-8")
++            p = _write_orch(repo, _CONFORMING_WITH_BARE_INDENTED_PROSE_SPEC)
++            text = p.read_text(encoding="utf-8")
++            st = artifact_meta.read(
++                "prs001", project_context=artifact_meta.legacy_context(repo)
++            )
++            res = lint.orchestrator_row_conformance(
++                text, doc=lint.parse(text, state=st, path=p)
++            )
++            self.assertTrue(
++                res.conforming,
++                "Shape check must pass conforming rows with continuation lines",
++            )
++
++            # The probe excerpt includes the bare indented continuation line
++            excerpt = rs.orchestrator_probe_excerpt(text)
++            self.assertIn("Establish the characterization baseline", excerpt)
+ 
+             state = {
+                 "queue": [
+@@ -521,12 +487,9 @@ class TheProbeSurvivesAndRefusalsAreDistinct(unittest.TestCase):
+             for label, module in BOTH_HOSTS:
+                 with self.subTest(host=label):
+                     repo = root / f"repo-{label}"
+-                    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+-                    plans_dir.mkdir(parents=True)
++                    repo.mkdir(parents=True)
+                     subprocess.run(["git", "init", "-q", str(repo)], check=True)
+-                    (plans_dir / "20260924-fixbad-00-bad001.ipd.md").write_text(
+-                        NON_CONFORMING_ORCH_1_TEXT, encoding="utf-8"
+-                    )
++                    _write_orch(repo, _NON_CONFORMING_ORCH_1_SPEC)
+ 
+                     args = module.build_parser().parse_args(
+                         ["start", "bad001", "--repo", str(repo)]
+@@ -542,12 +505,8 @@ class TheShapeRefusalSpendsZeroModelCalls(unittest.TestCase):
+     def test_shape_refusal_spends_zero_probe_invocations(self):
+         with tempfile.TemporaryDirectory() as tmp:
+             repo = Path(tmp)
+-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True)
+             subprocess.run(["git", "init", "-q", str(repo)], check=True)
+-            (plans_dir / "20260924-fixbad-00-bad001.ipd.md").write_text(
+-                NON_CONFORMING_ORCH_1_TEXT, encoding="utf-8"
+-            )
++            _write_orch(repo, _NON_CONFORMING_ORCH_1_SPEC)
+ 
+             counter: list[str] = []
+ 
+@@ -559,8 +518,9 @@ class TheShapeRefusalSpendsZeroModelCalls(unittest.TestCase):
+                 args = oc_runipd.build_parser().parse_args(
+                     ["start", "bad001", "--repo", str(repo)]
+                 )
+-                with self.assertRaises(rs.DriverError):
++                with self.assertRaises(rs.DriverError) as cm:
+                     oc_runipd.initialize_run(args)
++                self.assertIn("IPD-S407", str(cm.exception))
+ 
+             self.assertEqual(
+                 counter, [], "Probe double must not be invoked on shape refusal"
+@@ -649,10 +609,7 @@ class TestOrchestratorProbeFormatting(unittest.TestCase):
+         """enforce_orchestrator_probe_gate integrates color for prompt and decision.message."""
+         with tempfile.TemporaryDirectory() as tmp:
+             repo = Path(tmp)
+-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True)
+-            p = plans_dir / "20260924-fixprose-00-prs001.ipd.md"
+-            p.write_text(CONFORMING_WITH_BARE_INDENTED_PROSE_TEXT, encoding="utf-8")
++            p = _write_orch(repo, _CONFORMING_WITH_BARE_INDENTED_PROSE_SPEC)
+             state = {
+                 "queue": [
+                     {
 diff --git a/tests/test_partition.py b/tests/test_partition.py
 index 6c52a12fd..009803143 100644
 --- a/tests/test_partition.py
