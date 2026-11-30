@@ -186,6 +186,7 @@ flowchart TD
   - Carrier: q0vo0y
   - Carrier: 0udx0g
   - Carrier: 8ath4d
+  - Carrier-Evidence: .aw/records/plans/executed/20261128-metastore-340-8ath4d-convert-unmarked-test-batch-u10-25-modules-spec-review-attes.ipd.md
 - Renaming legacy `Kind`-named CLI options with backward-compatible aliases and updating any F-07 documentation text tests: follows `x1mmdp`.
   - Carrier: 0zylig
 - Applying the patch and running both tiers on the real, switched tree: the cutover.
