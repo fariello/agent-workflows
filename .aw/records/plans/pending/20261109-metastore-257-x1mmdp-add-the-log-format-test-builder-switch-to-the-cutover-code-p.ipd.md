@@ -104,6 +104,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-10 | Slow + livecorpus tier (`python3 -m pytest tests/ -m 'slow or livecorpus' --tb=line`, `23 failed, 409 passed, 1 skipped, 1 xpassed in 262.63s`; plus standalone `python3 -m pytest -o addopts="" -m '' tests/test_record_builder_slow.py -v` -> `7 passed in 5.90s`): 11 live-repo `MetadataSchemaError` refusals (`test_broken_pipe_exit.py` [6], `test_ipd_dependency_check.py` [2], `test_orchestrator_probe_payload.py` [3]); 5 production/docs-patch failures (`test_typecheck_gate.py` -> `agent_workflows/artifact_meta.py::append` mypy `no-redef` on `cur_abs`, backlog `ysg51c`; `test_agents_block_target_neutral.py` -> `doctor.dangling-doc-reference` on `.agents/prompts/README.md` -> `.aw/records/prompts/pending/`, backlog `tceuo7`; `test_placement_switch_execute.py`, `test_placement_switch_retire.py`, `test_placement_switch_cli.py` -> `placement_switch.retire_footprint` leaves `.aw/AGENT_QUICKSTART.md` and `.aw/QUICKSTART.md` tracked, backlog `do9t8w`); 6 unconverted slow fixtures (`test_runfresh_end_to_end.py` [5], `test_fresh_target_install_regression.py` [1]). | `tests/test_record_builder_slow.py` passes all 7 tests. Three distinct production/docs-patch defects (`ysg51c`, `tceuo7`, `do9t8w`, plus `xozued` in F-08) block a clean `make test-all` run and cannot be resolved inside `x1mmdp`'s `- Scope-Paths:`. |
 | F-11 | Direct probe of `tests/test_review_pilot.py::ReviewPilotTests::test_f_redaction_replaces_agent_model_host_runid` on `RecordBuilder().review(..., text_only=True)` + `RecordBuilder().plan(..., text_only=True)` in `.aw/state/x1mmdp/scratch`: 4 of 6 target strings (`pt3-claude-opus`, `gemini-3.8-flash`, `opencode`, `antigravity`) are absent from the unredacted `sample_text` under log format (only `gpt-6.1-sol` and `run-20261025T230000Z-1234567` from `body=` appear). | Confirms `test_f_redaction_replaces_agent_model_host_runid` currently passes vacuously on reviewer and history redaction under log-format `text_only=True`; resolved in F-02 by building on-disk records and asserting pre-redaction presence of all 8 target tokens. |
 | F-12 | Final `make test-all` sweep on post-`8ath4d` HEAD `75ecf85b8` + both cutover patches surfaced 7 non-live-repo failures across 3 unmarked modules: `tests/test_staged_illegal_backlog_transition_gate.py` (5 unconverted `text_only=True` tests), `tests/test_silent_turn_observability.py::ReviewEvidenceAndDispositionTests::test_reconcile_disposition_review_matrix` (1 unconverted `05e11968a` hunk), and `tests/test_run_analytics_review_cost.py::ReviewReadinessRecordingTests::test_review_turn_without_readiness_records_none` (1 stale `item["status"] == "reviewed"` expectation broken by `05e11968a` on `main` as well; filed defect backlog `xv1teq`). | All 7 fixed inside `.aw/state/x1mmdp/scratch` (`62 passed in 16.23s`), leaving 0 non-live-repo failures across both test tiers. |
+| F-13 | Independent verification applied both patches with `git apply --index` in a fresh detached worktree and ran `AW_CORE_BUDGET_ENFORCE=0 python3 -m pytest -n 6`: 2 core-tier tests failed (`tests/test_core_module_coverage.py::test_hooks_ipd_dependency_statement_gate` and `tests/test_ipd_dependency_statement_gate.py::HookRefusalTests::test_main_entry_exit_codes`) because `agent_workflows/hooks/ipd_dependency_statement_gate.py::_staged_ipd_overlay` matched any staged `*.ipd.md` including the 9 newly-patched `tests/fixtures/review-pilot/plans/*.ipd.md` fixtures (not under a plans tree) and called `_meta.read_at` against the unmigrated live repo. Fixed `_staged_ipd_overlay` in the scratch worktree to filter `staged_ipd_paths` to plans trees (`.aw/records/plans/`, `.agents/plans/`, `<project_records_dir>/plans/`), matching its docstring and `meta_dirs`, and added `tests/test_ipd_dependency_statement_gate.py::HookRefusalTests::test_non_plans_tree_ipd_fixture_ignored`. Re-verified with all changes staged: 5 dep-gate modules `74 passed in 22.98s`, `tests/test_typecheck_gate.py` `3 passed in 19.62s`, and full bare core gate `3015 passed, 1 skipped, 11 warnings in 186.11s` (0 failures). | Staged `tests/fixtures/review-pilot/plans/*.ipd.md` fixtures no longer break `ipd_dependency_statement_gate` or downstream `git apply --index` runs (`0zylig`, `5qyba0`, `cxxmyv`). |
 
 ### F-03: Authoritative live-repo refusal table (0 bare core gate; 25 `make test-all`)
 
@@ -365,6 +366,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     $ git apply --stat .aw/system/cutover/metastore-code.cutover.patch | tail -n 10
+     tests/test_validator_nonsurveyable_dir.py          |   39
+     tests/test_work_gate_severity.py                   |   59
      tests/test_writers_create_summary.py               |  437 +-
      tests/test_writers_merge_independence.py           |  214 -
      tests/test_writers_obligations.py                  | 1138 +++---
@@ -372,14 +375,14 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
      tools/fixture_codemod.py                           |   28
      tools/gate_drop_audit.py                           |  226 +
      tools/review_pilot.py                              |   16
-     421 files changed, 51863 insertions(+), 37442 deletions(-)
+     421 files changed, 51888 insertions(+), 37442 deletions(-)
 
     $ python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py
     collected 3 items
     tests/test_metastore_cutover_code_patch.py::MetastoreCutoverCodePatchGuardTests::test_code_patch_applies_after_docs_patch PASSED [ 33%]
-    tests/test_metastore_cutover_code_patch.py::MetastoreCutoverCodePatchGuardTests::test_code_patch_touches_files PASSED [ 66%]
-    tests/test_metastore_cutover_code_patch.py::MetastoreCutoverCodePatchGuardTests::test_check_refuses_a_patch_that_no_longer_applies PASSED [100%]
-    ============================== 3 passed in 1.70s ===============================
+    tests/test_metastore_cutover_code_patch.py::MetastoreCutoverCodePatchGuardTests::test_check_refuses_a_patch_that_no_longer_applies PASSED [ 66%]
+    tests/test_metastore_cutover_code_patch.py::MetastoreCutoverCodePatchGuardTests::test_code_patch_touches_files PASSED [100%]
+    ============================== 3 passed in 0.76s ===============================
 
     $ git worktree list
     <repo>                    75ecf85b8 [main]

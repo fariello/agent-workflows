@@ -8826,7 +8826,7 @@ index df1ac3710..59de6c0ab 100644
      # EMPTY means not-a-merge, in which case behavior is byte-identical to before integpath 29wvmj.
      incoming_commits = _merge_incoming_commits(root)
 diff --git a/agent_workflows/hooks/ipd_dependency_statement_gate.py b/agent_workflows/hooks/ipd_dependency_statement_gate.py
-index 7bb430f8b..d921aed01 100644
+index 7bb430f8b..0bf3c24ed 100644
 --- a/agent_workflows/hooks/ipd_dependency_statement_gate.py
 +++ b/agent_workflows/hooks/ipd_dependency_statement_gate.py
 @@ -26,7 +26,7 @@ Honest limits (never oversold): git hooks are LOCAL, not cloned by default, and
@@ -8838,7 +8838,7 @@ index 7bb430f8b..d921aed01 100644
  
  # Staged `- Status:` values at/after which an `unresolved` statement should block (advancing to a
  # blocking phase). A plain `draft` staying draft is left committable.
-@@ -38,36 +38,143 @@ _HARD_REFUSE_RULES = (
+@@ -38,36 +38,148 @@ _HARD_REFUSE_RULES = (
  )
  
  
@@ -8925,6 +8925,7 @@ index 7bb430f8b..d921aed01 100644
 +        return overlay_states, statuses, []
 +
 +    meta_dirs = {".aw/records/meta", ".agents/meta"}
++    plans_prefixes = (".aw/records/plans/", ".agents/plans/")
 +    try:
 +        from agent_workflows.project_context import project_records_dir
 +
@@ -8935,6 +8936,9 @@ index 7bb430f8b..d921aed01 100644
 +            .as_posix()
 +        )
 +        meta_dirs.add(f"{rec_rel}/meta" if rec_rel and rec_rel != "." else "meta")
++        rec_plans = f"{rec_rel}/plans/" if rec_rel and rec_rel != "." else "plans/"
++        if rec_plans not in plans_prefixes:
++            plans_prefixes = (*plans_prefixes, rec_plans)
 +    except Exception:
 +        pass
 +
@@ -8948,10 +8952,11 @@ index 7bb430f8b..d921aed01 100644
 +        if code.startswith("D"):
 +            continue  # a pure deletion carries no statement to check
 +        new_path = parts[-1].strip()
-+        if new_path.endswith(".ipd.md"):
-+            staged_ipd_paths.append(new_path)
-+            continue
 +        norm_new = new_path.replace("\\", "/").removeprefix("./")
++        if norm_new.endswith(".ipd.md"):
++            if any(norm_new.startswith(pref) for pref in plans_prefixes):
++                staged_ipd_paths.append(new_path)
++            continue
 +        if norm_new.endswith(".jsonl"):
 +            parent_posix = Path(norm_new).parent.as_posix()
 +            stem = Path(norm_new).stem
@@ -8999,7 +9004,7 @@ index 7bb430f8b..d921aed01 100644
              plan_id = _meta.resolve_id_at(new_path, ":0:", project_context=ctx)
              if plan_id:
                  res = _meta.read_at(
-@@ -75,6 +182,14 @@ def _staged_ipd_overlay(repo_root: Path) -> Tuple[Dict[str, object], Dict[str, s
+@@ -75,6 +187,14 @@ def _staged_ipd_overlay(repo_root: Path) -> Tuple[Dict[str, object], Dict[str, s
                  )
              else:
                  res = _meta.read_path_at(new_path, ":0:", project_context=ctx)
@@ -9014,7 +9019,7 @@ index 7bb430f8b..d921aed01 100644
              if res.kind != "ok" or res.state is None:
                  continue
              abs_ps = str((repo_root / new_path).resolve())
-@@ -82,7 +197,50 @@ def _staged_ipd_overlay(repo_root: Path) -> Tuple[Dict[str, object], Dict[str, s
+@@ -82,7 +202,50 @@ def _staged_ipd_overlay(repo_root: Path) -> Tuple[Dict[str, object], Dict[str, s
              st_val = _ce._plan_status_from_state(res.state)
              if st_val is not None:
                  statuses[abs_ps] = st_val
@@ -9066,7 +9071,7 @@ index 7bb430f8b..d921aed01 100644
  
  
  def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
-@@ -96,45 +254,46 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
+@@ -96,45 +259,46 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
      from agent_workflows import ipd_schema as _S
  
      root = Path(repo_root).resolve() if repo_root is not None else Path(".").resolve()
@@ -72173,7 +72178,7 @@ index 8627f6ead..ff7882072 100644
              drift = ce.check_from_spec_dangling(repo)
              problems = []
 diff --git a/tests/test_ipd_dependency_statement_gate.py b/tests/test_ipd_dependency_statement_gate.py
-index 7a6da894c..9e8cabc1f 100644
+index 7a6da894c..585d490c0 100644
 --- a/tests/test_ipd_dependency_statement_gate.py
 +++ b/tests/test_ipd_dependency_statement_gate.py
 @@ -20,6 +20,7 @@ from pathlib import Path
@@ -72230,7 +72235,34 @@ index 7a6da894c..9e8cabc1f 100644
          _stage(self.repo, p)
          rc, msgs = HOOK.check(self.repo)
          self.assertEqual(rc, 1)
-@@ -316,23 +333,12 @@ class HookRefusalTests(unittest.TestCase):
+@@ -183,6 +200,26 @@ class HookRefusalTests(unittest.TestCase):
+         rc, msgs = HOOK.check(self.repo)
+         self.assertEqual(rc, 0, msgs)
+ 
++    def test_non_plans_tree_ipd_fixture_ignored(self):
++        # A staged .ipd.md test fixture outside any plans tree (e.g. tests/fixtures/review-pilot/plans/)
++        # is not a repository plan and must not trigger metadata reads or refusals.
++        fixture = (
++            self.repo
++            / "tests"
++            / "fixtures"
++            / "review-pilot"
++            / "plans"
++            / "20261011-demo-01-fx0001-fixture.ipd.md"
++        )
++        fixture.parent.mkdir(parents=True, exist_ok=True)
++        fixture.write_text(
++            "---\nid: fx0001\nstatus: approved\n---\n\n# Fixture plan\n",
++            encoding="utf-8",
++        )
++        _git(self.repo, "add", "--", str(fixture.relative_to(self.repo)))
++        rc, msgs = HOOK.check(self.repo)
++        self.assertEqual((rc, msgs), (0, []))
++
+     def test_commit_scoping_untouched_file_not_blocked(self):
+         # A dangling IPD is COMMITTED (pre-existing, untouched by the next commit); then an unrelated
+         # file is staged. The hook must NOT block on the pre-existing dangling finding.
+@@ -316,23 +353,12 @@ class HookRefusalTests(unittest.TestCase):
          )
          assert isinstance(p2, Path)
          _commit_all(self.repo, "seed")
