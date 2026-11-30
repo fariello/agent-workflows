@@ -17097,7 +17097,7 @@ index 6306a7c02..704fb813c 100644
      return {
          "kind": kind,
 diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
-index 37d9ea48b..48025bf89 100644
+index aaaf89d87..c91c8c2fa 100644
 --- a/agent_workflows/runner_shared.py
 +++ b/agent_workflows/runner_shared.py
 @@ -592,16 +592,22 @@ def _run_git(
@@ -19176,7 +19176,7 @@ index 37d9ea48b..48025bf89 100644
      )
      return [(d.location, d.rule, d.detail) for d in drift]
  
-@@ -60788,6 +61533,8 @@ def spec_edit_record(
+@@ -60801,6 +61546,8 @@ def spec_edit_record(
      acks: "Mapping[str, str]",
      *,
      state: str,
@@ -19185,7 +19185,7 @@ index 37d9ea48b..48025bf89 100644
  ) -> dict[str, Any]:
      """The durable, spec-FILTERED view of one item's two-way scope reconciliation (E-03).
  
-@@ -60804,11 +61551,24 @@ def spec_edit_record(
+@@ -60817,11 +61564,24 @@ def spec_edit_record(
      ``state`` must be one of the three constants above and is stored verbatim, because the renderer's
      honesty depends on distinguishing "reconciled and clean" from "we could not tell".
      """
@@ -19215,17 +19215,98 @@ index 37d9ea48b..48025bf89 100644
      else:
          declared = []
      modified_not_declared = sorted(p for p in (reasons or {}) if p.endswith(".spec.md"))
-@@ -60836,62 +61596,75 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+@@ -60849,6 +61609,7 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
      `spec_edit_record`, while one carrying neither degrades to `not_finalized`, which is the honest
      reading rather than a clean one.
      """
 +    from agent_workflows import artifact_meta as _meta
-+
+     from agent_workflows import run_selection_policy as _rsp
+ 
      declared: dict[str, list[str]] = {}
-     reconciled: list[dict[str, Any]] = []
-     refused: list[str] = []
-     not_finalized: list[str] = []
+@@ -60866,75 +61627,87 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+             "reviewed",
+         }
+     )
 -    for item in state.get("queue", []) or ():
+-        if not isinstance(item, Mapping):
+-            continue
+-        has_spec_record = bool(item.get("spec_edits")) or isinstance(
+-            item.get("spec_edits_reconciliation"), Mapping
+-        )
+-        if not has_spec_record:
+-            if _rsp.is_pre_executed_skip_item(item):
++    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
++        for item in state.get("queue", []) or ():
++            if not isinstance(item, Mapping):
+                 continue
+-            if str(item.get("action") or "").strip() == "skip" and not item.get(
+-                "attempts"
+-            ):
++            has_spec_record = bool(item.get("spec_edits")) or isinstance(
++                item.get("spec_edits_reconciliation"), Mapping
++            )
++            if not has_spec_record:
++                if _rsp.is_pre_executed_skip_item(item):
++                    continue
++                if str(item.get("action") or "").strip() == "skip" and not item.get(
++                    "attempts"
++                ):
++                    continue
++                if (
++                    not item.get("attempts")
++                    and str(item.get("status") or "").strip()
++                    in _undispatched_statuses
++                ):
++                    continue
++            id6 = str(item.get("id6") or "?")
++            plan_path = queue_plan_path(repo, item)
++            st: Any = None
++            if plan_path is not None:
++                raw_id6 = item.get("id6")
++                id6_arg = raw_id6 if isinstance(raw_id6, str) else None
++                try:
++                    st, _raw = _read_state_for_path(
++                        repo, plan_path, record_type="ipd", id6=id6_arg
++                    )
++                except OSError:
++                    st = None
++                specs = declared_spec_paths("", state=st) if st is not None else []
++                if specs:
++                    declared[id6] = specs
++            record = item.get("spec_edits") or None
++            if not record and isinstance(item.get("spec_edits_reconciliation"), Mapping):
++                legacy = item["spec_edits_reconciliation"]
++                if legacy.get("refused"):
++                    record = spec_edit_record(
++                        plan_path,
++                        legacy.get("reasons") or {},
++                        legacy.get("acks") or {},
++                        state=SPEC_RECONCILE_REFUSED,
++                        repo=repo,
++                        meta_state=st,
++                    )
++                else:
++                    record = spec_edit_record(
++                        plan_path,
++                        legacy.get("reasons") or {},
++                        legacy.get("acks") or {},
++                        state=SPEC_RECONCILED,
++                        repo=repo,
++                        meta_state=st,
++                    )
++            if not record:
++                # Only an item that could have finalized is interesting here. A queued/never-dispatched
++                # item is reported as not-finalized too, which is correct: nothing vouched for its scope.
++                not_finalized.append(id6)
+                 continue
+-            if (
+-                not item.get("attempts")
+-                and str(item.get("status") or "").strip() in _undispatched_statuses
+-            ):
++            rec_state = record.get("state")
++            if rec_state == SPEC_RECONCILE_REFUSED:
++                refused.append(id6)
+                 continue
 -        id6 = str(item.get("id6") or "?")
 -        plan_path = queue_plan_path(repo, item)
 -        if plan_path is not None:
@@ -19277,53 +19358,6 @@ index 37d9ea48b..48025bf89 100644
 -                ),
 -            }
 -        )
-+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
-+        for item in state.get("queue", []) or ():
-+            id6 = str(item.get("id6") or "?")
-+            plan_path = queue_plan_path(repo, item)
-+            st: Any = None
-+            if plan_path is not None:
-+                raw_id6 = item.get("id6")
-+                id6_arg = raw_id6 if isinstance(raw_id6, str) else None
-+                try:
-+                    st, _raw = _read_state_for_path(
-+                        repo, plan_path, record_type="ipd", id6=id6_arg
-+                    )
-+                except OSError:
-+                    st = None
-+                specs = declared_spec_paths("", state=st) if st is not None else []
-+                if specs:
-+                    declared[id6] = specs
-+            record = item.get("spec_edits") or None
-+            if not record and isinstance(item.get("spec_edits_reconciliation"), Mapping):
-+                legacy = item["spec_edits_reconciliation"]
-+                if legacy.get("refused"):
-+                    record = spec_edit_record(
-+                        plan_path,
-+                        legacy.get("reasons") or {},
-+                        legacy.get("acks") or {},
-+                        state=SPEC_RECONCILE_REFUSED,
-+                        repo=repo,
-+                        meta_state=st,
-+                    )
-+                else:
-+                    record = spec_edit_record(
-+                        plan_path,
-+                        legacy.get("reasons") or {},
-+                        legacy.get("acks") or {},
-+                        state=SPEC_RECONCILED,
-+                        repo=repo,
-+                        meta_state=st,
-+                    )
-+            if not record:
-+                # Only an item that could have finalized is interesting here. A queued/never-dispatched
-+                # item is reported as not-finalized too, which is correct: nothing vouched for its scope.
-+                not_finalized.append(id6)
-+                continue
-+            rec_state = record.get("state")
-+            if rec_state == SPEC_RECONCILE_REFUSED:
-+                refused.append(id6)
-+                continue
 +            if rec_state == SPEC_NOT_FINALIZED:
 +                not_finalized.append(id6)
 +                continue
@@ -23808,7 +23842,7 @@ index 84fb5c374..ab10a69ff 100644
          check=True,
      )
 diff --git a/tests/test_agy_runipd_cli.py b/tests/test_agy_runipd_cli.py
-index 9da0d7027..3ba0fd84c 100644
+index a34b983d9..44ec7c453 100644
 --- a/tests/test_agy_runipd_cli.py
 +++ b/tests/test_agy_runipd_cli.py
 @@ -17,7 +17,7 @@ from contextlib import redirect_stderr, redirect_stdout
@@ -87182,7 +87216,7 @@ index 16bf461bf..cce91742a 100644
              env = _clean_driver_env(fixture_root)
  
 diff --git a/tests/test_runner_shared.py b/tests/test_runner_shared.py
-index d82bfe67f..6d0ef6672 100644
+index 2c2061440..7c84469f7 100644
 --- a/tests/test_runner_shared.py
 +++ b/tests/test_runner_shared.py
 @@ -318,19 +318,15 @@ class DiscoverPlansRecordTypeTests(unittest.TestCase):
@@ -87896,7 +87930,7 @@ index d82bfe67f..6d0ef6672 100644
              )
  
              item = {
-@@ -6296,11 +6345,8 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
+@@ -6336,11 +6385,8 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
      def test_review_sequence_incomplete_restores_to_review_on_both_hosts(self) -> None:
          import subprocess
  
@@ -87910,7 +87944,7 @@ index d82bfe67f..6d0ef6672 100644
  
          body = (
              "## Goal\n\nA quoted example the restore must not touch:\n\n"
-@@ -6309,19 +6355,25 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
+@@ -6349,19 +6395,25 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
          for host_name, host_mod in (("oc", oc_runipd), ("agy", agy_runipd)):
              with self.subTest(host=host_name), tempfile.TemporaryDirectory() as td:
                  repo = _make_test_repo(pathlib.Path(td))
@@ -87945,7 +87979,7 @@ index d82bfe67f..6d0ef6672 100644
                  subprocess.run(
                      ["git", "commit", "-qm", "add plan"], cwd=repo, check=True
                  )
-@@ -6366,12 +6418,16 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
+@@ -6406,12 +6458,16 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
                      item["attempts"][-1].get("review_outcome"), "incomplete"
                  )
                  after = plan_path.read_text(encoding="utf-8")
