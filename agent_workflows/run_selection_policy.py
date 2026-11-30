@@ -1532,6 +1532,22 @@ SKIP_NEEDS_HUMAN_APPROVAL = "needs_human_approval"
 SKIP_DEPENDENCY_NOT_MET = "dependency_not_met"
 SKIP_DEPENDENCY_NOT_MET_EXTERNAL = "dependency_not_met_external"
 SKIP_ALREADY_EXECUTED = "ipd_already_executed"
+
+
+def is_pre_executed_skip_item(item: object) -> bool:
+    """Return True for a queue entry that arrived already executed and was not run."""
+    if not isinstance(item, Mapping):
+        return False
+    if item.get("attempts"):
+        return False
+    status = str(item.get("status") or "").strip()
+    if status != "executed":
+        return False
+    action = str(item.get("action") or "").strip()
+    initial = str(item.get("initial_status") or "").strip()
+    return action == "skip" or initial == "executed"
+
+
 SKIP_NOT_RUNNABLE = "type_or_status_not_runnable"
 SKIP_HOST_CAPABILITY_UNAVAILABLE = "host_capability_unavailable"
 

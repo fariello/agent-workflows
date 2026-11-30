@@ -59696,15 +59696,28 @@ def classify_unclosed(
             for pid in ev.get("not_started") or []:
                 stopped_not_started.add(str(pid))
 
+    from agent_workflows import run_selection_policy as _rsp
+
     out: list[UnclosedItem] = []
     seen: set[str] = set()
     for item in state.get("queue", []) or []:
+        if not isinstance(item, Mapping):
+            continue
         item_id6 = item.get("from_backlog")
         if not item_id6 or item_id6 in seen:
             continue
         plan_id6 = str(item.get("id6") or "")
         record = item.get("backlog_close") or {}
         if record.get("closed"):
+            seen.add(item_id6)
+            continue
+        if not record and (
+            _rsp.is_pre_executed_skip_item(item)
+            or (
+                str(item.get("action") or "").strip() == "skip"
+                and not item.get("attempts")
+            )
+        ):
             seen.add(item_id6)
             continue
 
@@ -60836,11 +60849,41 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
     `spec_edit_record`, while one carrying neither degrades to `not_finalized`, which is the honest
     reading rather than a clean one.
     """
+    from agent_workflows import run_selection_policy as _rsp
+
     declared: dict[str, list[str]] = {}
     reconciled: list[dict[str, Any]] = []
     refused: list[str] = []
     not_finalized: list[str] = []
+    _undispatched_statuses = frozenset(
+        {
+            "fail-depend",
+            "dependency-blocked",
+            "queued",
+            "not-run",
+            "not-started",
+            "not-attempted",
+            "reviewed",
+        }
+    )
     for item in state.get("queue", []) or ():
+        if not isinstance(item, Mapping):
+            continue
+        has_spec_record = bool(item.get("spec_edits")) or isinstance(
+            item.get("spec_edits_reconciliation"), Mapping
+        )
+        if not has_spec_record:
+            if _rsp.is_pre_executed_skip_item(item):
+                continue
+            if str(item.get("action") or "").strip() == "skip" and not item.get(
+                "attempts"
+            ):
+                continue
+            if (
+                not item.get("attempts")
+                and str(item.get("status") or "").strip() in _undispatched_statuses
+            ):
+                continue
         id6 = str(item.get("id6") or "?")
         plan_path = queue_plan_path(repo, item)
         if plan_path is not None:

@@ -2887,12 +2887,11 @@ class AgyPerArtifactDispositionLineTests(unittest.TestCase):
                     },
                 ],
             )
-            self.assertIn(pol.DISPOSITION_HEADER, out)
-            lines = [line for line in out.splitlines() if line.startswith("- 0")]
-            self.assertEqual(len(lines), 2)
-            self.assertIn("needs_human_approval", lines[0])
-            self.assertIn("approval", lines[0])
-            self.assertIn("ipd_already_executed", lines[1])
+            self.assertNotIn(pol.DISPOSITION_HEADER, out)
+            self.assertIn(pol.SUMMARY_HEADER, out)
+            self.assertIn("needs_human_approval (1)", out)
+            self.assertIn("approval", out)
+            self.assertIn("ipd_already_executed (1)", out)
 
 
 class AgyEndOfRunDispositionSummaryTests(AgyPerArtifactDispositionLineTests):

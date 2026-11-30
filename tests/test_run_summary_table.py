@@ -1605,11 +1605,22 @@ def test_the_rendered_progress_line_excludes_pre_executed_members() -> None:
     assert "0/4" not in out and "2/4" not in out, (
         "queue length must not appear as the denominator:\n" + out
     )
-    # The pre-executed members are still LISTED: excluded from the count, not hidden.
-    assert "done01" in out and "done02" in out, (
-        "an already-executed Set member is legitimate provenance and must still be shown:\n"
-        + out
+    # Pre-executed skipped rows are collapsed into a single summary count by default
+    # instead of flooding the table with historical rows, and stay available via include_skipped=True.
+    assert "done01" not in out and "done02" not in out, (
+        "pre-executed skip rows must be omitted from the default summary table:\n" + out
     )
+    assert "2 already executed skipped" in out, out
+    assert "work01" in out and "work02" in out, out
+
+    full_out = _strip_ansi(
+        render_run_summary_table(
+            {"run_id": "run-progdenom", "queue": queue, "driver": "oc"},
+            pal=Palette(enabled=False),
+            include_skipped=True,
+        )
+    )
+    assert "done01" in full_out and "done02" in full_out, full_out
 
 
 def test_the_shutdown_report_prints_the_runs_pointer_exactly_once(

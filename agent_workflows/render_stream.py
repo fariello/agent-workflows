@@ -2805,13 +2805,14 @@ def print_final_statusline(
 
     queue = state.get("queue") if state else None
     passed, failed, dep_blocked = compute_queue_tally_detailed(queue)
-    total_items = len(queue) if queue else 0
+    total_items = progress_display_total(queue) if queue else 0
     finished_count = (
         sum(
             1
             for it in queue
             if isinstance(it, Mapping)
             and it.get("status") not in ("queued", "not-run", "not-started")
+            and item_is_dispatchable_work(it)
         )
         if queue
         else 0
@@ -4856,6 +4857,8 @@ def render_run_summary_table(
     exit_reason: str | None = None,
     driver_label: str = "opencode",
     use_unicode: bool = True,
+    *,
+    include_skipped: bool = False,
 ) -> str:
     """Render a visually compelling box-art summary table aggregating runner metrics at exit.
 
@@ -4946,6 +4949,7 @@ def render_run_summary_table(
 
     status_counts: dict[str, int] = {}
     completed_count = 0
+    skipped_executed_count = 0
 
     for idx, item in enumerate(queue):
         if not isinstance(item, Mapping):
@@ -4957,7 +4961,7 @@ def render_run_summary_table(
             )
             items_data.append(
                 {
-                    "seq": f"{idx + 1:02d}",
+                    "seq": f"{len(items_data) + 1:02d}",
                     "pos": UNREADABLE_MARKER,
                     "id6": UNREADABLE_MARKER,
                     "setid": UNREADABLE_MARKER,
@@ -4976,10 +4980,18 @@ def render_run_summary_table(
             )
             continue
 
-        # runorder (prpipy) E-05: `seq` is this row's place in the EXECUTION order (the list is
-        # already sorted above), `pos` is the item's FROZEN identity. They are separate columns
-        # because they answer different questions and conflating them is what hid the ordering bug.
-        seq = idx + 1
+        if (
+            not include_skipped
+            and run_selection_policy.is_pre_executed_skip_item(item)
+            and refusal_of_item(item) is None
+            and not work_did_not_land(item)
+        ):
+            skipped_executed_count += 1
+            continue
+
+        # runorder (prpipy) E-05: `seq` is this row's place in the displayed execution sequence,
+        # `pos` is the item's FROZEN identity.
+        seq = len(items_data) + 1
         pos = item.get("position", idx + 1)
         id6 = item.get("id6", "-")
         setid = item.get("setid", "-")
@@ -5132,7 +5144,16 @@ def render_run_summary_table(
     status_parts = []
     for st, cnt in sorted(status_counts.items(), key=lambda x: (-x[1], x[0])):
         status_parts.append(f"{cnt} {st}")
-    status_summary_str = ", ".join(status_parts) if status_parts else "0 items"
+    if skipped_executed_count > 0:
+        if status_parts:
+            status_summary_str = (
+                f"{', '.join(status_parts)}; "
+                f"{skipped_executed_count} already executed skipped"
+            )
+        else:
+            status_summary_str = f"{skipped_executed_count} already executed (skipped)"
+    else:
+        status_summary_str = ", ".join(status_parts) if status_parts else "0 items"
 
     # Outcome label
     if exit_reason:

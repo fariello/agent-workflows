@@ -7352,26 +7352,31 @@ class PerArtifactDispositionLineTests(unittest.TestCase):
     def test_an_approval_blocked_queue_explains_itself_instead_of_showing_a_bare_reviewed(
         self,
     ):
-        """THE MEASURED DEFECT, fixed: the reason is present and legible without prior knowledge."""
+        """Approval-blocked items are explained concisely in the closing summary without line-by-line spew."""
+        from agent_workflows import run_selection_policy as pol
+
         out = self._run_and_capture(
             [
                 self._entry(1, "abc123", needs_input=True),
                 self._entry(2, "def456", needs_input=True),
             ]
         )
-        lines = self._disposition_lines(out)
-        self.assertEqual(len(lines), 2)
-        for line in lines:
-            self.assertIn("needs_human_approval", line)
-            self.assertIn("approval", line)
-        self.assertIn("abc123", lines[0])
-        self.assertIn("def456", lines[1])
+        self.assertNotIn(pol.DISPOSITION_HEADER, out)
+        self.assertIn(pol.SUMMARY_HEADER, out)
+        self.assertIn("needs_human_approval (2)", out)
+        self.assertIn("approval", out)
+        self.assertIn("abc123", out)
+        self.assertIn("def456", out)
 
     def test_the_line_count_equals_the_number_of_matched_artifacts(self):
-        """Nothing matched is omitted, which is what makes the block answer "what did the run ignore?"."""
+        """Matched totals are accounted for in the closing summary without dumping every skipped row."""
+        from agent_workflows import run_selection_policy as pol
+
         queue = [
             self._entry(1, "aaa111", needs_input=True),
-            self._entry(2, "bbb222", status="executed"),
+            self._entry(
+                2, "bbb222", status="executed", initial_status="executed", action="skip"
+            ),
             self._entry(3, "ccc333", status="not-attempted"),
             self._entry(
                 4,
@@ -7380,36 +7385,35 @@ class PerArtifactDispositionLineTests(unittest.TestCase):
             ),
         ]
         out = self._run_and_capture(queue)
-        lines = self._disposition_lines(out)
-        self.assertEqual(len(lines), len(queue))
+        self.assertNotIn(pol.DISPOSITION_HEADER, out)
+        self.assertIn(pol.SUMMARY_HEADER, out)
+        self.assertIn("total: 4 matched, 0 acted on, 4 not acted on", out)
+        self.assertIn("1 already executed skipped", out)
+        self.assertNotIn("bbb222", out)
 
     def test_a_mixed_run_reports_four_distinct_dispositions_each_with_a_reason(self):
-        """Four different dispositions, four different explanations, one line each."""
+        """Four different dispositions surface in the compact closing summary with counts and remedies."""
+        from agent_workflows import run_selection_policy as pol
+
         queue = [
             self._entry(1, "aaa111", needs_input=True),
             self._entry(2, "bbb222", status="executed"),
             self._entry(3, "ccc333", status="not-attempted"),
-            # `queued` DELIBERATELY: the drain path reaches only a `queued` item, so this is what
-            # makes the run itself compute the `dependency-blocked` disposition and its reason
-            # strings rather than the test hand-writing them. Its prerequisite is item 1, which is
-            # approval-frozen, so the edge can never be satisfied in this run.
             self._entry(4, "ddd444", status="queued", dependencies=["executed:aaa111"]),
         ]
         out = self._run_and_capture(queue)
-        lines = self._disposition_lines(out)
-        joined = "\n".join(lines)
-        self.assertIn("needs_human_approval", joined)
-        self.assertIn("ipd_already_executed", joined)
-        self.assertIn("type_or_status_not_runnable", joined)
-        # The dependency case NAMES the unmet dependency, per the backlog item.
-        self.assertIn("dependency_not_met", joined)
-        self.assertIn("executed:aaa111", joined)
-        # Every line carries SOME reason: no line ends at the disposition.
-        for line in lines:
-            self.assertRegex(line, r" -> [^:]+: \S")
+        self.assertNotIn(pol.DISPOSITION_HEADER, out)
+        self.assertIn(pol.SUMMARY_HEADER, out)
+        self.assertIn("needs_human_approval (1)", out)
+        self.assertIn("ipd_already_executed (1)", out)
+        self.assertIn("type_or_status_not_runnable (1)", out)
+        self.assertIn("dependency_not_met (1)", out)
+        self.assertIn("executed:aaa111", out)
 
     def test_a_multi_attempt_item_still_produces_exactly_one_disposition_line(self):
-        """Once per ARTIFACT, not once per ATTEMPT, or child 03's counts would not sum."""
+        """Once per ARTIFACT, not once per ATTEMPT, in the closing summary."""
+        from agent_workflows import run_selection_policy as pol
+
         out = self._run_and_capture(
             [
                 self._entry(
@@ -7420,8 +7424,10 @@ class PerArtifactDispositionLineTests(unittest.TestCase):
                 )
             ]
         )
-        lines = self._disposition_lines(out)
-        self.assertEqual(len([line for line in lines if "eee555" in line]), 1)
+        self.assertNotIn(pol.DISPOSITION_HEADER, out)
+        self.assertIn(pol.SUMMARY_HEADER, out)
+        self.assertIn("acted_on (1)", out)
+        self.assertIn("total: 1 matched, 1 acted on, 0 not acted on", out)
 
 
 class EndOfRunDispositionSummaryTests(unittest.TestCase):

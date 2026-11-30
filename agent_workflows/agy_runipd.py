@@ -3980,26 +3980,11 @@ def run_queue(
             use_unicode=should_unicode(sys.stdout),
         )
     )
-    # runnoop Order 02 (`m85gxh`) E-03: THE PER-ARTIFACT DISPOSITION LINE, the exact mirror of the oc
-    # twin. The REASON is the deliverable, not the line: the summary table above already renders one
-    # row per matched artifact with its disposition (including a zero-attempt item), and carries no
-    # explanation of what that disposition MEANS. Emitted in ONE CLOSING PASS over the queue, which is
-    # what makes "exactly one line per matched artifact" structural and what covers the artifact that
-    # is never dispatched and therefore has no termination point. The wording and the reason vocabulary
-    # come from the pure `run_selection_policy` module (imported DIRECTLY by this host, never through
-    # `oc_runipd`), and `refusal_of_item` is `orchprobe` `r2i1b1`'s ONE reader. See the longer note at
-    # the oc call site for the measurement and for why only this exit path carries the block.
     in_queue_id6s = [
         str(it["id6"])
         for it in state.get("queue", [])
         if isinstance(it, dict) and it.get("id6")
     ]
-    for _disposition_line in render_queue_dispositions(
-        state.get("queue", []),
-        refusal_reader=refusal_of_item,
-        in_queue_id6s=in_queue_id6s,
-    ):
-        print(_disposition_line)
     # specvis st5klo E-03: the PRIMARY end-of-run site for this host, from the SAME shared
     # `report_run_spec_edits` the OpenCode driver calls. The report's computation and wording are
     # defined once (in `oc_runipd`/`render_stream`); only the SITE is per-driver.

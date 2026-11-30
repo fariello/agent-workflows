@@ -5475,6 +5475,46 @@ class LegacySpecEditsStateTests(unittest.TestCase):
             self.assertIn("UNVERIFIED", rendered_refused)
             self.assertIn("leg002", rendered_refused)
 
+    def test_spec_edit_summary_excludes_pre_executed_skips_and_undispatched_items(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            repo = pathlib.Path(td)
+            plan = repo / "plan.ipd.md"
+            plan.write_text(
+                RecordBuilder().plan(scope_paths="docs/A.spec.md", text_only=True),
+                encoding="utf-8",
+            )
+            state = {
+                "repo": str(repo),
+                "queue": [
+                    {
+                        "id6": "skp001",
+                        "setid": "demo",
+                        "action": "skip",
+                        "initial_status": "executed",
+                        "status": "executed",
+                        "attempts": [],
+                        "plan_path": str(plan),
+                    },
+                    {
+                        "id6": "blk001",
+                        "setid": "demo",
+                        "action": "execute",
+                        "status": "fail-depend",
+                        "attempts": [],
+                        "plan_path": str(plan),
+                    },
+                ],
+            }
+            summary = runner_shared.spec_edit_summary(repo, state)
+            self.assertEqual(summary["declared"], {})
+            self.assertEqual(summary["not_finalized"], [])
+            buf = io.StringIO()
+            lines = runner_shared.report_run_spec_edits(state, stream=buf)
+            self.assertEqual(lines, [])
+            self.assertEqual(buf.getvalue(), "")
+
 
 class FullAutoDurableHistoryPinTests(unittest.TestCase):
     """Exercise the approval command each host emits for full-auto review."""

@@ -423,3 +423,55 @@ class TestPrintFinalStatusline:
             stream=stream,
         )
         assert stream.getvalue() == ""
+
+    def test_print_final_statusline_excludes_pre_executed_skips_from_progress(
+        self,
+    ) -> None:
+        """Final statusline progress fraction excludes pre-executed skip rows to match the tally."""
+        stream = _TtyStringIO()
+        pal = rs.Palette(False, use_unicode=True)
+        queue = [
+            {
+                "id6": f"skp{i:03d}",
+                "action": "skip",
+                "initial_status": "executed",
+                "status": "executed",
+                "attempts": [],
+            }
+            for i in range(10)
+        ] + [
+            {
+                "id6": "run001",
+                "action": "execute",
+                "initial_status": "approved",
+                "status": "executed",
+                "attempts": [{"number": 1}],
+            },
+            {
+                "id6": "run002",
+                "action": "execute",
+                "initial_status": "approved",
+                "status": "fail-gate",
+                "attempts": [{"number": 1}],
+            },
+            {
+                "id6": "run003",
+                "action": "execute",
+                "initial_status": "approved",
+                "status": "fail-depend",
+                "attempts": [],
+            },
+        ]
+        rs.print_final_statusline(
+            {"run_id": "run-skip-test", "setid": "metastore", "queue": queue},
+            run_dir=None,
+            pal=pal,
+            stream=stream,
+            width=120,
+        )
+        rendered = stream.getvalue()
+        assert "3/3[" in rendered, rendered
+        assert "13/13[" not in rendered, rendered
+        assert (
+            "1 ok" in rendered and "1 fail" in rendered and "1 dep" in rendered
+        ), rendered

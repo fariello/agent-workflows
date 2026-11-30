@@ -260,3 +260,28 @@ class TestUnclosedReportGrouping(unittest.TestCase):
         self.assertEqual(runner_shared.render_unclosed_report(state), "")
         self.assertEqual(runner_shared.classify_unclosed(state), [])
         self.assertEqual(runner_shared.unclosed_backlog_items(state), [])
+
+    def test_pre_executed_skip_items_are_not_reported_as_unknown_unclosed(self) -> None:
+        """Already-executed skip rows from prior runs never produce bogus Unknown unclosed entries."""
+        state = {
+            "run_id": "run-skip-unclosed",
+            "queue": [
+                {
+                    "id6": "wgn3bl",
+                    "from_backlog": "rzxd1x",
+                    "action": "skip",
+                    "initial_status": "executed",
+                    "status": "executed",
+                    "attempts": [],
+                },
+                {
+                    "id6": "t3t7za",
+                    "from_backlog": "iedbnn",
+                    "action": "skip",
+                    "status": "executed",
+                    "attempts": [],
+                },
+            ],
+        }
+        self.assertEqual(runner_shared.classify_unclosed(state), [])
+        self.assertEqual(runner_shared.render_unclosed_report(state), "")
