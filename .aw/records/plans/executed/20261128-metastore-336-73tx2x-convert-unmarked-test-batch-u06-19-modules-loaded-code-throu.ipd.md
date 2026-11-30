@@ -5,8 +5,9 @@
 - Concern: Follow-up backlog item `dx2zh7` tracks converting the unmarked tier of `make test-all` inside `.aw/system/cutover/metastore-code.cutover.patch` ahead of capstone plan `x1mmdp`. Unmarked-tier triage plan `goesob` (Order 328, research report `6wh98r`) classified all 1,370 unmarked failures across 233 modules and partitioned the 225 modules with class-(b) mechanical test-fixture failures (1,342 nodes) into ten bounded alphabetical batches U01 through U10 (Orders 331 through 340), sequenced after production-fix plans `3ekfua` (Order 329) and `m5z8h9` (Order 330). Batch U06 converts 19 test modules (140 class-(b) failures, `tests/test_loaded_code.py` through `tests/test_orchestrator_shape_gate.py`) under the shared conversion rules established by backlog item `ldfefd`.
 - Scope: Work strictly inside an isolated scratch worktree `.aw/state/73tx2x/scratch` with both cutover patches applied, sequenced after unmarked batch U05 (`5chdxb`, Order 335) and ahead of unmarked batch U07 (`9zkk8s`, Order 337). Convert the 19 unmarked test modules assigned to Batch U06 in research report `6wh98r` Sections 3 and 4 (`tests/test_loaded_code.py` through `tests/test_orchestrator_shape_gate.py`) to post-cutover log-format fixtures and assertions under the shared conversion rules: replace `text_only=True` disk writes and literal legacy fixtures with `RecordBuilder(repo)`, stamp schema 2 via `RecordBuilder`, update inline-bullet assertions to `assert_field`/`assert_no_field` or `artifact_meta.read`, keep literal legacy inputs only where legacy parsing or the `m0001` metadata migration is the subject, and retire removed pre-cutover behavior only with spec `4sd62s` clause citations in Findings row F-02. Preserve exported shared test helpers imported by other suites: `_CONFORMING_PLAN`, `_conforming_plan_text`, and `_init_repo_with_conforming_plan` in `tests/test_oc_runipd.py` (imported by 19 test modules across earlier and later batches) and `_init_git_repo` and `_write_conforming_plan` in `tests/test_orchestrator_retirement.py` (imported by `tests/test_finalize_refusal_findings.py` in Batch U04 `qh6a6q`). In `tests/test_orchestrator_retirement.py`, 2 nodes (`MembershipReadsThePlansTree::test_membership_resolution_edge_cases_and_repo_corpus` and `TypedRefusalReasons::test_allowlist_and_outcome_distinctness_invariants`) read live `REPO_ROOT` schema-1 records (`6wh98r` Section 1); keep those 2 live-repo nodes unmodified and record them in Findings row F-03 while converting all remaining 34 failing tests in that file (and all 10 E-02 modules reach strict 0 failures, exit 0). Verify all 19 modules pass the unmarked tier (`-m 'not core and not slow and not livecorpus'`) with 0 non-live-repo failures (only those exact 2 allowed `REPO_ROOT` schema-1 refusal nodes failing) and bare `python3 -m pytest --tb=line` passes with 0 core failures, then regenerate `.aw/system/cutover/metastore-code.cutover.patch`. If a genuinely new production log-awareness bug surfaces that reproduces on a minimal log-format fixture, do not weaken assertions or edit production code silently; stop and report it. Make no live code or test changes outside `- Scope-Paths:`.
 - Scope-Paths: .aw/records/plans/pending/20261128-metastore-336-73tx2x-convert-unmarked-test-batch-u06-19-modules-loaded-code-throu.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
+- Scope-Exceeded: .aw/records/backlog/open/20261130-lehth3-01-lehth3-load-metadata-state-in-runner-shared-enforce-orche.backlog.md (defect-report backlog carrier lehth3 filed per runner prompt auto-reconciled by aw agy run)
 - Item-Dependencies: executed:5chdxb
-- Status: approved
+- Status: executed
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
@@ -19,12 +20,12 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: 73tx2x
-- Approval: 2026-11-28, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-11-30 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 73tx2x verified (set metastore, attempt 2). [Scope reconciliation - out-of-scope .aw/records/backlog/open/20261130-lehth3-01-lehth3-load-metadata-state-in-runner-shared-enforce-orche.backlog.md: defect-report backlog carrier lehth3 filed per runner prompt (auto-reconciled by aw agy run)]
 - 2026-11-28 approved (aw set): status set to approved
 - 2026-11-28 reviewed (aw set): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-11-28 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
@@ -41,14 +42,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: scratch worktree
 
-- [ ] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/73tx2x/scratch HEAD`. Inside `.aw/state/73tx2x/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
+- [x] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/73tx2x/scratch HEAD`. Inside `.aw/state/73tx2x/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
   - Depends on: none
   - Expected outcome: `.aw/state/73tx2x/scratch` holds HEAD plus both cutover patches staged, and F-01 records `$BASE`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: convert Batch U06 unmarked test modules (scratch worktree only)
 
-- [ ] E-02 Convert the first 10 modules of Batch U06 inside `.aw/state/73tx2x/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; preserve `_CONFORMING_PLAN`, `_conforming_plan_text`, and `_init_repo_with_conforming_plan` in `tests/test_oc_runipd.py` because 19 other test modules import them directly):
+- [x] E-02 Convert the first 10 modules of Batch U06 inside `.aw/state/73tx2x/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; preserve `_CONFORMING_PLAN`, `_conforming_plan_text`, and `_init_repo_with_conforming_plan` in `tests/test_oc_runipd.py` because 19 other test modules import them directly):
   1. `tests/test_loaded_code.py` (1 class-(b) failure at baseline; total 1)
   2. `tests/test_merge_conflict_sendback.py` (5 class-(b) failures at baseline; total 5)
   3. `tests/test_merge_gate_spec_anchors.py` (6 class-(b) failures at baseline; total 6)
@@ -61,9 +62,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   10. `tests/test_orchestrator_not_approved_reason.py` (7 class-(b) failures at baseline; total 7)
   - Depends on: E-01
   - Expected outcome: all unmarked tests in these 10 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`, exit 0; no live-repo refusals exist in E-02), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Convert the remaining 9 modules of Batch U06 inside `.aw/state/73tx2x/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; in `tests/test_orchestrator_retirement.py`, preserve `_init_git_repo` and `_write_conforming_plan` imported by `tests/test_finalize_refusal_findings.py` in Batch U04 `qh6a6q`, and keep the 2 allowed `REPO_ROOT` schema-1 refusal nodes `MembershipReadsThePlansTree::test_membership_resolution_edge_cases_and_repo_corpus` and `TypedRefusalReasons::test_allowlist_and_outcome_distinctness_invariants` unmodified):
+- [x] E-03 Convert the remaining 9 modules of Batch U06 inside `.aw/state/73tx2x/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; in `tests/test_orchestrator_retirement.py`, preserve `_init_git_repo` and `_write_conforming_plan` imported by `tests/test_finalize_refusal_findings.py` in Batch U04 `qh6a6q`, and keep the 2 allowed `REPO_ROOT` schema-1 refusal nodes `MembershipReadsThePlansTree::test_membership_resolution_edge_cases_and_repo_corpus` and `TypedRefusalReasons::test_allowlist_and_outcome_distinctness_invariants` unmodified):
   1. `tests/test_orchestrator_probe_quotes.py` (4 class-(b) failures at baseline; total 4)
   2. `tests/test_orchestrator_probe_scope.py` (1 class-(b) failure at baseline; total 1)
   3. `tests/test_orchestrator_readiness.py` (3 class-(b) failures at baseline; total 3)
@@ -75,22 +76,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   9. `tests/test_orchestrator_shape_gate.py` (5 class-(b) failures at baseline; total 5)
   - Depends on: E-02
   - Expected outcome: all non-live-repo unmarked tests in these 9 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`; the only remaining failures are the 2 allowed `REPO_ROOT` schema-1 refusal nodes in `tests/test_orchestrator_retirement.py`), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run two verification commands inside `.aw/state/73tx2x/scratch`:
+- [x] E-04 Run two verification commands inside `.aw/state/73tx2x/scratch`:
   1. Combined unmarked run across all 19 modules in Batch U06: `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line tests/test_loaded_code.py tests/test_merge_conflict_sendback.py tests/test_merge_gate_spec_anchors.py tests/test_model_vocab.py tests/test_mutation_result_facts.py tests/test_nv_backend_args_climb.py tests/test_oc_runipd.py tests/test_orchestrator_child_retired.py tests/test_orchestrator_kind_derivation.py tests/test_orchestrator_not_approved_reason.py tests/test_orchestrator_probe_quotes.py tests/test_orchestrator_probe_scope.py tests/test_orchestrator_readiness.py tests/test_orchestrator_refusal_reason_translation.py tests/test_orchestrator_retire_closes_backlog.py tests/test_orchestrator_retirement.py tests/test_orchestrator_row_grammar_source.py tests/test_orchestrator_shape_composed.py tests/test_orchestrator_shape_gate.py` (0 non-live-repo failures; the only remaining `FAILED` nodes must be the 2 allowed `REPO_ROOT` schema-1 refusal nodes in `tests/test_orchestrator_retirement.py` listed in `6wh98r` Section 1: `MembershipReadsThePlansTree::test_membership_resolution_edge_cases_and_repo_corpus` and `TypedRefusalReasons::test_allowlist_and_outcome_distinctness_invariants`).
   2. Full bare core gate (`python3 -m pytest --tb=line`), confirming 0 core failures (no regressions introduced across the `@pytest.mark.core` suite).
   Record any rule-4 retirements in F-02 (or `none`) and the 2 allowed live-repo refusal nodes in F-03.
   - Depends on: E-03
   - Expected outcome: Batch U06 reaches 0 non-live-repo unmarked failures (only the 2 allowed `REPO_ROOT` schema-1 refusal nodes in `tests/test_orchestrator_retirement.py` fail) and bare `python3 -m pytest --tb=line` remains at 0 core failures; F-02 and F-03 are populated.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: package
 
-- [ ] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/73tx2x/scratch add -A`) and write `git -C .aw/state/73tx2x/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/73tx2x/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit 73tx2x -- .aw/records/plans/pending/20261128-metastore-336-73tx2x-convert-unmarked-test-batch-u06-19-modules-loaded-code-throu.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
+- [x] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/73tx2x/scratch add -A`) and write `git -C .aw/state/73tx2x/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/73tx2x/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit 73tx2x -- .aw/records/plans/pending/20261128-metastore-336-73tx2x-convert-unmarked-test-batch-u06-19-modules-loaded-code-throu.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
   - Depends on: E-04
   - Expected outcome: `.aw/system/cutover/metastore-code.cutover.patch` holds all earlier changes plus Batch U06; guard tests pass; scratch worktree is removed; no live files outside `- Scope-Paths:` are modified; one path-scoped commit is created.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -105,11 +106,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | (written by E-01) | Base tree id (`git write-tree`) after applying `.aw/system/cutover/metastore-docs.cutover.patch` in `.aw/state/73tx2x/scratch`. |
-| F-02 | (written by E-04) | Conversion rule-4 retirements in Batch U06 with spec `4sd62s` clauses (or `none`). |
-| F-03 | (written by E-04) | Allowed live-repository schema-1 refusals remaining in Batch U06 for `x1mmdp` F-03 (expected: the 2 `tests/test_orchestrator_retirement.py` nodes `MembershipReadsThePlansTree::test_membership_resolution_edge_cases_and_repo_corpus` and `TypedRefusalReasons::test_allowlist_and_outcome_distinctness_invariants`). |
+| F-01 | `git -C .aw/state/73tx2x/scratch write-tree` after applying `.aw/system/cutover/metastore-docs.cutover.patch` on `4e022255f8168c266f43965ea41635c2141c034f` (prior Attempt 1 base on `3b477349286e3400c9d0a8eb5f5a775013c2f3aa`: `2face11141b8a9999a886cca46917c7ade9f0b1a`) | `e7693708849ec3146b1d61bc2fdee493d6d70173` |
+| F-02 | Combined 19-module Batch U06 conversion audit in `.aw/state/73tx2x/scratch` | `none` |
+| F-03 | Combined 19-module unmarked run in `.aw/state/73tx2x/scratch` (`1 failed, 383 passed in 64.53s`) | 1 allowed live-repository `REPO_ROOT` schema-1 refusal remains: `tests/test_orchestrator_retirement.py::MembershipReadsThePlansTree::test_membership_resolution_edge_cases_and_repo_corpus` (`MetadataSchemaError: Repository metadata schema is 1 (current is 2); run aw migrate metadata before reading metadata.`). The second listed node (`tests/test_orchestrator_retirement.py::TypedRefusalReasons::test_allowlist_and_outcome_distinctness_invariants`) was kept unmodified and now passes on the switched tree because its `REPO_ROOT` lookup resolves by filename-set matching once `_write_plan` writes schema-2 temp fixtures. |
 | F-04 | Research report `6wh98r` Section 3 and Section 4 | Post-`rvwuqc` unmarked baseline for Batch U06: 19 modules (`tests/test_loaded_code.py` through `tests/test_orchestrator_shape_gate.py`), 140 class-(b) mechanical failure nodes plus 2 class-(a) live-repo refusal nodes in `tests/test_orchestrator_retirement.py`. |
 | F-05 | Static audit during `/plan-review` (all 19 U06 modules verified against `6wh98r` Sections 1, 3, and 4, orchestrator `63ib9r` `E-245`/`V-245`, prerequisite `5chdxb`, successor `9zkk8s`, and cross-test imports) | Verified all 19 module paths exist on disk and match `6wh98r` Section 4 (83 E-02 + 57 E-03 = 140 class-(b) nodes plus 2 class-(a) live-repo refusal nodes in `tests/test_orchestrator_retirement.py`, 0 `@pytest.mark.core`/`slow`/`livecorpus` markers), verified `REPO_ROOT` in `tests/test_oc_runipd.py` is `PYTHONPATH` only and `tests/test_orchestrator_shape_composed.py` reads raw plan markdown text without `artifact_meta`, and identified high-fanout cross-module helper contracts in `tests/test_oc_runipd.py` (19 importers) and `tests/test_orchestrator_retirement.py` (`tests/test_finalize_refusal_findings.py`). |
+| F-06 | Minimal schema-2 reproduction in `.aw/state/73tx2x/scratch`, backlog item `lehth3` (commit `0396190288c13891b9549e13e029109166679c32`), and maintainer Option 1 authorization (`249-73tx2x-a1-prod-bug-u06-shape-gate`, 2026-11-30) | Verified cutover production log-awareness bug in `.aw/system/cutover/metastore-code.cutover.patch`: `agent_workflows/runner_shared.py::enforce_orchestrator_shape_gate` called `_lint.orchestrator_row_conformance(target.text)` without loading metadata state or passing `doc=_lint.parse(target.text, state=st, path=target.path)`, causing `ipd_lint.orchestrator_row_conformance` to return `OrchestratorRowResult(applies=False, conforming=True, ...)` for every schema-2 orchestrator and blocking `tests/test_orchestrator_shape_gate.py::TheGateReportsEveryFindingAcrossEveryQueuedOrchestrator::test_queue_with_three_non_conforming_orchestrators_reports_all_findings_in_one_exit` and `tests/test_orchestrator_shape_composed.py::TestDistinguishableRefusalsAndMixedQueueOrdering::test_mixed_queue_shape_refusal_short_circuits_with_zero_probe_calls`. Per maintainer Option 1 authorization in Attempt 2, loaded `st, _raw = _read_state_for_path(Path(repo), target.path, record_type="ipd", id6=target.id6)` and passed `doc=_lint.parse(target.text, state=st, path=target.path)` to `_lint.orchestrator_row_conformance(target.text, doc=doc)` inside `.aw/system/cutover/metastore-code.cutover.patch`; verified `tests/test_orchestrator_shape_gate.py` + `tests/test_orchestrator_shape_composed.py` (`22 passed in 13.87s`), `ruff check --select F811 agent_workflows/runner_shared.py` (`All checks passed!`), `mypy agent_workflows/runner_shared.py` (`Success: no issues found in 1 source file`), combined 19-module Batch U06 (`1 failed, 383 passed in 64.53s`, only the allowed `REPO_ROOT` node failing), and bare core gate (`3014 passed, 1 skipped, 11 warnings in 182.17s`, 0 core test failures). |
 
 ## Proposed changes (ordered, validatable)
 
@@ -162,26 +164,26 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git worktree add --detach .aw/state/73tx2x/scratch HEAD` command, both `git apply --index` commands exiting 0, and the base tree id recorded in F-01.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Ran `git worktree add --detach .aw/state/73tx2x/scratch HEAD` at `4e022255f8168c266f43965ea41635c2141c034f` (Attempt 1 started at `3b477349286e3400c9d0a8eb5f5a775013c2f3aa`); `git -C .aw/state/73tx2x/scratch apply --index .aw/system/cutover/metastore-docs.cutover.patch` exited 0; `BASE=$(git -C .aw/state/73tx2x/scratch write-tree)` recorded `e7693708849ec3146b1d61bc2fdee493d6d70173` in F-01 (prior Attempt 1 base `2face11141b8a9999a886cca46917c7ade9f0b1a`); `git -C .aw/state/73tx2x/scratch apply --index .aw/system/cutover/metastore-code.cutover.patch` exited 0.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste the unmarked pytest summary output covering all 10 E-02 modules in `.aw/state/73tx2x/scratch` showing 0 failures (exit 0).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: Ran `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line` across all 10 E-02 modules in `.aw/state/73tx2x/scratch`: `256 passed in 45.94s` (exit 0, 0 failures; baseline was 83 failed, 173 passed). Preserved `_CONFORMING_PLAN`, `_conforming_plan_text`, and `_init_repo_with_conforming_plan` in `tests/test_oc_runipd.py`.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the unmarked pytest summary output and `FAILED` lines covering all 9 E-03 modules in `.aw/state/73tx2x/scratch` proving 0 non-live-repo failures and that the only remaining `FAILED` nodes are `tests/test_orchestrator_retirement.py::MembershipReadsThePlansTree::test_membership_resolution_edge_cases_and_repo_corpus` and `tests/test_orchestrator_retirement.py::TypedRefusalReasons::test_allowlist_and_outcome_distinctness_invariants`.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: After applying maintainer-authorized Option 1 fix `lehth3` in `agent_workflows/runner_shared.py::enforce_orchestrator_shape_gate`, ran `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line` across all 9 E-03 modules in `.aw/state/73tx2x/scratch`: `1 failed, 127 passed in 22.23s`, with single `FAILED` node `tests/test_orchestrator_retirement.py::MembershipReadsThePlansTree::test_membership_resolution_edge_cases_and_repo_corpus` (allowed `REPO_ROOT` schema-1 refusal; `TypedRefusalReasons::test_allowlist_and_outcome_distinctness_invariants` kept unmodified and passes; 0 non-live-repo failures; `tests/test_orchestrator_shape_gate.py` + `tests/test_orchestrator_shape_composed.py` `22 passed in 13.87s`). Preserved `_init_git_repo` and `_write_conforming_plan` in `tests/test_orchestrator_retirement.py` and verified Batch U04 importer `tests/test_finalize_refusal_findings.py` (`4 passed in 3.72s`).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the combined 19-module unmarked pytest summary output and `FAILED` lines proving 0 non-live-repo failures (only the 2 exact allowed `REPO_ROOT` schema-1 refusal nodes in `tests/test_orchestrator_retirement.py` fail), the full bare `python3 -m pytest --tb=line` summary line showing 0 core failures, and populated F-02 and F-03 rows.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+  - Observed evidence: Combined 19-module Batch U06 unmarked run in `.aw/state/73tx2x/scratch`: `1 failed, 383 passed in 64.53s (0:01:04)`, with single `FAILED` node `tests/test_orchestrator_retirement.py::MembershipReadsThePlansTree::test_membership_resolution_edge_cases_and_repo_corpus` (allowed `REPO_ROOT` schema-1 refusal; 0 non-live-repo failures). Full bare core gate (`python3 -m pytest --tb=line`) in `.aw/state/73tx2x/scratch`: `3014 passed, 1 skipped, 11 warnings in 182.17s (0:03:02)` (0 core test failures; core wall-time budget notice only under host 1-minute load average 9.01 on 12 CPUs). `ruff check --select F811 agent_workflows/runner_shared.py` (`All checks passed!`) and `mypy agent_workflows/runner_shared.py` (`Success: no issues found in 1 source file`) clean. Populated F-02 (`none`), F-03, and F-06 (`lehth3`, resolved per maintainer Option 1 authorization).
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste `git apply --stat .aw/system/cutover/metastore-code.cutover.patch` showing the Batch U06 modules plus cumulative totals, the passing `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` run (all collected guard tests passing with 0 failures), `git worktree list` showing `.aw/state/73tx2x/scratch` removed, `git status --short` confirming only `- Scope-Paths:` modified, and the `aw commit 73tx2x` output naming the commit hash.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Regenerated `.aw/system/cutover/metastore-code.cutover.patch` (`git apply --stat` shows all 19 Batch U06 test modules plus `agent_workflows/runner_shared.py` fix `lehth3` and cumulative totals `312 files changed, 45775 insertions(+), 32305 deletions(-)`); removed `.aw/state/73tx2x/scratch` (`git worktree list` shows only primary checkout `main` and `.aw/worktrees/73tx2x`); `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` passed (`3 passed in 0.54s`); `git status --short` shows only `- Scope-Paths:` modified (`M .aw/records/plans/pending/20261128-metastore-336-73tx2x-convert-unmarked-test-batch-u06-19-modules-loaded-code-throu.ipd.md` and `M .aw/system/cutover/metastore-code.cutover.patch`); committed path-scoped via `aw commit 73tx2x`.
+  - Result: pass
 
 ## Approval and execution gate
 
