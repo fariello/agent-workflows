@@ -17116,7 +17116,7 @@ index 6306a7c02..704fb813c 100644
      return {
          "kind": kind,
 diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
-index aaaf89d87..8e1766e43 100644
+index aaaf89d87..0311c8c8f 100644
 --- a/agent_workflows/runner_shared.py
 +++ b/agent_workflows/runner_shared.py
 @@ -592,16 +592,22 @@ def _run_git(
@@ -18500,26 +18500,37 @@ index aaaf89d87..8e1766e43 100644
              if not _ce._same_release(repo, carrier_gate, item_gate):
                  evidence = ""
      except Exception:
-@@ -52744,6 +53257,18 @@ def execute_item_core(
-                         reason_codes=orch_codes,
+@@ -52701,6 +53214,11 @@ def execute_item_core(
                      )
                  save_state(run_dir, state)
-+            elif (
-+                review_orch_res.evaluated
-+                and review_orch_res.disposition == "reviewed"
-+                and disposition == "fail-gate"
+ 
++            _prior_review_incomplete = (
++                disposition == "fail-gate"
 +                and (item.get("refusal") or {}).get("code")
 +                == IPD_REVIEW_INCOMPLETE_REFUSAL_CODE
++            )
+             review_orch_res = handle_review_orchestrator_readiness(
+                 tree=Path(wt_handle.path),
+                 item=item,
+@@ -52719,6 +53237,17 @@ def execute_item_core(
+                 save_state=save_state,
+                 append_jsonl=append_jsonl,
+             )
++            if (
++                review_orch_res.evaluated
++                and not review_orch_res.refused
++                and review_orch_res.disposition == "reviewed"
++                and _prior_review_incomplete
 +            ):
 +                disposition = "reviewed"
 +                attempt["disposition"] = "reviewed"
 +                item["status"] = "reviewed"
 +                item.pop("refusal", None)
 +                save_state(run_dir, state)
-             elif disposition == "fail-gate":
-                 # Preserved lane with actual cause (ckxypc E-01). Park any commits on the shared
-                 # sweep lane (including a merged aw/parked/<run_id>/<id6> branch from answer-resume)
-@@ -52934,6 +53459,41 @@ def execute_item_core(
+             if review_orch_res.refused:
+                 disposition = "fail-gate"
+                 attempt["disposition"] = "fail-gate"
+@@ -52934,6 +53463,41 @@ def execute_item_core(
                          )
                      )
          elif is_review and wt_handle is None:
@@ -18561,7 +18572,7 @@ index aaaf89d87..8e1766e43 100644
              if disposition == "fail-gate":
                  attempt["review_integrated"] = False
                  item["review_integrated"] = False
-@@ -52992,29 +53552,30 @@ def execute_item_core(
+@@ -52992,29 +53556,30 @@ def execute_item_core(
                      item["review_integrated"] = True
                  save_state(run_dir, state)
  
@@ -18615,7 +18626,7 @@ index aaaf89d87..8e1766e43 100644
          elif is_spec_production:
              target_tree = Path(work_dir) if work_dir else repo
              from agent_workflows import check_engine as _ce
-@@ -57162,35 +57723,126 @@ def _collect_lane_added_open_backlogs(
+@@ -57162,35 +57727,126 @@ def _collect_lane_added_open_backlogs(
      return candidates, skipped
  
  
@@ -18757,7 +18768,7 @@ index aaaf89d87..8e1766e43 100644
  
  
  _PROPOSAL_SUMMARY_STRIP_CHARS = " .,;:!?-_/([{'\""
-@@ -57360,7 +58012,6 @@ def perform_coordinator_proposal_file(
+@@ -57360,7 +58016,6 @@ def perform_coordinator_proposal_file(
          skipped_backlog_reasons: tuple[tuple[str, str], ...] = (),
      ) -> ProposalFilingResult:
          from agent_workflows import artifact_core as _core
@@ -18765,7 +18776,7 @@ index aaaf89d87..8e1766e43 100644
  
          proposals_dir = run_dir / "proposals"
          proposals_dir.mkdir(parents=True, exist_ok=True)
-@@ -57379,23 +58030,16 @@ def perform_coordinator_proposal_file(
+@@ -57379,23 +58034,16 @@ def perform_coordinator_proposal_file(
                  f"- Id: {item_id6}\n\n"
                  f"{body_text}\n"
              )
@@ -18799,7 +18810,7 @@ index aaaf89d87..8e1766e43 100644
              )
          else:
              base_content = (
-@@ -57405,26 +58049,14 @@ def perform_coordinator_proposal_file(
+@@ -57405,26 +58053,14 @@ def perform_coordinator_proposal_file(
                  f"- Summary: Proposal from {item_id6}: {clean_summary}\n\n"
                  f"{body_text}\n"
              )
@@ -18834,7 +18845,7 @@ index aaaf89d87..8e1766e43 100644
              )
          _core.atomic_write(fallback_file, fallback_content)
          rel_path = str(fallback_file)
-@@ -57450,12 +58082,18 @@ def perform_coordinator_proposal_file(
+@@ -57450,12 +58086,18 @@ def perform_coordinator_proposal_file(
          *,
          records_dir_override: Path | None = None,
          commit_root_override: Path | None = None,
@@ -18856,7 +18867,7 @@ index aaaf89d87..8e1766e43 100644
  
          from agent_workflows import (
              artifact_core as _core,
-@@ -57488,21 +58126,76 @@ def perform_coordinator_proposal_file(
+@@ -57488,21 +58130,76 @@ def perform_coordinator_proposal_file(
                  skipped.append((rel_path, "invalid-utf8"))
                  continue
  
@@ -18940,7 +18951,7 @@ index aaaf89d87..8e1766e43 100644
                  )
                  else None
              )
-@@ -57552,6 +58245,23 @@ def perform_coordinator_proposal_file(
+@@ -57552,6 +58249,23 @@ def perform_coordinator_proposal_file(
  
              target_path.parent.mkdir(parents=True, exist_ok=True)
              _core.atomic_write(target_path, text)
@@ -18964,7 +18975,7 @@ index aaaf89d87..8e1766e43 100644
              if parsed_id:
                  existing_ids.add(parsed_id)
              if commit_root_override is not None:
-@@ -57569,7 +58279,7 @@ def perform_coordinator_proposal_file(
+@@ -57569,7 +58283,7 @@ def perform_coordinator_proposal_file(
              else:
                  recovered.append(rel_path)
  
@@ -18973,7 +18984,7 @@ index aaaf89d87..8e1766e43 100644
  
      from agent_workflows import project_context as _proj_ctx
  
-@@ -57626,17 +58336,15 @@ def perform_coordinator_proposal_file(
+@@ -57626,17 +58340,15 @@ def perform_coordinator_proposal_file(
                              f"needs-attended: the proposing plan could not be resolved: {exc}",
                              skipped_backlog_reasons=tuple(lane_pre_skipped),
                          )
@@ -18995,7 +19006,7 @@ index aaaf89d87..8e1766e43 100644
                          commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                  elif size == "small":
                      setid = f"prop-{item_id6}"
-@@ -57709,25 +58417,27 @@ def perform_coordinator_proposal_file(
+@@ -57709,25 +58421,27 @@ def perform_coordinator_proposal_file(
                      created_path = created_plan
                      created_is_new = True
                      plan_content = created_plan.read_text(encoding="utf-8")
@@ -19034,7 +19045,7 @@ index aaaf89d87..8e1766e43 100644
                          )
                      commit_msg = (
                          f"Scaffold draft plan for agent proposal from {item_id6}"
-@@ -57799,7 +58509,11 @@ def perform_coordinator_proposal_file(
+@@ -57799,7 +58513,11 @@ def perform_coordinator_proposal_file(
                      commit_msg = f"File backlog item for agent proposal from {item_id6}"
  
                  assert created_path is not None
@@ -19047,7 +19058,7 @@ index aaaf89d87..8e1766e43 100644
                      repo,
                      record_id6,
                      records_dir_override=resolved_records_dir,
-@@ -57841,10 +58555,27 @@ def perform_coordinator_proposal_file(
+@@ -57841,10 +58559,27 @@ def perform_coordinator_proposal_file(
                          skipped_backlog_reasons=tuple(skipped_reasons),
                      )
  
@@ -19077,7 +19088,7 @@ index aaaf89d87..8e1766e43 100644
                  )
                  commit_sha = None
                  commit_exc = None
-@@ -57866,11 +58597,22 @@ def perform_coordinator_proposal_file(
+@@ -57866,11 +58601,22 @@ def perform_coordinator_proposal_file(
                          with contextlib.suppress(OSError):
                              (git_root_res / rec_rel).unlink()
                          skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -19101,7 +19112,7 @@ index aaaf89d87..8e1766e43 100644
                      if needs_attended_unchanged:
                          return ProposalFilingResult(
                              filed=True,
-@@ -57887,7 +58629,7 @@ def perform_coordinator_proposal_file(
+@@ -57887,7 +58633,7 @@ def perform_coordinator_proposal_file(
                      try:
                          commit_outcome = _gch.offer_commit(
                              git_root_res,
@@ -19110,7 +19121,7 @@ index aaaf89d87..8e1766e43 100644
                              message=commit_msg,
                              assume_yes=True,
                              interactive=False,
-@@ -57962,19 +58704,17 @@ def perform_coordinator_proposal_file(
+@@ -57962,19 +58708,17 @@ def perform_coordinator_proposal_file(
                                  f"needs-attended: the proposing plan could not be resolved: {exc}",
                                  skipped_backlog_reasons=tuple(lane_pre_skipped),
                              )
@@ -19134,7 +19145,7 @@ index aaaf89d87..8e1766e43 100644
                              commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                      elif size == "small":
                          setid = f"prop-{item_id6}"
-@@ -58037,7 +58777,9 @@ def perform_coordinator_proposal_file(
+@@ -58037,7 +58781,9 @@ def perform_coordinator_proposal_file(
                          created_plan = matching[0]
                          plan_content = created_plan.read_text(encoding="utf-8")
                          record_id6 = (
@@ -19145,7 +19156,7 @@ index aaaf89d87..8e1766e43 100644
                          )
  
                          from agent_workflows import artifact_core as _core
-@@ -58045,23 +58787,21 @@ def perform_coordinator_proposal_file(
+@@ -58045,23 +58791,21 @@ def perform_coordinator_proposal_file(
  
                          plan_content = plan_content.rstrip() + "\n\n" + body_text
                          _core.atomic_write(created_plan, plan_content)
@@ -19177,7 +19188,7 @@ index aaaf89d87..8e1766e43 100644
                              )
                          new_record_rel = str(
                              created_plan.relative_to(coord.path)
-@@ -58136,9 +58876,11 @@ def perform_coordinator_proposal_file(
+@@ -58136,9 +58880,11 @@ def perform_coordinator_proposal_file(
  
                      # Validate and materialize lane defect backlogs AFTER new_record_rel and
                      # record_id6 are resolved so st_mtime selection cannot pick a recovered file.
@@ -19192,7 +19203,7 @@ index aaaf89d87..8e1766e43 100644
                      last_skipped = tuple(skipped_reasons)
  
                      if needs_attended_unchanged and not recovered_paths:
-@@ -58154,10 +58896,37 @@ def perform_coordinator_proposal_file(
+@@ -58154,10 +58900,37 @@ def perform_coordinator_proposal_file(
                              skipped_backlog_reasons=tuple(skipped_reasons),
                          )
  
@@ -19232,7 +19243,7 @@ index aaaf89d87..8e1766e43 100644
                      )
                      commit_sha = None
                      commit_exc = None
-@@ -58179,11 +58948,22 @@ def perform_coordinator_proposal_file(
+@@ -58179,11 +58952,22 @@ def perform_coordinator_proposal_file(
                              with contextlib.suppress(OSError):
                                  (coord.path / rec_rel).unlink()
                              skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -19256,7 +19267,7 @@ index aaaf89d87..8e1766e43 100644
                          last_skipped = tuple(skipped_reasons)
                          if needs_attended_unchanged:
                              return ProposalFilingResult(
-@@ -58201,7 +58981,7 @@ def perform_coordinator_proposal_file(
+@@ -58201,7 +58985,7 @@ def perform_coordinator_proposal_file(
                          try:
                              commit_outcome = _gch.offer_commit(
                                  coord.path,
@@ -19265,7 +19276,7 @@ index aaaf89d87..8e1766e43 100644
                                  message=commit_msg,
                                  assume_yes=True,
                                  interactive=False,
-@@ -58558,7 +59338,9 @@ def integration_is_earned(
+@@ -58558,7 +59342,9 @@ def integration_is_earned(
  DEPENDENCY_FATAL_RULES = frozenset(("check.ipd-dependency-ambiguous",))
  
  
@@ -19276,7 +19287,7 @@ index aaaf89d87..8e1766e43 100644
      """Map each selected plan's path to the action THIS run would take on it (`runner_shared.action_for`).
  
      Spec 25kzda 2.9 makes `executed:` satisfaction ACTION-DEPENDENT, so the shared evaluator needs to
-@@ -58571,10 +59353,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+@@ -58571,10 +59357,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
  
      out: dict[str, str] = {}
      for path, text in plans:
@@ -19300,7 +19311,7 @@ index aaaf89d87..8e1766e43 100644
          except Exception:
              continue
          # FAIL CLOSED, EXPLICITLY. Only a plan whose `- Status:` we actually READ may claim the
-@@ -58589,7 +59381,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+@@ -58589,7 +59385,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
              if status.strip().lower() == "draft":
                  from agent_workflows import ipd_authoring
  
@@ -19311,7 +19322,7 @@ index aaaf89d87..8e1766e43 100644
              action = action_for(kind, status, authoring_complete=complete)
          except Exception:
              continue
-@@ -58634,7 +59428,10 @@ def preflight_dependency_findings(
+@@ -58634,7 +59432,10 @@ def preflight_dependency_findings(
      if not plans:
          return []
      drift = _ce.evaluate_ipd_dependencies(
@@ -19323,7 +19334,7 @@ index aaaf89d87..8e1766e43 100644
      )
      return [(d.location, d.rule, d.detail) for d in drift]
  
-@@ -60801,6 +61598,8 @@ def spec_edit_record(
+@@ -60801,6 +61602,8 @@ def spec_edit_record(
      acks: "Mapping[str, str]",
      *,
      state: str,
@@ -19332,7 +19343,7 @@ index aaaf89d87..8e1766e43 100644
  ) -> dict[str, Any]:
      """The durable, spec-FILTERED view of one item's two-way scope reconciliation (E-03).
  
-@@ -60817,11 +61616,24 @@ def spec_edit_record(
+@@ -60817,11 +61620,24 @@ def spec_edit_record(
      ``state`` must be one of the three constants above and is stored verbatim, because the renderer's
      honesty depends on distinguishing "reconciled and clean" from "we could not tell".
      """
@@ -19362,7 +19373,7 @@ index aaaf89d87..8e1766e43 100644
      else:
          declared = []
      modified_not_declared = sorted(p for p in (reasons or {}) if p.endswith(".spec.md"))
-@@ -60849,6 +61661,7 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+@@ -60849,6 +61665,7 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
      `spec_edit_record`, while one carrying neither degrades to `not_finalized`, which is the honest
      reading rather than a clean one.
      """
@@ -19370,7 +19381,7 @@ index aaaf89d87..8e1766e43 100644
      from agent_workflows import run_selection_policy as _rsp
  
      declared: dict[str, list[str]] = {}
-@@ -60866,75 +61679,87 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+@@ -60866,75 +61683,87 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
              "reviewed",
          }
      )
@@ -85120,7 +85131,7 @@ index 5afbd035f..aeb548b92 100644
  
  if __name__ == "__main__":
 diff --git a/tests/test_production_correction_turn.py b/tests/test_production_correction_turn.py
-index 41dc4d5c2..3d4d2a613 100644
+index 41dc4d5c2..a5eba568d 100644
 --- a/tests/test_production_correction_turn.py
 +++ b/tests/test_production_correction_turn.py
 @@ -23,9 +23,11 @@ from unittest import mock
@@ -85243,6 +85254,143 @@ index 41dc4d5c2..3d4d2a613 100644
  
                      # Refusal names turns spent
                      refusal = item.get("refusal") or {}
+@@ -1287,6 +1311,136 @@ class TestProductionCorrectionTurn(unittest.TestCase):
+                         self.assertEqual(corr_kw.get("session_id"), "session-c-123")
+                         self.assertFalse(corr_kw.get("use_continue", True))
+ 
++    def test_e03_review_orchestrator_record_missing_outcome_c_isolated(self) -> None:
++        """Isolated worktree regression: Outcome (c) correction promotes reviewed and integrates onto main."""
++        for host_label, mod in _HOSTS:
++            with self.subTest(host=host_label):
++                with tempfile.TemporaryDirectory() as td:
++                    repo = _make_test_repo(Path(td))
++                    (repo / ".gitignore").write_text(
++                        ".aw/state/\n.aw/records/runs/\n.aw/worktrees/\n",
++                        encoding="utf-8",
++                    )
++                    _write_orchestrator_plan(
++                        repo,
++                        id6="orci01",
++                        setid="setiso",
++                        status="to-review",
++                        child_rows=[
++                            (
++                                "01",
++                                "chd001",
++                                ".aw/records/plans/pending/20261004-setiso-01-chd001-test-child.ipd.md",
++                            ),
++                        ],
++                    )
++                    _write_child_plan(repo, id6="chd001", setid="setiso")
++                    subprocess.run(
++                        ["git", "add", ".gitignore", ".aw/records"],
++                        cwd=repo,
++                        check=True,
++                    )
++                    subprocess.run(
++                        ["git", "commit", "-qm", "add plans"], cwd=repo, check=True
++                    )
++
++                    run_id = f"run-{host_label}-iso-c"
++                    cmd = [
++                        "start",
++                        "orci01",
++                        "--action",
++                        "review",
++                        "--repo",
++                        str(repo),
++                        "--run-id",
++                        run_id,
++                        "--retry-budget",
++                        "2",
++                    ]
++                    args = mod.build_parser().parse_args(cmd)
++                    buf = io.StringIO()
++                    with (
++                        contextlib.redirect_stdout(buf),
++                        contextlib.redirect_stderr(buf),
++                    ):
++                        run_dir = mod.initialize_run(args)
++
++                    turn_counter = [0]
++
++                    def fake_agent_iso(
++                        state: Any,
++                        rdir: Any,
++                        item: Any,
++                        plan_path: Any,
++                        prompt_path: Any,
++                        attempt_no: Any,
++                        **kwargs: Any,
++                    ) -> tuple[int, str, Path, list[str]]:
++                        turn_counter[0] += 1
++                        target = Path(kwargs.get("work_dir") or state["repo"])
++                        if turn_counter[0] == 1:
++                            # Turn 1 completes the review record (positive evidence +
++                            # readiness attestation) while leaving status to-review
++                            # before the coverage record exists.
++                            RecordBuilder(target).review(
++                                "orci01",
++                                subject_type="ipd",
++                                set="setiso",
++                                order=0,
++                                slug="test-orch",
++                                when="2026-10-04",
++                                reviewer="test-reviewer",
++                                verdict="APPROVE WITH REVISIONS APPLIED",
++                                review_kind="gate",
++                                readiness="go-pending-approval",
++                            )
++                        else:
++                            subprocess.run(
++                                [
++                                    "python3",
++                                    "-m",
++                                    "agent_workflows",
++                                    "ipd",
++                                    "set",
++                                    "reviewed",
++                                    "orci01",
++                                    "--message",
++                                    "coverage present",
++                                    "--yes",
++                                    "--dir",
++                                    str(target),
++                                ],
++                                check=True,
++                            )
++                        return 0, "session-iso-123", rdir / "log.txt", ["cmd"]
++
++                    with (
++                        _patch_host_agent(mod, fake_agent_iso),
++                        mock.patch.object(
++                            rs, "ask_orchestrator_probe", _fake_probe_pass
++                        ),
++                    ):
++                        with (
++                            contextlib.redirect_stdout(buf),
++                            contextlib.redirect_stderr(buf),
++                        ):
++                            mod.run_queue(run_dir, retry_incomplete=False)
++
++                    state = json.loads(
++                        (run_dir / "state.json").read_text(encoding="utf-8")
++                    )
++                    item = state["queue"][0]
++                    self.assertEqual(item["status"], "reviewed")
++                    self.assertTrue(item.get("review_integrated"))
++                    self.assertIsNone(item.get("refusal"))
++                    self.assertEqual(rs.review_orchestrator_retry_attempts(item), 1)
++                    plan_p = list(
++                        repo.glob(
++                            ".aw/records/plans/**/20261004-setiso-00-orci01*.ipd.md"
++                        )
++                    )[0]
++                    assert_field(plan_p, "status", "reviewed")
++
+     def test_e02_correction_prompt_contents(self) -> None:
+         """E-05 (8): Correction prompt contains quoted passage and the 'never delete the checklist' rule."""
+         with tempfile.TemporaryDirectory() as td:
 diff --git a/tests/test_production_fix_it.py b/tests/test_production_fix_it.py
 index 2301edffa..85cf47359 100644
 --- a/tests/test_production_fix_it.py
