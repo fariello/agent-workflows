@@ -7957,9 +7957,18 @@ index 9b09c151c..ecce9afcb 100644
              continue
  
 diff --git a/agent_workflows/cli.py b/agent_workflows/cli.py
-index 9c4f141b9..040749d60 100644
+index 9c4f141b9..fb9b6df2f 100644
 --- a/agent_workflows/cli.py
 +++ b/agent_workflows/cli.py
+@@ -397,7 +397,7 @@ _DESCRIPTIONS = {
+     ),
+     "research new": (
+         "Create a correctly-named research doc (per the naming grammar) plus starter front "
+-        "matter for a given --kind/--slug/--model. Dry-run by default; --apply to write. "
++        "matter for a given --research-kind/--slug/--model. Dry-run by default; --apply to write. "
+         "Follow with 'research index' to refresh the manifest."
+     ),
+     "research new-comparison": (
 @@ -600,9 +600,9 @@ _DESCRIPTIONS = {
          "Use --dir to point the records lookup at a specific repo."
      ),
@@ -7973,7 +7982,68 @@ index 9c4f141b9..040749d60 100644
      ),
      "graduation": (
          "Pre-graduation view: report every PLAN and SPEC that already carries a `- From-Spec:` or "
-@@ -5510,15 +5510,15 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+@@ -2181,7 +2181,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+             "EXAMPLES\n"
+             "  aw ipd board                         # the plan/IPD readiness board (also bare 'aw ipd')\n"
+             "  aw ipd lint --phase author FILE      # structural lint of a freshly drafted plan\n"
+-            "  aw ipd scaffold --kind child ...     # create a new conformant IPD skeleton\n"
++            "  aw ipd scaffold --plan-role child ...  # create a new conformant IPD skeleton\n"
+             "  aw ipd sync FILE --apply             # assign step ids + validation skeletons;\n"
+             "                                       # also adds a missing '- Id:' (any status)\n"
+             "  aw ipd sync --all --apply            # add missing '- Id:' to every non-terminal plan\n"
+@@ -2262,7 +2262,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+         default=None,
+         help="Target repository root (default: discovered project root or CWD).",
+     )
+-    p_ipd_scaffold.add_argument("--kind", required=True, help="Plan role (plan_role): child or orchestrator.")
++    p_ipd_scaffold.add_argument(
++        "--plan-role",
++        "--kind",
++        dest="plan_role",
++        required=True,
++        help="Plan role (plan_role): child or orchestrator (--kind is an alias).",
++    )
+     p_ipd_scaffold.add_argument(
+         "--title", required=True, help="IPD title (after the H1 'IPD: ')."
+     )
+@@ -4217,7 +4223,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+             "EXAMPLES\n"
+             "  aw research find --topic perf       # query index by topic\n"
+             "  aw research index --check          # verify index currency (CI gate)\n"
+-            "  aw research new --slug memory-audit --kind spike --apply  # create research doc\n"
++            "  aw research new --slug memory-audit --research-kind spike --apply  # create research doc\n"
+             "\n"
+             "SAFETY & DEFAULTS\n"
+             "  'new' and 'new-comparison' are dry-run by default; pass --apply to write.\n"
+@@ -4237,7 +4243,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+         "dir", nargs="?", default=None, help="Repo root (default: current directory)."
+     )
+     p_research_new.add_argument(
+-        "--kind", required=True, help="Research kind (see the contract vocab)."
++        "--research-kind",
++        "--kind",
++        dest="research_kind",
++        required=True,
++        help="Research kind (research_kind; see the contract vocab; --kind is an alias).",
+     )
+     p_research_new.add_argument(
+         "--slug", default=None, help="Short descriptive kebab slug."
+@@ -4351,7 +4361,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+     )
+     p_research_mv.add_argument("id", help="The <id6> of the doc to rename.")
+     p_research_mv.add_argument("--slug", default=None, help="New slug.")
+-    p_research_mv.add_argument("--kind", default=None, help="New research kind (research_kind).")
++    p_research_mv.add_argument(
++        "--research-kind",
++        "--kind",
++        dest="research_kind",
++        default=None,
++        help="New research kind (research_kind; --kind is an alias).",
++    )
+     p_research_mv.add_argument("--model", default=None, help="New model facet.")
+     p_research_mv.add_argument(
+         "--dir", default=None, help="Repo root (default: current directory)."
+@@ -5510,15 +5526,15 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
      # setupmarker Order 01: the operational-action ledger was removed (redundant with backlog);
      # the complete/dismiss/reopen/history action verbs are gone. The post-install "run setup"
      # reminder is now the `.aw/setup-repo-needed.md` marker, cleared by `aw setup` / the /setup-repo
@@ -7993,7 +8063,33 @@ index 9c4f141b9..040749d60 100644
          ),
      )
      p_record_history.add_argument(
-@@ -14654,7 +14654,6 @@ def _run_describe(
+@@ -8176,9 +8192,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+         formatter_class=_AlphaHelpFormatter,
+         epilog=(
+             "EXAMPLES\n"
+-            "  aw prompts new --kind research --slug token-compression\n"
+-            "  aw prompts new --kind research --slug token-compression --apply\n"
+-            "  aw prompts new --kind research --slug token-compression --set tokenwork --apply\n"
++            "  aw prompts new --prompt-kind research --slug token-compression\n"
++            "  aw prompts new --prompt-kind research --slug token-compression --apply\n"
++            "  aw prompts new --prompt-kind research --slug token-compression --set tokenwork --apply\n"
+             "  aw prompts set executed <id6>\n"
+             '  aw prompts set superseded <id6> --message "superseded by new work"\n'
+             "\n"
+@@ -8225,9 +8241,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+         help="Set id for the filename's set slot (default: the slug, i.e. a singleton set of one).",
+     )
+     p_prompts_new.add_argument(
++        "--prompt-kind",
+         "--kind",
++        dest="prompt_kind",
+         default="research",
+-        help="Prompt kind: run-once, research, or session-handoff (default: research).",
++        help="Prompt kind (prompt_kind): run-once, research, or session-handoff (default: research; --kind is an alias).",
+     )
+     p_prompts_new.add_argument(
+         "--status",
+@@ -14654,7 +14672,6 @@ def _run_describe(
      args: argparse.Namespace, term: Term, context: Optional[Any] = None
  ) -> int:
      """Preview, set, or clear short_description on a single existing record via artifact_meta."""
@@ -8001,7 +8097,7 @@ index 9c4f141b9..040749d60 100644
      import shlex
  
      from agent_workflows import artifact_core as _core
-@@ -14782,7 +14781,6 @@ def _run_describe(
+@@ -14782,7 +14799,6 @@ def _run_describe(
          text = raw_bytes.decode("utf-8")
      except (OSError, UnicodeDecodeError) as exc:
          return _emit_error(f"cannot read target record: {exc}")
@@ -8009,7 +8105,7 @@ index 9c4f141b9..040749d60 100644
  
      id6: Optional[str] = None
      if record_type == "prompts" and _meta.has_prompt_metadata_comment(text):
-@@ -14816,40 +14814,14 @@ def _run_describe(
+@@ -14816,40 +14832,14 @@ def _run_describe(
          ]
  
      apply = bool(getattr(args, "apply", False))
@@ -8051,7 +8147,7 @@ index 9c4f141b9..040749d60 100644
              actor={"tool": "aw describe"},
              message=msg,
          )
-@@ -16023,7 +15995,6 @@ def _find_type_records(
+@@ -16023,7 +16013,6 @@ def _find_type_records(
      from agent_workflows import agent_schema as _schema
      from agent_workflows import artifact_core as _core
      from agent_workflows import artifact_meta as _meta
@@ -8059,7 +8155,7 @@ index 9c4f141b9..040749d60 100644
      from agent_workflows import selectors as sel_mod
  
      highlight_tokens = list(selectors_list)
-@@ -16035,7 +16006,7 @@ def _find_type_records(
+@@ -16035,7 +16024,7 @@ def _find_type_records(
          highlight_tokens.append(args.topic)
  
      with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), sel_mod.scan_once():
@@ -8068,7 +8164,7 @@ index 9c4f141b9..040749d60 100644
          records_root = Path(ctx.logical_roots["records"])
          scan_repo = _meta._scan_repo_root(ctx, records_root)
  
-@@ -16429,8 +16400,11 @@ def _find_type_records(
+@@ -16429,8 +16418,11 @@ def _find_type_records(
                  )
              rel = _core.repo_relative_posix(p, repo_root)
              raw_id: Optional[str] = None if st.id_derived else (st.id6 or None)
@@ -8082,7 +8178,7 @@ index 9c4f141b9..040749d60 100644
              if explicit_id and raw_id != explicit_id:
                  continue
  
-@@ -17793,6 +17767,10 @@ def _run_search(
+@@ -17793,6 +17785,10 @@ def _run_search(
  
      search_ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
      search_records_root = Path(search_ctx.logical_roots["records"])
@@ -8093,7 +8189,7 @@ index 9c4f141b9..040749d60 100644
      search_scan_repo = _meta._scan_repo_root(search_ctx, search_records_root)
      search_has_tree = search_records_root.is_dir() or (
          search_scan_repo is not None
-@@ -17802,9 +17780,9 @@ def _run_search(
+@@ -17802,9 +17798,9 @@ def _run_search(
          )
      )
      cached_by_path: Dict[Path, _meta.State] = {}
@@ -8105,7 +8201,7 @@ index 9c4f141b9..040749d60 100644
          for st_row in _qrows:
              if not st_row.path:
                  continue
-@@ -17817,6 +17795,37 @@ def _run_search(
+@@ -17817,6 +17813,37 @@ def _run_search(
              except Exception:
                  continue
  
@@ -8143,7 +8239,7 @@ index 9c4f141b9..040749d60 100644
      def _artifact_status(p: Path, text: str) -> str:
          st_row = cached_by_path.get(p.resolve())
          if st_row is None:
-@@ -17932,7 +17941,10 @@ def _run_search(
+@@ -17932,7 +17959,10 @@ def _run_search(
                              end_offset = m_close.end()
                              line_count = text[:end_offset].count("\n") + 1
                              post_fence = text[end_offset:]
@@ -8155,7 +8251,7 @@ index 9c4f141b9..040749d60 100644
                              if m_h1 is not None:
                                  line_count += text[
                                      end_offset : end_offset + m_h1.end()
-@@ -17957,6 +17969,22 @@ def _run_search(
+@@ -17957,6 +17987,22 @@ def _run_search(
                              {"path": str(p), "line": i, "text": line.strip()}
                          )
  
@@ -8178,7 +8274,7 @@ index 9c4f141b9..040749d60 100644
                  if filename_matched and not file_matches:
                      hits += 1
                      file_matches.append((0, p.name))
-@@ -18210,6 +18238,7 @@ def _run_check(
+@@ -18210,6 +18256,7 @@ def _run_check(
      from agent_workflows import artifact_core as core
      from agent_workflows import artifact_types as at
      from agent_workflows.artifact_types import EXIT_CANNOT_RUN
@@ -8186,7 +8282,7 @@ index 9c4f141b9..040749d60 100644
      from agent_workflows.project_context import (
          nonsurveyable_root_refusal,
          resolve_verb_repo_root,
-@@ -18357,7 +18386,7 @@ def _run_check(
+@@ -18357,7 +18404,7 @@ def _run_check(
              evidence=evidence,
              data={
                  "target": "source-citations",
@@ -8195,7 +8291,7 @@ index 9c4f141b9..040749d60 100644
                  "human_rendered": human_rendered,
                  "skipped_test_files": skipped_tests,
                  "scanned_files": scanned_count,
-@@ -18457,7 +18486,7 @@ def _run_check(
+@@ -18457,7 +18504,7 @@ def _run_check(
              evidence=evidence,
              data={
                  "target": "source-anchors",
@@ -8204,7 +8300,7 @@ index 9c4f141b9..040749d60 100644
                  "human_rendered": human_rendered,
                  "findings_count": len(findings),
              },
-@@ -18561,7 +18590,7 @@ def _run_check(
+@@ -18561,7 +18608,7 @@ def _run_check(
              evidence=evidence,
              data={
                  "target": "source-offsets",
@@ -8213,7 +8309,7 @@ index 9c4f141b9..040749d60 100644
                  "human_rendered": human_rendered,
                  "findings_count": len(findings),
              },
-@@ -18579,13 +18608,32 @@ def _run_check(
+@@ -18579,13 +18626,32 @@ def _run_check(
              repo_root=repo_root,
          )
  
@@ -8250,7 +8346,7 @@ index 9c4f141b9..040749d60 100644
      else:
          try:
              norm = at.normalize_type(raw_type)
-@@ -18597,7 +18645,7 @@ def _run_check(
+@@ -18597,7 +18663,7 @@ def _run_check(
                  exit_code=2,
                  summary=err_msg,
                  next_actions=[NextAction(command="aw check --help")],
@@ -8259,7 +8355,7 @@ index 9c4f141b9..040749d60 100644
                  verified=True,
                  complete=True,
              )
-@@ -18617,6 +18665,8 @@ def _run_check(
+@@ -18617,6 +18683,8 @@ def _run_check(
                  strict_setid_length=bool(getattr(args, "strict_setid_length", False)),
                  grandfathered=bool(getattr(args, "grandfathered", False)),
              )
@@ -8268,7 +8364,7 @@ index 9c4f141b9..040749d60 100644
          except Exception:
              fn = at.resolve_backend(norm, "check")
              if fn is None:
-@@ -18626,7 +18676,7 @@ def _run_check(
+@@ -18626,7 +18694,7 @@ def _run_check(
                      exit_code=2,
                      summary=f"'check' is not supported for {norm}.",
                      next_actions=[NextAction(command="aw check --help")],
@@ -8277,6 +8373,43 @@ index 9c4f141b9..040749d60 100644
                  )
                  return get_renderer(ctx).emit(result, ctx)
              res_code = fn(_nv_backend_args(args, norm))
+diff --git a/agent_workflows/command_surface.py b/agent_workflows/command_surface.py
+index bb076d735..51e7726c3 100644
+--- a/agent_workflows/command_surface.py
++++ b/agent_workflows/command_surface.py
+@@ -995,6 +995,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
+         mutation_gate="dry_run_default",
+         empty_error_renderer="renderer_boundary",
+         legacy_flags=(
++            "--plan-role",
+             "--kind",
+             "--title",
+             "--path",
+@@ -1551,6 +1552,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
+         mutation_gate="dry_run_default",
+         empty_error_renderer="renderer_boundary",
+         legacy_flags=(
++            "--research-kind",
+             "--kind",
+             "--slug",
+             "--summary",
+@@ -1599,7 +1601,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
+         agent_record_kind="result",
+         mutation_gate="dry_run_default",
+         empty_error_renderer="renderer_boundary",
+-        legacy_flags=("--slug", "--kind", "--model", "--apply"),
++        legacy_flags=("--slug", "--research-kind", "--kind", "--model", "--apply"),
+         exit_contract=(0, 2),
+     ),
+     CommandDeclaration(
+@@ -1937,6 +1939,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
+             # promptid6 ubac5n E-01: the set slot of the clustered name. Declared, not merely
+             # accepted, so the declaration does not drift from the parser.
+             "--set",
++            "--prompt-kind",
+             "--kind",
+             "--status",
+             "--author",
 diff --git a/agent_workflows/coverage_record.py b/agent_workflows/coverage_record.py
 index 9f69cef67..39bebc51f 100644
 --- a/agent_workflows/coverage_record.py
@@ -9174,7 +9307,7 @@ index 248703373..270a517ec 100644
  
  def _count_record_files(root: Path) -> int:
 diff --git a/agent_workflows/ipd_authoring.py b/agent_workflows/ipd_authoring.py
-index 6b02552f7..d5125d84b 100644
+index 6b02552f7..c85fddfc6 100644
 --- a/agent_workflows/ipd_authoring.py
 +++ b/agent_workflows/ipd_authoring.py
 @@ -21,7 +21,7 @@ import re
@@ -9403,7 +9536,21 @@ index 6b02552f7..d5125d84b 100644
          else:
              if kind == S.KIND_ORCHESTRATOR and h in _ORCH_SECTION_BODY:
                  body = _ORCH_SECTION_BODY[h]
-@@ -669,6 +646,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
+@@ -465,9 +442,11 @@ def run_scaffold(args: argparse.Namespace) -> int:
+ 
+     ctx = select_output(args)
+     repo_root = _ctx.resolve_verb_repo_root(getattr(args, "dir", None))
+-    kind = getattr(args, "kind", None)
++    kind = getattr(args, "plan_role", None)
++    if kind is None:
++        kind = getattr(args, "kind", None)
+     if kind not in S.KINDS:
+-        return _refuse_scaffold("--kind must be child or orchestrator", ctx)
++        return _refuse_scaffold("--plan-role must be child or orchestrator", ctx)
+     title = getattr(args, "title", None)
+     target = getattr(args, "path", None)
+     if not title:
+@@ -669,6 +648,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
      apply = bool(getattr(args, "apply", False))
      fields = {
          "status": "draft",
@@ -9411,7 +9558,7 @@ index 6b02552f7..d5125d84b 100644
          "plan_role": kind,
          "set": set_name,
          "order": order,
-@@ -686,14 +664,31 @@ def run_scaffold(args: argparse.Namespace) -> int:
+@@ -686,14 +666,31 @@ def run_scaffold(args: argparse.Namespace) -> int:
      if short_description:
          fields["short_description"] = short_description
  
@@ -9449,7 +9596,7 @@ index 6b02552f7..d5125d84b 100644
      rel_dest: Optional[str] = None
      try:
          rel_candidate = resolved_path.relative_to(records_root)
-@@ -714,47 +709,30 @@ def run_scaffold(args: argparse.Namespace) -> int:
+@@ -714,47 +711,30 @@ def run_scaffold(args: argparse.Namespace) -> int:
          print(f"error: scaffold write failed: {exc}")
          return 2
  
@@ -9521,7 +9668,7 @@ index 6b02552f7..d5125d84b 100644
  
      if not apply:
          if ctx.is_agent or ctx.is_json:
-@@ -812,13 +790,18 @@ class SyncResult:
+@@ -812,13 +792,18 @@ class SyncResult:
          self.new_watermark: Optional[str] = None
  
  
@@ -9542,7 +9689,7 @@ index 6b02552f7..d5125d84b 100644
      status = doc.meta_fields.get("Status", "")
      # Refuse structural change once execution has begun or approval is granted (Section 6.1).
      if status in ("approved", "auto-approved"):
-@@ -1054,7 +1037,7 @@ def _run_bulk_id_backfill(args: argparse.Namespace, targets: List[str]) -> int:
+@@ -1054,7 +1039,7 @@ def _run_bulk_id_backfill(args: argparse.Namespace, targets: List[str]) -> int:
          paths = sorted(
              p
              for p in plans_root.rglob("*.md")
@@ -9551,7 +9698,7 @@ index 6b02552f7..d5125d84b 100644
          )
      for t in targets:
          p = Path(t)
-@@ -1161,6 +1144,9 @@ def run_sync(args: argparse.Namespace) -> int:
+@@ -1161,6 +1146,9 @@ def run_sync(args: argparse.Namespace) -> int:
          print(f"error: not a file: {target}")
          return 2
      id_only_notes: List[str] = []
@@ -9561,7 +9708,7 @@ index 6b02552f7..d5125d84b 100644
      try:
          text = path.read_text(encoding="utf-8")
          # Backfill a missing stable `Id` first (plans-adopter Order 02), then sync E/V leaves.
-@@ -1170,7 +1156,10 @@ def run_sync(args: argparse.Namespace) -> int:
+@@ -1170,7 +1158,10 @@ def run_sync(args: argparse.Namespace) -> int:
              text,
              _existing_plan_ids(path) | _core.global_id6s(_core.repo_root_of(path)),
          )
@@ -9573,7 +9720,7 @@ index 6b02552f7..d5125d84b 100644
          # AN ID BACKFILL IS NOT A STRUCTURAL CHANGE. compute_sync refuses on an approved or
          # in-flight plan because assigning E/V ids would rewrite the reviewed contract. A missing
          # `- Id:` is different: it is the plan's identity handle, which every lifecycle verb
-@@ -1188,22 +1177,24 @@ def run_sync(args: argparse.Namespace) -> int:
+@@ -1188,22 +1179,24 @@ def run_sync(args: argparse.Namespace) -> int:
              from agent_workflows import artifact_meta as _meta
  
              sync_repo_root = _core.repo_root_of(path.parent)
@@ -9614,7 +9761,7 @@ index 6b02552f7..d5125d84b 100644
              )
      except Exception as exc:
          print(f"error: sync failed to run: {exc}")
-@@ -1287,6 +1278,15 @@ def run_sync(args: argparse.Namespace) -> int:
+@@ -1287,6 +1280,15 @@ def run_sync(args: argparse.Namespace) -> int:
  
      try:
          _atomic_write(path, res.new_text)
@@ -13976,10 +14123,26 @@ index 5f2610b9b..28e458a70 100644
  
      # Clause 3: only after the handoff commit (commit ancestry check)
 diff --git a/agent_workflows/prompts.py b/agent_workflows/prompts.py
-index 113c66d30..4241f088a 100644
+index 113c66d30..f7f612709 100644
 --- a/agent_workflows/prompts.py
 +++ b/agent_workflows/prompts.py
-@@ -373,6 +373,7 @@ def run_new(args) -> int:
+@@ -301,10 +301,13 @@ def run_new(args) -> int:
+             "aw prompts new: --slug must contain at least one alphanumeric character"
+         )
+ 
+-    kind = (getattr(args, "kind", None) or "research").strip()
++    raw_kind = getattr(args, "prompt_kind", None)
++    if raw_kind is None:
++        raw_kind = getattr(args, "kind", None)
++    kind = (raw_kind if raw_kind is not None else "research").strip()
+     if kind not in PROMPT_KINDS:
+         return _refuse(
+-            "aw prompts new: unrecognized --kind {!r}; expected one of {}".format(
++            "aw prompts new: unrecognized --prompt-kind {!r}; expected one of {}".format(
+                 kind, ", ".join(PROMPT_KINDS)
+             )
+         )
+@@ -373,6 +376,7 @@ def run_new(args) -> int:
      fields = {
          "prompt_kind": kind,
          "set": set_id,
@@ -13987,7 +14150,7 @@ index 113c66d30..4241f088a 100644
          "status": status,
          "created_day": date_iso,
      }
-@@ -403,13 +404,6 @@ def run_new(args) -> int:
+@@ -403,13 +407,6 @@ def run_new(args) -> int:
          },
      )()
      rel_dest = dest.resolve().relative_to(records_root).as_posix()
@@ -14001,7 +14164,7 @@ index 113c66d30..4241f088a 100644
      try:
          preview = _meta.create(
              id6,
-@@ -419,14 +413,13 @@ def run_new(args) -> int:
+@@ -419,14 +416,13 @@ def run_new(args) -> int:
              destination=rel_dest,
              dry_run=not apply,
              project_context=create_ctx,
@@ -15793,19 +15956,20 @@ index 2aa9e1960..4e22de023 100644
              for f in comp_dst.rglob("*"):
                  if f.is_file():
 diff --git a/agent_workflows/research_cmd.py b/agent_workflows/research_cmd.py
-index 072b9a342..b0b561df0 100644
+index 072b9a342..4a1fb6bf2 100644
 --- a/agent_workflows/research_cmd.py
 +++ b/agent_workflows/research_cmd.py
-@@ -16,7 +16,7 @@ import argparse
+@@ -16,7 +16,8 @@ import argparse
  from datetime import date, datetime
  from pathlib import Path
  import re
 -from typing import List, NamedTuple, Optional, Tuple
++import sys
 +from typing import Any, Dict, List, NamedTuple, Optional, Tuple
  
  from agent_workflows import artifact_core as _core
  from agent_workflows import attention_contract as A
-@@ -150,10 +150,12 @@ def _set_date_for_set(research_root: Path, set_id: str, default: str) -> str:
+@@ -150,10 +151,12 @@ def _set_date_for_set(research_root: Path, set_id: str, default: str) -> str:
      return default
  
  
@@ -15819,7 +15983,7 @@ index 072b9a342..b0b561df0 100644
  
  
  def _refuse_unsafe_descriptive(
-@@ -302,6 +304,17 @@ def plan_new(
+@@ -302,6 +305,17 @@ def plan_new(
      )
      filename = R.format_name(name)
      dest_path = research_root / filename
@@ -15837,7 +16001,7 @@ index 072b9a342..b0b561df0 100644
      try:
          content = _render_research_create(
              research_root=research_root,
-@@ -316,10 +329,11 @@ def plan_new(
+@@ -316,10 +330,11 @@ def plan_new(
              summary=summary,
              short_description=short_description,
              priority=priority,
@@ -15850,7 +16014,7 @@ index 072b9a342..b0b561df0 100644
  
  
  def _compose_comparison_summary(user_summary: str, role: str) -> str:
-@@ -405,6 +419,15 @@ def plan_new_comparison(
+@@ -405,6 +420,15 @@ def plan_new_comparison(
              kind=kind,
          )
          dest_path = research_root / R.format_name(name)
@@ -15866,7 +16030,7 @@ index 072b9a342..b0b561df0 100644
          content = _render_research_create(
              research_root=research_root,
              dest_path=dest_path,
-@@ -416,8 +439,9 @@ def plan_new_comparison(
+@@ -416,8 +440,9 @@ def plan_new_comparison(
              model=model,
              kind=kind,
              summary=sm,
@@ -15877,7 +16041,7 @@ index 072b9a342..b0b561df0 100644
  
      try:
          # 00 = originating prompt
-@@ -508,11 +532,8 @@ def _research_root_for_file(target: Path, args: Optional[argparse.Namespace]) ->
+@@ -508,11 +533,8 @@ def _research_root_for_file(target: Path, args: Optional[argparse.Namespace]) ->
      return resolved_parent
  
  
@@ -15890,7 +16054,7 @@ index 072b9a342..b0b561df0 100644
      created: str,
      set_id: str,
      order: int,
-@@ -522,14 +543,9 @@ def _render_research_create(
+@@ -522,14 +544,9 @@ def _render_research_create(
      summary: str,
      short_description: Optional[str] = None,
      priority: Optional[str] = None,
@@ -15908,7 +16072,7 @@ index 072b9a342..b0b561df0 100644
          "created": created,
          "set": set_id,
          "order": int(order),
-@@ -546,22 +562,59 @@ def _render_research_create(
+@@ -546,22 +563,59 @@ def _render_research_create(
          fields["priority"] = priority
      if short_description and short_description.strip():
          fields["short_description"] = short_description
@@ -15976,7 +16140,7 @@ index 072b9a342..b0b561df0 100644
  
  
  def _write_planned_research_file(
-@@ -576,22 +629,22 @@ def _write_planned_research_file(
+@@ -576,22 +630,22 @@ def _write_planned_research_file(
      ctx = _research_legacy_context(research_root)
      records_root = Path(ctx.logical_roots["records"])
      rel_dest = planned.path.resolve().relative_to(records_root).as_posix()
@@ -16014,7 +16178,7 @@ index 072b9a342..b0b561df0 100644
          if "created" in fm:
              fields["created"] = fm["created"]
          if "set" in fm:
-@@ -609,7 +662,7 @@ def _write_planned_research_file(
+@@ -609,7 +663,7 @@ def _write_planned_research_file(
              fields["model"] = fm["model"] or None
          if "kind" in fm:
              fields["research_kind"] = fm["kind"]
@@ -16023,7 +16187,7 @@ index 072b9a342..b0b561df0 100644
              fields["status"] = fm["status"]
          if "outcome" in fm:
              fields["outcome"] = fm["outcome"]
-@@ -623,7 +676,7 @@ def _write_planned_research_file(
+@@ -623,7 +677,7 @@ def _write_planned_research_file(
              fields["short_description"] = fm["short-description"]
          if "ace" in fm:
              fields["ace"] = fm["ace"]
@@ -16032,7 +16196,7 @@ index 072b9a342..b0b561df0 100644
          id6,
          "research",
          fields,
-@@ -632,13 +685,12 @@ def _write_planned_research_file(
+@@ -632,13 +686,12 @@ def _write_planned_research_file(
          dry_run=False,
          overwrite=overwrite,
          project_context=ctx,
@@ -16051,7 +16215,7 @@ index 072b9a342..b0b561df0 100644
  
  
  def _research_root(args: argparse.Namespace) -> Path:
-@@ -834,19 +886,18 @@ def _apply_research_meta_events(
+@@ -834,19 +887,18 @@ def _apply_research_meta_events(
  
      ctx = _research_legacy_context(research_root, repo_root=repo_root)
      target_id6 = _resolved_research_id6(target, requested_id)
@@ -16079,6 +16243,34 @@ index 072b9a342..b0b561df0 100644
  
  
  def _outcome_update_fields(
+@@ -1109,10 +1161,26 @@ def run_new(args: argparse.Namespace) -> int:
+         return _emit_new_error(args, _setid_err)
+     if _setid_warn:
+         print(f"note: {_setid_warn}")
++    kind_arg = getattr(args, "research_kind", None)
++    if kind_arg is None:
++        kind_arg = getattr(args, "kind", None)
++    if kind_arg is None:
++        from agent_workflows.renderers import emit_usage_refusal
++        from agent_workflows.result_types import select_output
++
++        ctx = select_output(args)
++        msg = "aw research new: --research-kind is required"
++        sys.stderr.write(f"{msg}\n")
++        return emit_usage_refusal(
++            "research new",
++            msg.removeprefix("aw research new: "),
++            "aw research new --help",
++            ctx,
++        )
+     summary_val = getattr(args, "summary", "") or ""
+     files, err = plan_new(
+         research_root=root,
+-        kind=getattr(args, "kind", ""),
++        kind=kind_arg,
+         slug=getattr(args, "slug", "") or "",
+         summary=summary_val,
+         short_description=summary_val,
 diff --git a/agent_workflows/research_index.py b/agent_workflows/research_index.py
 index 14e480bd9..9a585d8a0 100644
 --- a/agent_workflows/research_index.py
@@ -16104,7 +16296,7 @@ index 14e480bd9..9a585d8a0 100644
          or R.companion_owner_stem(p, research_root) is not None
      ):
 diff --git a/agent_workflows/research_refs.py b/agent_workflows/research_refs.py
-index ebb9bb13f..70d249f66 100644
+index ebb9bb13f..4adbc67b3 100644
 --- a/agent_workflows/research_refs.py
 +++ b/agent_workflows/research_refs.py
 @@ -25,7 +25,6 @@ from typing import Dict, List, NamedTuple, Optional, Tuple
@@ -16414,7 +16606,23 @@ index ebb9bb13f..70d249f66 100644
      if res is None:
          containment_err = _refuse_uncontained_destination(repo_root, plans or [])
          collision_err = _refuse_destination_companion_collision(repo_root, plans or [])
-@@ -881,15 +931,31 @@ def run_mv(
+@@ -855,11 +905,14 @@ def run_mv(
+                 print(msg)
+             notes_from_run.append(msg)
+ 
++    kind_arg = getattr(args, "research_kind", None)
++    if kind_arg is None:
++        kind_arg = getattr(args, "kind", None)
+     plan, err = plan_mv(
+         research_root,
+         getattr(args, "id", "") or "",
+         slug=getattr(args, "slug", None),
+-        kind=getattr(args, "kind", None),
++        kind=kind_arg,
+         model=getattr(args, "model", None),
+         set_id=set_arg,
+         order=getattr(args, "order", None),
+@@ -881,15 +934,31 @@ def run_mv(
                  ),
              ),
          )
@@ -76406,6 +76614,430 @@ index 214ca7e98..1e4ca6986 100644
          )
          self.assertEqual(driver._read_id(text), "a1b2c3")
          self.assertEqual(driver._read_set(text), "authset")
+diff --git a/tests/test_kind_option_renames.py b/tests/test_kind_option_renames.py
+new file mode 100644
+index 000000000..b8e7f7a4d
+--- /dev/null
++++ b/tests/test_kind_option_renames.py
+@@ -0,0 +1,418 @@
++"""Behavioral tests for the legacy Kind CLI option renames and --kind aliases.
++
++IPD 0zylig / E-02, V-02 (spec 4sd62s section 5.4):
++  - `aw ipd scaffold`: `--plan-role` (alias `--kind`)
++  - `aw research new`: `--research-kind` (alias `--kind`)
++  - `aw research mv`: `--research-kind` (alias `--kind`)
++  - `aw prompts new`: `--prompt-kind` (alias `--kind`)
++"""
++
++from __future__ import annotations
++
++import argparse
++import io
++import shutil
++import tempfile
++import unittest
++from contextlib import redirect_stderr, redirect_stdout
++from pathlib import Path
++
++import pytest
++
++from agent_workflows import artifact_meta as _meta
++from agent_workflows import cli, command_surface
++from agent_workflows.migrations import chain as _chain
++
++pytestmark = pytest.mark.core
++
++
++def _run_cli(argv: list[str]) -> tuple[int, str, str]:
++    out, err = io.StringIO(), io.StringIO()
++    with redirect_stdout(out), redirect_stderr(err):
++        try:
++            rc = cli.main(argv)
++        except SystemExit as exc:
++            rc = exc.code if isinstance(exc.code, int) else 2
++    return rc, out.getvalue(), err.getvalue()
++
++
++def _make_schema2_repo(prefix: str) -> Path:
++    root = Path(tempfile.mkdtemp(prefix=prefix))
++    _chain.write_metadata_schema(root, 2)
++    (root / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
++    (root / ".aw" / "records" / "research" / "working").mkdir(
++        parents=True, exist_ok=True
++    )
++    (root / ".aw" / "records" / "prompts" / "pending").mkdir(
++        parents=True, exist_ok=True
++    )
++    return root
++
++
++def _read_single_meta(repo_root: Path) -> _meta.State:
++    logs = sorted((repo_root / ".aw" / "records" / "meta").glob("*.jsonl"))
++    if len(logs) != 1:
++        raise AssertionError(f"Expected 1 meta log in {repo_root}, found {logs!r}")
++    return _meta.read(logs[0].stem, project_context=_meta.legacy_context(repo_root))
++
++
++def _parser_for(
++    root_parser: argparse.ArgumentParser, tokens: list[str]
++) -> argparse.ArgumentParser:
++    curr = root_parser
++    for tok in tokens:
++        found = None
++        for action in curr._actions:
++            if isinstance(action, argparse._SubParsersAction) and tok in action.choices:
++                found = action.choices[tok]
++                break
++        if found is None:
++            raise AssertionError(f"Subparser not found for {tokens!r} at {tok!r}")
++        curr = found
++    return curr
++
++
++class KindOptionRenamesTests(unittest.TestCase):
++    """Verify each renamed option and its --kind alias produce the same result."""
++
++    def _new_repo(self) -> Path:
++        root = _make_schema2_repo("aw_test_kind_renames_")
++        self.addCleanup(lambda: shutil.rmtree(root, ignore_errors=True))
++        return root
++
++    def test_ipd_scaffold_plan_role_and_kind_alias(self) -> None:
++        for role, order in (("child", "1"), ("orchestrator", "0")):
++            repo_new = self._new_repo()
++            repo_alias = self._new_repo()
++
++            common_args = [
++                "--title",
++                f"Verify {role} plan role alias parity",
++                "--set",
++                "roletest",
++                "--order",
++                order,
++                "--author",
++                "tester",
++                "--priority",
++                "medium",
++                "--work-kind",
++                "feature",
++                "--apply",
++            ]
++            rc_new, out_new, err_new = _run_cli(
++                [
++                    "ipd",
++                    "scaffold",
++                    "--dir",
++                    str(repo_new),
++                    "--plan-role",
++                    role,
++                    *common_args,
++                ]
++            )
++            rc_alias, out_alias, err_alias = _run_cli(
++                [
++                    "ipd",
++                    "scaffold",
++                    "--dir",
++                    str(repo_alias),
++                    "--kind",
++                    role,
++                    *common_args,
++                ]
++            )
++            self.assertEqual(rc_new, 0, out_new + err_new)
++            self.assertEqual(rc_alias, 0, out_alias + err_alias)
++
++            new_files = list(
++                (repo_new / ".aw" / "records" / "plans" / "pending").glob("*.ipd.md")
++            )
++            alias_files = list(
++                (repo_alias / ".aw" / "records" / "plans" / "pending").glob("*.ipd.md")
++            )
++            self.assertEqual(len(new_files), 1)
++            self.assertEqual(len(alias_files), 1)
++
++            state_new = _read_single_meta(repo_new)
++            state_alias = _read_single_meta(repo_alias)
++            self.assertEqual(state_new.fields.get("plan_role"), role)
++            self.assertEqual(state_alias.fields.get("plan_role"), role)
++            self.assertEqual(state_new.status, state_alias.status)
++            self.assertEqual(state_new.set_id, state_alias.set_id)
++            self.assertEqual(state_new.order_nn, state_alias.order_nn)
++            self.assertEqual(
++                new_files[0]
++                .read_text(encoding="utf-8")
++                .replace(state_new.id6, "<ID6>"),
++                alias_files[0]
++                .read_text(encoding="utf-8")
++                .replace(state_alias.id6, "<ID6>"),
++            )
++
++        # Omitting both refuses with exit 2 and names --plan-role.
++        repo_miss = self._new_repo()
++        rc_miss, out_miss, err_miss = _run_cli(
++            [
++                "ipd",
++                "scaffold",
++                "--dir",
++                str(repo_miss),
++                "--title",
++                "Missing role",
++                "--set",
++                "roletest",
++                "--order",
++                "1",
++            ]
++        )
++        self.assertEqual(rc_miss, 2)
++        self.assertIn("--plan-role", out_miss + err_miss)
++
++    def test_research_new_research_kind_and_kind_alias(self) -> None:
++        repo_new = self._new_repo()
++        repo_alias = self._new_repo()
++
++        common_args = [
++            "--slug",
++            "alias-check",
++            "--set",
++            "rktest",
++            "--date",
++            "20261130",
++            "--summary",
++            "Verify research kind alias parity",
++            "--apply",
++        ]
++        rc_new, out_new, err_new = _run_cli(
++            [
++                "research",
++                "new",
++                str(repo_new),
++                "--research-kind",
++                "findings",
++                *common_args,
++            ]
++        )
++        rc_alias, out_alias, err_alias = _run_cli(
++            ["research", "new", str(repo_alias), "--kind", "findings", *common_args]
++        )
++        self.assertEqual(rc_new, 0, out_new + err_new)
++        self.assertEqual(rc_alias, 0, out_alias + err_alias)
++
++        new_files = list(
++            (repo_new / ".aw" / "records" / "research").rglob("*.findings.md")
++        )
++        alias_files = list(
++            (repo_alias / ".aw" / "records" / "research").rglob("*.findings.md")
++        )
++        self.assertEqual(len(new_files), 1, out_new + err_new)
++        self.assertEqual(len(alias_files), 1, out_alias + err_alias)
++
++        state_new = _read_single_meta(repo_new)
++        state_alias = _read_single_meta(repo_alias)
++        self.assertEqual(state_new.fields.get("research_kind"), "findings")
++        self.assertEqual(state_alias.fields.get("research_kind"), "findings")
++        self.assertEqual(state_new.set_id, state_alias.set_id)
++        self.assertEqual(
++            new_files[0].read_text(encoding="utf-8").replace(state_new.id6, "<ID6>"),
++            alias_files[0]
++            .read_text(encoding="utf-8")
++            .replace(state_alias.id6, "<ID6>"),
++        )
++
++        # Omitting both refuses with exit 2 and names --research-kind.
++        rc_miss, out_miss, err_miss = _run_cli(
++            ["research", "new", str(repo_new), "--slug", "missing-kind"]
++        )
++        self.assertEqual(rc_miss, 2)
++        self.assertIn("--research-kind", out_miss + err_miss)
++
++    def test_research_mv_research_kind_and_kind_alias(self) -> None:
++        repo_new = self._new_repo()
++        repo_alias = self._new_repo()
++
++        for repo in (repo_new, repo_alias):
++            rc, out, err = _run_cli(
++                [
++                    "research",
++                    "new",
++                    str(repo),
++                    "--research-kind",
++                    "findings",
++                    "--slug",
++                    "mv-check",
++                    "--set",
++                    "mvtest",
++                    "--date",
++                    "20261130",
++                    "--summary",
++                    "Move target",
++                    "--apply",
++                ]
++            )
++            self.assertEqual(rc, 0, out + err)
++
++        id_new = _read_single_meta(repo_new).id6
++        id_alias = _read_single_meta(repo_alias).id6
++
++        rc_new, out_new, err_new = _run_cli(
++            [
++                "research",
++                "mv",
++                id_new,
++                "--dir",
++                str(repo_new),
++                "--research-kind",
++                "survey",
++                "--apply",
++            ]
++        )
++        rc_alias, out_alias, err_alias = _run_cli(
++            [
++                "research",
++                "mv",
++                id_alias,
++                "--dir",
++                str(repo_alias),
++                "--kind",
++                "survey",
++                "--apply",
++            ]
++        )
++        self.assertEqual(rc_new, 0, out_new + err_new)
++        self.assertEqual(rc_alias, 0, out_alias + err_alias)
++
++        moved_new = list(
++            (repo_new / ".aw" / "records" / "research").rglob("*.survey.md")
++        )
++        moved_alias = list(
++            (repo_alias / ".aw" / "records" / "research").rglob("*.survey.md")
++        )
++        self.assertEqual(len(moved_new), 1)
++        self.assertEqual(len(moved_alias), 1)
++
++        state_new = _read_single_meta(repo_new)
++        state_alias = _read_single_meta(repo_alias)
++        self.assertEqual(state_new.fields.get("research_kind"), "survey")
++        self.assertEqual(state_alias.fields.get("research_kind"), "survey")
++        self.assertEqual(
++            moved_new[0].name.replace(id_new, "<ID6>"),
++            moved_alias[0].name.replace(id_alias, "<ID6>"),
++        )
++
++    def test_prompts_new_prompt_kind_and_kind_alias(self) -> None:
++        repo_new = self._new_repo()
++        repo_alias = self._new_repo()
++
++        common_args = [
++            "--slug",
++            "prompt-alias",
++            "--set",
++            "pktest",
++            "--date",
++            "2026-11-30",
++            "--summary",
++            "Verify prompt kind alias parity",
++            "--apply",
++        ]
++        rc_new, out_new, err_new = _run_cli(
++            [
++                "prompts",
++                "new",
++                "--dir",
++                str(repo_new),
++                "--prompt-kind",
++                "run-once",
++                *common_args,
++            ]
++        )
++        rc_alias, out_alias, err_alias = _run_cli(
++            [
++                "prompts",
++                "new",
++                "--dir",
++                str(repo_alias),
++                "--kind",
++                "run-once",
++                *common_args,
++            ]
++        )
++        self.assertEqual(rc_new, 0, out_new + err_new)
++        self.assertEqual(rc_alias, 0, out_alias + err_alias)
++
++        new_files = list(
++            (repo_new / ".aw" / "records" / "prompts" / "pending").glob("*.prompt.md")
++        )
++        alias_files = list(
++            (repo_alias / ".aw" / "records" / "prompts" / "pending").glob("*.prompt.md")
++        )
++        self.assertEqual(len(new_files), 1)
++        self.assertEqual(len(alias_files), 1)
++
++        state_new = _read_single_meta(repo_new)
++        state_alias = _read_single_meta(repo_alias)
++        self.assertEqual(state_new.fields.get("prompt_kind"), "run-once")
++        self.assertEqual(state_alias.fields.get("prompt_kind"), "run-once")
++        self.assertEqual(
++            new_files[0].read_text(encoding="utf-8").replace(state_new.id6, "<ID6>"),
++            alias_files[0]
++            .read_text(encoding="utf-8")
++            .replace(state_alias.id6, "<ID6>"),
++        )
++
++        # Default without either flag is "research".
++        repo_default = self._new_repo()
++        rc_def, out_def, err_def = _run_cli(
++            ["prompts", "new", "--dir", str(repo_default), *common_args]
++        )
++        self.assertEqual(rc_def, 0, out_def + err_def)
++        self.assertEqual(
++            _read_single_meta(repo_default).fields.get("prompt_kind"), "research"
++        )
++
++        # Unrecognized value refuses with exit 2 and names --prompt-kind.
++        rc_bad, out_bad, err_bad = _run_cli(
++            [
++                "prompts",
++                "new",
++                "--dir",
++                str(repo_default),
++                "--prompt-kind",
++                "bogus",
++                "--slug",
++                "bad",
++            ]
++        )
++        self.assertEqual(rc_bad, 2)
++        self.assertIn("--prompt-kind", out_bad + err_bad)
++
++    def test_help_and_command_surface_for_renamed_kind_options(self) -> None:
++        parser = cli._build_parser()
++        expected = [
++            ("ipd scaffold", ["ipd", "scaffold"], "--plan-role"),
++            ("research new", ["research", "new"], "--research-kind"),
++            ("research mv", ["research", "mv"], "--research-kind"),
++            ("prompts new", ["prompts", "new"], "--prompt-kind"),
++        ]
++        for cmd_name, tokens, new_flag in expected:
++            rc, out, err = _run_cli([*tokens, "--help"])
++            self.assertEqual(rc, 0, out + err)
++            self.assertIn(new_flag, out, f"{cmd_name} --help missing {new_flag}")
++            self.assertIn("--kind", out, f"{cmd_name} --help missing --kind alias")
++
++            decl = command_surface.get_declaration(cmd_name)
++            self.assertIsNotNone(decl, f"missing CommandDeclaration for {cmd_name}")
++            assert decl is not None
++            self.assertIn(new_flag, decl.legacy_flags)
++            self.assertIn("--kind", decl.legacy_flags)
++
++            sub_p = _parser_for(parser, tokens)
++            accepted = {
++                opt
++                for action in sub_p._actions
++                for opt in getattr(action, "option_strings", ())
++            }
++            self.assertIn(new_flag, accepted)
++            self.assertIn("--kind", accepted)
++            self.assertEqual(set(decl.legacy_flags) - accepted, set())
 diff --git a/tests/test_lane_rule_break_detection.py b/tests/test_lane_rule_break_detection.py
 index 0ec590a24..6031ddada 100644
 --- a/tests/test_lane_rule_break_detection.py
