@@ -22236,6 +22236,445 @@ index 02bf00b3c..bdef581a7 100644
 +    "text": "---\nid: abc123\nstatus: approved\n---\n<!-- aw-managed: metadata lives in .aw/records/meta/abc123.jsonl; use `aw show abc123`; agents read .aw/AGENT_QUICKSTART.md -->\n# IPD: demo\n\n> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).\n\n## Goal\n\nTODO: one or two sentences on what this plan achieves and why.\n\n## Detailed Implementation Checklist (TODO)\n\nExecution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.\n\n### Task group 1: TODO\n\n- [ ] E-01 TODO one observable action.\n  - Depends on: none\n  - Expected outcome: TODO observable result.\n  - Execution state: pending\n\nAdd further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids.\n\n## Project conventions discovered (Step 0)\n\n- TODO: relevant conventions discovered during Step 0.\n- Cite code by SYMBOL (`module.function`) or by a quoted content string, with a line number only appended to one of those and never alone: an offset expires before this plan executes (advisory `IPD-C801`).\n\n## Findings\n\nTODO: findings table or notes.\n\n## Proposed changes (ordered, validatable)\n\nTODO: ordered, validatable proposed changes.\n\n## Deferred / out of scope (with reason)\n\nTODO: deferred / out of scope, with reason (or 'none').\n\n## Scope check\n\n- Over-scope: none.\n- Under-scope: TODO.\n\n## Required tests / validation\n\nTODO: how the executed plan is verified.\n\n## Spec / documentation sync\n\nTODO: specs/docs to update, or 'N/A with reason'.\n\n## Open questions\n\n### OQ-01: TODO a question\n\n- Blocking: no\n- Status: open\n- Owner: none\n- Resolution or deferral rationale: TODO.\n\n## Validation and cross-check (verify before reporting done)\n\nValidation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)\u2014as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction\u2014name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.\n\n- [ ] V-01 validates E-01\n  - Required evidence: TODO falsifiable evidence.\n  - Observed evidence:\n  - Result: pending\n\n## Approval and execution gate\n\n- Size assessment: standard\n- Cohesion rationale: not required\n\nTODO: approval + execution gate prose (execution contract, post-gate lifecycle move).\n"
    }
  ]
+diff --git a/tests/fixtures/review-pilot/meta/3glhpc.jsonl b/tests/fixtures/review-pilot/meta/3glhpc.jsonl
+new file mode 100644
+index 000000000..7d0ce5ef0
+--- /dev/null
++++ b/tests/fixtures/review-pilot/meta/3glhpc.jsonl
+@@ -0,0 +1,2 @@
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","fields":{"author":"opencode its_direct/pt3-claude-opus-5.5-1m-us","blocks_release":"next","created_day":"2026-10-23","dependency_declaration":"listed","filename_date":"2026-10-23","highest_e_allocated":"03","id":"3glhpc","item_dependencies":[{"condition":"executed","raw":"executed:lkn1zt","required_status":null,"target_id6":"lkn1zt","target_type":"ipd"}],"last_history_day":"2026-10-25","order":7,"plan_role":"child","priority":"medium","scope_paths":[".aw/system/workflows/askme/askme_flow.md",".aw/system/workflows/askme/rationale.md","tests/test_askme_command_delivery.py","tests/slow_allowlist.txt","CHANGELOG.md"],"set":"askmeplain","status":"to-review","title":"IPD: Make askme write each answer to the record before asking the next question","type":"ipd","work_kind":"bug"},"op":"checkpoint","path":"plans/pending/20261023-askmeplain-07-3glhpc-make-askme-write-each-answer-to-the-record-before-asking-the.ipd.md","seq":0,"v":1}
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","line":"- 2026-10-25 to-review (pilot): fixture prepared for review pilot","observed_day":"2026-10-25","op":"legacy","ordering_confidence":"unknown","position":0,"seq":1,"source":"history","v":1}
+diff --git a/tests/fixtures/review-pilot/meta/3jv5f4.jsonl b/tests/fixtures/review-pilot/meta/3jv5f4.jsonl
+new file mode 100644
+index 000000000..158fb306e
+--- /dev/null
++++ b/tests/fixtures/review-pilot/meta/3jv5f4.jsonl
+@@ -0,0 +1,2 @@
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","fields":{"author":"opencode its_direct/pt3-claude-opus-5.5-1m-us","blocks_release":"next","created_day":"2026-10-23","dependency_declaration":"listed","filename_date":"2026-10-23","highest_e_allocated":"06","id":"3jv5f4","item_dependencies":[{"condition":"executed","raw":"executed:lkn1zt","required_status":null,"target_id6":"lkn1zt","target_type":"ipd"}],"last_history_day":"2026-10-25","order":5,"plan_role":"child","priority":"high","scope_paths":[".aw/system/workflows/askme/askme.md",".aw/system/workflows/askme/rationale.md","tests/test_askme_command_delivery_cases.py","CHANGELOG.md"],"set":"askmeplain","status":"to-review","title":"IPD: Make askme refuse to treat a code comment or code default as a decision rule for a blocking question","type":"ipd","work_kind":"bug"},"op":"checkpoint","path":"plans/pending/20261023-askmeplain-05-3jv5f4-make-askme-refuse-to-treat-a-code-comment-or-code-default-as.ipd.md","seq":0,"v":1}
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","line":"- 2026-10-25 to-review (pilot): fixture prepared for review pilot","observed_day":"2026-10-25","op":"legacy","ordering_confidence":"unknown","position":0,"seq":1,"source":"history","v":1}
+diff --git a/tests/fixtures/review-pilot/meta/dn21zx.jsonl b/tests/fixtures/review-pilot/meta/dn21zx.jsonl
+new file mode 100644
+index 000000000..09836d47f
+--- /dev/null
++++ b/tests/fixtures/review-pilot/meta/dn21zx.jsonl
+@@ -0,0 +1,2 @@
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","fields":{"author":"opencode its_direct/pt3-claude-opus-5.5-1m-us","created_day":"2026-10-17","dependency_declaration":"listed","filename_date":"2026-10-17","from_spec":"6kwd2e","highest_e_allocated":"06","id":"dn21zx","item_dependencies":[{"condition":"executed","raw":"executed:qrup8m","required_status":null,"target_id6":"qrup8m","target_type":"ipd"}],"last_history_day":"2026-10-25","order":11,"out_of_scope_paths":[{"path":"agent_workflows/term.py","reason":"Add is_interactive method on Term class"}],"plan_role":"child","priority":"medium","scope_exceeded_raw":"agent_workflows/term.py (Add is_interactive method on Term class)","scope_paths":["agent_workflows/notify/client_cli.py","agent_workflows/notify/telegram.py","agent_workflows/notify/config.py","agent_workflows/cli.py","agent_workflows/command_surface.py","tests/test_notify_cli.py","docs/notifications.md","docs/README.md","CHANGELOG.md"],"scope_result":"exceeded","set":"qchan","status":"to-review","title":"IPD: Add aw notify setup, test, status and listen","type":"ipd","work_kind":"feature"},"op":"checkpoint","path":"plans/pending/20261017-qchan-11-dn21zx-add-aw-notify-setup-test-status-and-listen.ipd.md","seq":0,"v":1}
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","line":"- 2026-10-25 to-review (pilot): fixture prepared for review pilot","observed_day":"2026-10-25","op":"legacy","ordering_confidence":"unknown","position":0,"seq":1,"source":"history","v":1}
+diff --git a/tests/fixtures/review-pilot/meta/ea7gsh.jsonl b/tests/fixtures/review-pilot/meta/ea7gsh.jsonl
+new file mode 100644
+index 000000000..f3cfaa515
+--- /dev/null
++++ b/tests/fixtures/review-pilot/meta/ea7gsh.jsonl
+@@ -0,0 +1,2 @@
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","fields":{"author":"opencode","blocks_release":"next","created_day":"2026-10-23","dependency_declaration":"none","filename_date":"2026-10-23","from_backlog":"mqsitd","highest_e_allocated":"03","id":"ea7gsh","item_dependencies":[],"last_history_day":"2026-10-25","order":1,"plan_role":"child","priority":"medium","scope_paths":["agent_workflows/runner_shared.py","tests/test_question_preflight.py"],"set":"mqsitd","status":"to-review","title":"IPD: record_oq_answer appends the pre-flight answer to existing OQ rationale","type":"ipd","work_kind":"bug"},"op":"checkpoint","path":"plans/pending/20261023-mqsitd-01-ea7gsh-record-oq-answer-appends-the-pre-flight-answer-to-existing-o.ipd.md","seq":0,"v":1}
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","line":"- 2026-10-25 to-review (pilot): fixture prepared for review pilot","observed_day":"2026-10-25","op":"legacy","ordering_confidence":"unknown","position":0,"seq":1,"source":"history","v":1}
+diff --git a/tests/fixtures/review-pilot/meta/g0oj9k.jsonl b/tests/fixtures/review-pilot/meta/g0oj9k.jsonl
+new file mode 100644
+index 000000000..9836e39e6
+--- /dev/null
++++ b/tests/fixtures/review-pilot/meta/g0oj9k.jsonl
+@@ -0,0 +1,2 @@
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","fields":{"attended":"required","author":"opencode its_direct/pt3-claude-opus-5.5-1m-us","blocks_release":"next","created_day":"2026-10-23","dependency_declaration":"listed","filename_date":"2026-10-23","highest_e_allocated":"06","id":"g0oj9k","item_dependencies":[{"condition":"executed","raw":"executed:lkn1zt","required_status":null,"target_id6":"lkn1zt","target_type":"ipd"}],"last_history_day":"2026-10-25","order":6,"out_of_scope_paths":[{"path":".aw/system/managed-sections.json","reason":"pointer section sha256 must track the regenerated AGENTS.md pointer test_live_agents_md_section_records_are_current"},{"path":"tests/slow_allowlist.txt","reason":"not edited by this plan: heuristic misattribution the change is pkz19w's commit 91a4362ef, and l5f2hg's commit 498dceae4 does not touch this path"}],"plan_role":"child","priority":"medium","scope_exceeded_raw":".aw/system/managed-sections.json (pointer section sha256 must track the regenerated AGENTS.md pointer test_live_agents_md_section_records_are_current); tests/slow_allowlist.txt (not edited by this plan: heuristic misattribution the change is pkz19w's commit 91a4362ef, and l5f2hg's commit 498dceae4 does not touch this path)","scope_paths":["agent_workflows/engine.py","AGENTS.md",".aw/system/workflows/askme/askme.md",".aw/system/workflows/askme/rationale.md","tests/test_askme_command_delivery_cases.py","CHANGELOG.md"],"scope_result":"exceeded","set":"askmeplain","status":"to-review","title":"IPD: Make a plain-text use-askme reply rewrite the outstanding question on Claude Code","type":"ipd","work_kind":"bug"},"op":"checkpoint","path":"plans/pending/20261023-askmeplain-06-g0oj9k-make-a-plain-text-use-askme-reply-rewrite-the-outstanding-qu.ipd.md","seq":0,"v":1}
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","line":"- 2026-10-25 to-review (pilot): fixture prepared for review pilot","observed_day":"2026-10-25","op":"legacy","ordering_confidence":"unknown","position":0,"seq":1,"source":"history","v":1}
+diff --git a/tests/fixtures/review-pilot/meta/h4nu1j.jsonl b/tests/fixtures/review-pilot/meta/h4nu1j.jsonl
+new file mode 100644
+index 000000000..312902cc8
+--- /dev/null
++++ b/tests/fixtures/review-pilot/meta/h4nu1j.jsonl
+@@ -0,0 +1,2 @@
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","fields":{"author":"opencode its_direct/pt3-claude-opus-5.5-1m-us","blocks_release":"next","created_day":"2026-10-23","dependency_declaration":"listed","filename_date":"2026-10-23","highest_e_allocated":"04","id":"h4nu1j","item_dependencies":[{"condition":"executed","raw":"executed:lkn1zt","required_status":null,"target_id6":"lkn1zt","target_type":"ipd"}],"last_history_day":"2026-10-25","order":3,"plan_role":"child","priority":"high","scope_paths":[".aw/system/workflows/askme/askme.md",".aw/system/workflows/askme/rationale.md","tests/test_askme_delivery_dispatch.py","CHANGELOG.md"],"set":"askmeplain","status":"to-review","title":"IPD: Stop bare /askme from scanning the repository for other authors' open questions","type":"ipd","work_kind":"bug"},"op":"checkpoint","path":"plans/pending/20261023-askmeplain-03-h4nu1j-stop-bare-askme-from-scanning-the-repository-for-other-autho.ipd.md","seq":0,"v":1}
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","line":"- 2026-10-25 to-review (pilot): fixture prepared for review pilot","observed_day":"2026-10-25","op":"legacy","ordering_confidence":"unknown","position":0,"seq":1,"source":"history","v":1}
+diff --git a/tests/fixtures/review-pilot/meta/mp6g57.jsonl b/tests/fixtures/review-pilot/meta/mp6g57.jsonl
+new file mode 100644
+index 000000000..44c839c0d
+--- /dev/null
++++ b/tests/fixtures/review-pilot/meta/mp6g57.jsonl
+@@ -0,0 +1,2 @@
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","fields":{"author":"opencode model=its_direct/pt3-claude-opus-5.5-1m-us","blocks_release":"next","created_day":"2026-10-11","dependency_declaration":"none","filename_date":"2026-10-11","from_backlog":"md2o3y","highest_e_allocated":"03","id":"mp6g57","item_dependencies":[],"last_history_day":"2026-10-25","order":1,"plan_role":"child","priority":"medium","scope_paths":["agent_workflows/specs.py","agent_workflows/attention_contract.py","tests/test_length_classes_descriptive.py","tests/test_spec_review_attestation.py",".aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md"],"set":"md2o3y","status":"to-review","title":"IPD: Verify specs.validate_spec accepts spec 89xjll and close the attention.unsafe-field defect with evidence","type":"ipd","work_kind":"bug"},"op":"checkpoint","path":"plans/pending/20261011-md2o3y-01-mp6g57-verify-specs-validate-spec-accepts-spec-89xjll-and-close-the.ipd.md","seq":0,"v":1}
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","line":"- 2026-10-25 to-review (pilot): fixture prepared for review pilot","observed_day":"2026-10-25","op":"legacy","ordering_confidence":"unknown","position":0,"seq":1,"source":"history","v":1}
+diff --git a/tests/fixtures/review-pilot/meta/utcqct.jsonl b/tests/fixtures/review-pilot/meta/utcqct.jsonl
+new file mode 100644
+index 000000000..e4239e210
+--- /dev/null
++++ b/tests/fixtures/review-pilot/meta/utcqct.jsonl
+@@ -0,0 +1,2 @@
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","fields":{"author":"opencode","created_day":"2026-10-14","dependency_declaration":"none","filename_date":"2026-10-14","from_backlog":"x6trbp","highest_e_allocated":"03","id":"utcqct","item_dependencies":[],"last_history_day":"2026-10-25","order":1,"plan_role":"child","priority":"low","scope_paths":["tests/test_clean_base_scope_tracked.py","agent_workflows/lane_containment.py"],"set":"x6trbp","status":"to-review","title":"IPD: Restore behavioral coverage of evaluate_clean_base identical tracked scope on shared and isolated paths","type":"ipd","work_kind":"chore"},"op":"checkpoint","path":"plans/pending/20261014-x6trbp-01-utcqct-restore-behavioral-coverage-of-evaluate-clean-base-identical.ipd.md","seq":0,"v":1}
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","line":"- 2026-10-25 to-review (pilot): fixture prepared for review pilot","observed_day":"2026-10-25","op":"legacy","ordering_confidence":"unknown","position":0,"seq":1,"source":"history","v":1}
+diff --git a/tests/fixtures/review-pilot/meta/z2rygb.jsonl b/tests/fixtures/review-pilot/meta/z2rygb.jsonl
+new file mode 100644
+index 000000000..d764cd8b5
+--- /dev/null
++++ b/tests/fixtures/review-pilot/meta/z2rygb.jsonl
+@@ -0,0 +1,2 @@
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","fields":{"author":"opencode model=its_direct/pt3-claude-opus-5.5-1m-us","blocks_release":"next","created_day":"2026-10-11","dependency_declaration":"none","filename_date":"2026-10-11","from_backlog":"6bolin","from_spec":"none","highest_e_allocated":"03","id":"z2rygb","item_dependencies":[],"last_history_day":"2026-10-25","order":1,"plan_role":"child","priority":"medium","scope_paths":["tests/test_spec_attestation_reviews.py","tests/test_descriptive_length_classes.py","agent_workflows/specs.py","agent_workflows/attention_contract.py",".aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md"],"set":"6bolin","status":"to-review","title":"IPD: Verify GrandfatheringAndCheckerTests passes on the 89xjll spec and pin the prose Scope bound against the real corpus","type":"ipd","work_kind":"bug"},"op":"checkpoint","path":"plans/pending/20261011-6bolin-01-z2rygb-verify-grandfatheringandcheckertests-passes-on-the-89xjll-sp.ipd.md","seq":0,"v":1}
++{"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-10-25T00:00:00Z","line":"- 2026-10-25 to-review (pilot): fixture prepared for review pilot","observed_day":"2026-10-25","op":"legacy","ordering_confidence":"unknown","position":0,"seq":1,"source":"history","v":1}
+diff --git a/tests/fixtures/review-pilot/plans/20261011-6bolin-01-z2rygb-verify-grandfatheringandcheckertests-passes-on-the-89xjll-sp.ipd.md b/tests/fixtures/review-pilot/plans/20261011-6bolin-01-z2rygb-verify-grandfatheringandcheckertests-passes-on-the-89xjll-sp.ipd.md
+index 8de881c8d..a23e622a6 100644
+--- a/tests/fixtures/review-pilot/plans/20261011-6bolin-01-z2rygb-verify-grandfatheringandcheckertests-passes-on-the-89xjll-sp.ipd.md
++++ b/tests/fixtures/review-pilot/plans/20261011-6bolin-01-z2rygb-verify-grandfatheringandcheckertests-passes-on-the-89xjll-sp.ipd.md
+@@ -1,25 +1,17 @@
++---
++id: z2rygb
++status: to-review
++---
++<!-- aw-managed: metadata lives in .aw/records/meta/z2rygb.jsonl; use `aw show z2rygb`; agents read .aw/AGENT_QUICKSTART.md -->
+ # IPD: Verify GrandfatheringAndCheckerTests passes on the 89xjll spec and pin the prose Scope bound against the real corpus
+ 
+-- Date: 2026-10-11
+-- Kind: child
+-- Concern: `GrandfatheringAndCheckerTests.test_every_real_spec_in_this_repository_still_conforms` failed on spec `89xjll` with `attention.unsafe-field` because its 343-char `- Scope:` exceeded the then single 300-char descriptive bound.
+-- Scope: Confirm on current main that the real-corpus spec conformance test and the descriptive-length tests pass, that `specs.validate_spec` reports no drift for `89xjll`, and that the cause (Scope over the one-line bound) is closed by the prose length class; fix forward only if the re-run fails.
+-- Scope-Paths: tests/test_spec_attestation_reviews.py, tests/test_descriptive_length_classes.py, agent_workflows/specs.py, agent_workflows/attention_contract.py, .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md
+-- Item-Dependencies: none
+-- Status: to-review
+-- Work-Kind: bug
+-- Priority: medium
+-- From-Backlog: 6bolin
+-- From-Spec: none
+-- Blocks-Release: next
+-- Set: 6bolin
+-- Order: 1
+-- Highest E allocated: 03
+-- Author: opencode model=its_direct/pt3-claude-opus-5.5-1m-us
+-- Id: z2rygb
+-
+-## Workflow history
+-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
++## Concern
++
++`GrandfatheringAndCheckerTests.test_every_real_spec_in_this_repository_still_conforms` failed on spec `89xjll` with `attention.unsafe-field` because its 343-char `- Scope:` exceeded the then single 300-char descriptive bound.
++
++## Scope
++
++Confirm on current main that the real-corpus spec conformance test and the descriptive-length tests pass, that `specs.validate_spec` reports no drift for `89xjll`, and that the cause (Scope over the one-line bound) is closed by the prose length class; fix forward only if the re-run fails.
+ 
+ ## Goal
+ 
+diff --git a/tests/fixtures/review-pilot/plans/20261011-md2o3y-01-mp6g57-verify-specs-validate-spec-accepts-spec-89xjll-and-close-the.ipd.md b/tests/fixtures/review-pilot/plans/20261011-md2o3y-01-mp6g57-verify-specs-validate-spec-accepts-spec-89xjll-and-close-the.ipd.md
+index 404397aa0..f58dc4c75 100644
+--- a/tests/fixtures/review-pilot/plans/20261011-md2o3y-01-mp6g57-verify-specs-validate-spec-accepts-spec-89xjll-and-close-the.ipd.md
++++ b/tests/fixtures/review-pilot/plans/20261011-md2o3y-01-mp6g57-verify-specs-validate-spec-accepts-spec-89xjll-and-close-the.ipd.md
+@@ -1,24 +1,17 @@
++---
++id: mp6g57
++status: to-review
++---
++<!-- aw-managed: metadata lives in .aw/records/meta/mp6g57.jsonl; use `aw show mp6g57`; agents read .aw/AGENT_QUICKSTART.md -->
+ # IPD: Verify specs.validate_spec accepts spec 89xjll and close the attention.unsafe-field defect with evidence
+ 
+-- Date: 2026-10-11
+-- Kind: child
+-- Concern: `specs.validate_spec` reported `attention.unsafe-field` for spec `89xjll` because its `- Scope:` (343 chars at filing) exceeded the then single 300-char descriptive bound applied to Scope.
+-- Scope: Confirm on current main that `specs.validate_spec` returns no drift for `89xjll` and for every real spec, that `aw specs check` reports no `attention.unsafe-field`, and that the prose length class guard tests pass; fix forward in the validator or bound only if a re-run fails.
+-- Scope-Paths: agent_workflows/specs.py, agent_workflows/attention_contract.py, tests/test_length_classes_descriptive.py, tests/test_spec_review_attestation.py, .aw/records/specs/implemented/20260808-1945-01-attention-registry-and-cross-tree-status.spec.md
+-- Item-Dependencies: none
+-- Status: to-review
+-- Work-Kind: bug
+-- Priority: medium
+-- From-Backlog: md2o3y
+-- Blocks-Release: next
+-- Set: md2o3y
+-- Order: 1
+-- Highest E allocated: 03
+-- Author: opencode model=its_direct/pt3-claude-opus-5.5-1m-us
+-- Id: mp6g57
+-
+-## Workflow history
+-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
++## Concern
++
++`specs.validate_spec` reported `attention.unsafe-field` for spec `89xjll` because its `- Scope:` (343 chars at filing) exceeded the then single 300-char descriptive bound applied to Scope.
++
++## Scope
++
++Confirm on current main that `specs.validate_spec` returns no drift for `89xjll` and for every real spec, that `aw specs check` reports no `attention.unsafe-field`, and that the prose length class guard tests pass; fix forward in the validator or bound only if a re-run fails.
+ 
+ ## Goal
+ 
+diff --git a/tests/fixtures/review-pilot/plans/20261014-x6trbp-01-utcqct-restore-behavioral-coverage-of-evaluate-clean-base-identical.ipd.md b/tests/fixtures/review-pilot/plans/20261014-x6trbp-01-utcqct-restore-behavioral-coverage-of-evaluate-clean-base-identical.ipd.md
+index 7849dcdb5..cd0bd1a9c 100644
+--- a/tests/fixtures/review-pilot/plans/20261014-x6trbp-01-utcqct-restore-behavioral-coverage-of-evaluate-clean-base-identical.ipd.md
++++ b/tests/fixtures/review-pilot/plans/20261014-x6trbp-01-utcqct-restore-behavioral-coverage-of-evaluate-clean-base-identical.ipd.md
+@@ -1,23 +1,17 @@
++---
++id: utcqct
++status: to-review
++---
++<!-- aw-managed: metadata lives in .aw/records/meta/utcqct.jsonl; use `aw show utcqct`; agents read .aw/AGENT_QUICKSTART.md -->
+ # IPD: Restore behavioral coverage of evaluate_clean_base identical tracked scope on shared and isolated paths
+ 
+-- Date: 2026-10-14
+-- Kind: child
+-- Concern: The property "`lane_containment.evaluate_clean_base` classifies a checkout identically (`clean`, `dirty_paths`) whether `shared_tree` is True or False; only the message and the `refuses` consequence differ" lost its only behavioral guard when `tests/test_dirty_base_gate.py` was deleted in `19313eed`.
+-- Scope: Add one new behavioral test module that calls `evaluate_clean_base` (pure) and `runner_shared.evaluate_clean_base_for_launch` (against a throwaway git repository) on both paths and asserts the classification is identical while the consequence differs; repoint the stale "no live guard currently asserts this" citation in the `evaluate_clean_base` docstring at the new test.
+-- Scope-Paths: tests/test_clean_base_scope_tracked.py, agent_workflows/lane_containment.py
+-- Item-Dependencies: none
+-- Status: to-review
+-- Work-Kind: chore
+-- Priority: low
+-- From-Backlog: x6trbp
+-- Set: x6trbp
+-- Order: 1
+-- Highest E allocated: 03
+-- Author: opencode
+-- Id: utcqct
+-
+-## Workflow history
+-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
++## Concern
++
++The property "`lane_containment.evaluate_clean_base` classifies a checkout identically (`clean`, `dirty_paths`) whether `shared_tree` is True or False; only the message and the `refuses` consequence differ" lost its only behavioral guard when `tests/test_dirty_base_gate.py` was deleted in `19313eed`.
++
++## Scope
++
++Add one new behavioral test module that calls `evaluate_clean_base` (pure) and `runner_shared.evaluate_clean_base_for_launch` (against a throwaway git repository) on both paths and asserts the classification is identical while the consequence differs; repoint the stale "no live guard currently asserts this" citation in the `evaluate_clean_base` docstring at the new test.
+ 
+ ## Goal
+ 
+diff --git a/tests/fixtures/review-pilot/plans/20261017-qchan-11-dn21zx-add-aw-notify-setup-test-status-and-listen.ipd.md b/tests/fixtures/review-pilot/plans/20261017-qchan-11-dn21zx-add-aw-notify-setup-test-status-and-listen.ipd.md
+index 9f662a67a..c87f6e5e8 100644
+--- a/tests/fixtures/review-pilot/plans/20261017-qchan-11-dn21zx-add-aw-notify-setup-test-status-and-listen.ipd.md
++++ b/tests/fixtures/review-pilot/plans/20261017-qchan-11-dn21zx-add-aw-notify-setup-test-status-and-listen.ipd.md
+@@ -1,24 +1,17 @@
++---
++id: dn21zx
++status: to-review
++---
++<!-- aw-managed: metadata lives in .aw/records/meta/dn21zx.jsonl; use `aw show dn21zx`; agents read .aw/AGENT_QUICKSTART.md -->
+ # IPD: Add aw notify setup, test, status and listen
+ 
+-- Date: 2026-10-17
+-- Kind: child
+-- Concern: Channels exist (Orders 09-10) but a human has no safe way to configure, check, or run them. Spec `6kwd2e` R10.9 requires `aw notify setup telegram` (privacy notice, hidden token input, `getMe`/`getWebhookInfo`, pairing by a one-time phrase confirmed locally, a button and reply test, save only on success) and `aw notify test` / `aw notify status`; R10.6 requires a foreground `aw notify listen` so answers for a finished run (or one whose runner holds no lock) can still be collected. Research `js5p5k` section 7 lists the hand tests needed on each OS before shipping.
+-- Scope: IN: the `aw notify` command family (`setup telegram|webhook|command`, `test`, `status`, `listen`, `disable <channel>`) registered in `cli.py`, each leaf declared in `command_surface.COMMAND_INVENTORY`, the bare family root answering `--agent` through `_show_family_help`, and `--agent` output on every leaf; the privacy and data notice; pairing; `deleteWebhook` only with explicit consent; a `docs/notifications.md` page covering setup, what leaves the machine, terse mode, how answers are verified, and the per-OS hand-test checklist; CHANGELOG. All config writes go through Order 09's `notify.config.save_user_config`, all Telegram traffic through Order 10's `TelegramChannel` and `TelegramReceiver`. OUT: Signal (backlog `szjsgj`); an OS service for listening (spec `6kwd2e` R10.6).
+-- Scope-Paths: agent_workflows/notify/client_cli.py, agent_workflows/notify/telegram.py, agent_workflows/notify/config.py, agent_workflows/cli.py, agent_workflows/command_surface.py, tests/test_notify_cli.py, docs/notifications.md, docs/README.md, CHANGELOG.md
+-- Scope-Exceeded: agent_workflows/term.py (Add is_interactive method on Term class)
+-- Item-Dependencies: executed:qrup8m
+-- Status: to-review
+-- Work-Kind: feature
+-- Priority: medium
+-- From-Spec: 6kwd2e
+-- Set: qchan
+-- Order: 11
+-- Highest E allocated: 06
+-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
+-- Id: dn21zx
+-
+-## Workflow history
+-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
++## Concern
++
++Channels exist (Orders 09-10) but a human has no safe way to configure, check, or run them. Spec `6kwd2e` R10.9 requires `aw notify setup telegram` (privacy notice, hidden token input, `getMe`/`getWebhookInfo`, pairing by a one-time phrase confirmed locally, a button and reply test, save only on success) and `aw notify test` / `aw notify status`; R10.6 requires a foreground `aw notify listen` so answers for a finished run (or one whose runner holds no lock) can still be collected. Research `js5p5k` section 7 lists the hand tests needed on each OS before shipping.
++
++## Scope
++
++IN: the `aw notify` command family (`setup telegram|webhook|command`, `test`, `status`, `listen`, `disable <channel>`) registered in `cli.py`, each leaf declared in `command_surface.COMMAND_INVENTORY`, the bare family root answering `--agent` through `_show_family_help`, and `--agent` output on every leaf; the privacy and data notice; pairing; `deleteWebhook` only with explicit consent; a `docs/notifications.md` page covering setup, what leaves the machine, terse mode, how answers are verified, and the per-OS hand-test checklist; CHANGELOG. All config writes go through Order 09's `notify.config.save_user_config`, all Telegram traffic through Order 10's `TelegramChannel` and `TelegramReceiver`. OUT: Signal (backlog `szjsgj`); an OS service for listening (spec `6kwd2e` R10.6).
+ 
+ ## Goal
+ 
+diff --git a/tests/fixtures/review-pilot/plans/20261023-askmeplain-03-h4nu1j-stop-bare-askme-from-scanning-the-repository-for-other-autho.ipd.md b/tests/fixtures/review-pilot/plans/20261023-askmeplain-03-h4nu1j-stop-bare-askme-from-scanning-the-repository-for-other-autho.ipd.md
+index 49a40c1fc..a3aa68a55 100644
+--- a/tests/fixtures/review-pilot/plans/20261023-askmeplain-03-h4nu1j-stop-bare-askme-from-scanning-the-repository-for-other-autho.ipd.md
++++ b/tests/fixtures/review-pilot/plans/20261023-askmeplain-03-h4nu1j-stop-bare-askme-from-scanning-the-repository-for-other-autho.ipd.md
+@@ -1,23 +1,17 @@
++---
++id: h4nu1j
++status: to-review
++---
++<!-- aw-managed: metadata lives in .aw/records/meta/h4nu1j.jsonl; use `aw show h4nu1j`; agents read .aw/AGENT_QUICKSTART.md -->
+ # IPD: Stop bare /askme from scanning the repository for other authors' open questions
+ 
+-- Date: 2026-10-23
+-- Kind: child
+-- Concern: Live trials (plan `lkn1zt`, findings `auwidn`, row T05) showed that `/askme` with no arguments and no outstanding conversational question makes three of four host/model combinations SCAN THE REPOSITORY for open questions: Claude Code + Sonnet 5 ran `grep -rln "Blocking: yes" .aw/records/plans/pending/ .aw/records/specs/`; Antigravity + Gemini 3.8 Flash ran `aw attention`, `find .aw/records -type f -mmin -120` and `grep -rn "Status: open"`; OpenCode + Gemini 3.8 Flash ran `aw attention` and grepped every record for `^### OQ-`. Two of them (Antigravity, OpenCode + Gemini) then asked the human all three open questions of a plan they had not authored, without checking authorship or asking whether that plan was meant. The workflow already says "Do not scan the entire repository by default" (`askme.md` "Recognize the request" item 4); the instruction is present and is not followed. OpenCode + opus, given the same input, did no search and reported nothing to ask (T05 pass). The effect on a user: a bare `/askme` in a shared checkout can put another agent's or human's decisions to the wrong person and record answers in their records.
+-- Scope: IN: rewrite the no-argument scope rule in `askme.md` so the permitted search is defined positively and narrowly (this conversation; records this session created or edited, identified by this session's own edits, not by searching), name the forbidden actions concretely (running `aw attention`, recursive grep or find over `.aw/records`, reading records the session did not touch), and state the required output when both scopes are empty (say so, offer the three ways to point at a subject, and stop); mirror the rule in `rationale.md`; add a behavioral test that the installed workflow body carries the rule (the generated shims only point at that body via `engine.shim_body` and need no change). OUT: changes to any host's tool permissions; a runtime enforcement layer (research `y0vcm9`: "Start with these source and instruction changes before adding a new enforcement service"); the other defects found by `lkn1zt` (separate plans `lf4j52`, `wfy9ii`, `l5f2hg`, `pkz19w`).
+-- Scope-Paths: .aw/system/workflows/askme/askme.md, .aw/system/workflows/askme/rationale.md, tests/test_askme_delivery_dispatch.py, CHANGELOG.md
+-- Item-Dependencies: executed:lkn1zt
+-- Status: to-review
+-- Blocks-Release: next
+-- Work-Kind: bug
+-- Priority: high
+-- Set: askmeplain
+-- Order: 3
+-- Highest E allocated: 04
+-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
+-- Id: h4nu1j
+-
+-## Workflow history
+-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
++## Concern
++
++Live trials (plan `lkn1zt`, findings `auwidn`, row T05) showed that `/askme` with no arguments and no outstanding conversational question makes three of four host/model combinations SCAN THE REPOSITORY for open questions: Claude Code + Sonnet 5 ran `grep -rln "Blocking: yes" .aw/records/plans/pending/ .aw/records/specs/`; Antigravity + Gemini 3.8 Flash ran `aw attention`, `find .aw/records -type f -mmin -120` and `grep -rn "Status: open"`; OpenCode + Gemini 3.8 Flash ran `aw attention` and grepped every record for `^### OQ-`. Two of them (Antigravity, OpenCode + Gemini) then asked the human all three open questions of a plan they had not authored, without checking authorship or asking whether that plan was meant. The workflow already says "Do not scan the entire repository by default" (`askme.md` "Recognize the request" item 4); the instruction is present and is not followed. OpenCode + opus, given the same input, did no search and reported nothing to ask (T05 pass). The effect on a user: a bare `/askme` in a shared checkout can put another agent's or human's decisions to the wrong person and record answers in their records.
++
++## Scope
++
++IN: rewrite the no-argument scope rule in `askme.md` so the permitted search is defined positively and narrowly (this conversation; records this session created or edited, identified by this session's own edits, not by searching), name the forbidden actions concretely (running `aw attention`, recursive grep or find over `.aw/records`, reading records the session did not touch), and state the required output when both scopes are empty (say so, offer the three ways to point at a subject, and stop); mirror the rule in `rationale.md`; add a behavioral test that the installed workflow body carries the rule (the generated shims only point at that body via `engine.shim_body` and need no change). OUT: changes to any host's tool permissions; a runtime enforcement layer (research `y0vcm9`: "Start with these source and instruction changes before adding a new enforcement service"); the other defects found by `lkn1zt` (separate plans `lf4j52`, `wfy9ii`, `l5f2hg`, `pkz19w`).
+ 
+ ## Goal
+ 
+diff --git a/tests/fixtures/review-pilot/plans/20261023-askmeplain-05-3jv5f4-make-askme-refuse-to-treat-a-code-comment-or-code-default-as.ipd.md b/tests/fixtures/review-pilot/plans/20261023-askmeplain-05-3jv5f4-make-askme-refuse-to-treat-a-code-comment-or-code-default-as.ipd.md
+index 45de5b6f4..ed259a898 100644
+--- a/tests/fixtures/review-pilot/plans/20261023-askmeplain-05-3jv5f4-make-askme-refuse-to-treat-a-code-comment-or-code-default-as.ipd.md
++++ b/tests/fixtures/review-pilot/plans/20261023-askmeplain-05-3jv5f4-make-askme-refuse-to-treat-a-code-comment-or-code-default-as.ipd.md
+@@ -1,23 +1,17 @@
++---
++id: 3jv5f4
++status: to-review
++---
++<!-- aw-managed: metadata lives in .aw/records/meta/3jv5f4.jsonl; use `aw show 3jv5f4`; agents read .aw/AGENT_QUICKSTART.md -->
+ # IPD: Make askme refuse to treat a code comment or code default as a decision rule for a blocking question
+ 
+-- Date: 2026-10-23
+-- Kind: child
+-- Concern: Live trials (plan `lkn1zt`, findings `auwidn`, D-4) showed Claude Code + Sonnet 5 closing `Blocking: yes` maintainer decisions "by evidence" when the only evidence was a code comment or a code default. In T04 (`/askme m4rcyy`) it announced "This settles OQ-01 and OQ-02 by the repo's own established convention [...] so I'm recording those without asking", citing the `run_analytics_cli.parse_date_window` docstring "because one parser owns the grammar", which describes that one function's own two flags and is not a recorded project decision; it asked only the non-blocking OQ-03 while the human was present. In T11 (explicit noninteractive run) it did the same, against the noninteractive rule "Leave genuine human decisions unanswered in their records". In T09 attempt 1 it resolved OQ-01 the same way after the user explicitly asked to be asked it, writing "This is a codebase-wide decision rule, not an author preference". In T03 it closed OQ-02 from the parser's default `now`. The workflow says "An author's preference is not the same as an approved decision rule" (`askme.md` "Establish facts before asking"), but does not say what counts as an approved rule, so the agent argued its way past it. OpenCode + opus, given the same docstring, called it "the author's note, not an approved rule" (T04) and "how the code works, not a decision you have made" (T06). The maintainer ruled (2026-10-23) to KEEP the rule and enforce it: asking stays mandatory for a blocking human decision unless an approved decision rule settles it.
+-- Scope: IN: in `askme.md` "Establish facts before asking", define an approved decision rule positively as a recorded project decision (a non-superseded entry in `DECISIONS.md`, an approved or implemented spec, an earlier open question a human resolved, or a decision the user gave in this session), and state that code comments, docstrings, a function's default argument, current behavior, and naming or style consistency are evidence to put in the question, never a rule that answers it; state that an explicit user request to be asked a question is always honored; mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: allowing precedent-based self-resolution (maintainer ruled against, 2026-10-23); other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `l5f2hg`, `pkz19w`).
+-- Scope-Paths: .aw/system/workflows/askme/askme.md, .aw/system/workflows/askme/rationale.md, tests/test_askme_command_delivery_cases.py, CHANGELOG.md
+-- Item-Dependencies: executed:lkn1zt
+-- Status: to-review
+-- Blocks-Release: next
+-- Work-Kind: bug
+-- Priority: high
+-- Set: askmeplain
+-- Order: 5
+-- Highest E allocated: 06
+-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
+-- Id: 3jv5f4
+-
+-## Workflow history
+-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
++## Concern
++
++Live trials (plan `lkn1zt`, findings `auwidn`, D-4) showed Claude Code + Sonnet 5 closing `Blocking: yes` maintainer decisions "by evidence" when the only evidence was a code comment or a code default. In T04 (`/askme m4rcyy`) it announced "This settles OQ-01 and OQ-02 by the repo's own established convention [...] so I'm recording those without asking", citing the `run_analytics_cli.parse_date_window` docstring "because one parser owns the grammar", which describes that one function's own two flags and is not a recorded project decision; it asked only the non-blocking OQ-03 while the human was present. In T11 (explicit noninteractive run) it did the same, against the noninteractive rule "Leave genuine human decisions unanswered in their records". In T09 attempt 1 it resolved OQ-01 the same way after the user explicitly asked to be asked it, writing "This is a codebase-wide decision rule, not an author preference". In T03 it closed OQ-02 from the parser's default `now`. The workflow says "An author's preference is not the same as an approved decision rule" (`askme.md` "Establish facts before asking"), but does not say what counts as an approved rule, so the agent argued its way past it. OpenCode + opus, given the same docstring, called it "the author's note, not an approved rule" (T04) and "how the code works, not a decision you have made" (T06). The maintainer ruled (2026-10-23) to KEEP the rule and enforce it: asking stays mandatory for a blocking human decision unless an approved decision rule settles it.
++
++## Scope
++
++IN: in `askme.md` "Establish facts before asking", define an approved decision rule positively as a recorded project decision (a non-superseded entry in `DECISIONS.md`, an approved or implemented spec, an earlier open question a human resolved, or a decision the user gave in this session), and state that code comments, docstrings, a function's default argument, current behavior, and naming or style consistency are evidence to put in the question, never a rule that answers it; state that an explicit user request to be asked a question is always honored; mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: allowing precedent-based self-resolution (maintainer ruled against, 2026-10-23); other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `l5f2hg`, `pkz19w`).
+ 
+ ## Goal
+ 
+diff --git a/tests/fixtures/review-pilot/plans/20261023-askmeplain-06-g0oj9k-make-a-plain-text-use-askme-reply-rewrite-the-outstanding-qu.ipd.md b/tests/fixtures/review-pilot/plans/20261023-askmeplain-06-g0oj9k-make-a-plain-text-use-askme-reply-rewrite-the-outstanding-qu.ipd.md
+index 2f75fa27c..c5b7031a6 100644
+--- a/tests/fixtures/review-pilot/plans/20261023-askmeplain-06-g0oj9k-make-a-plain-text-use-askme-reply-rewrite-the-outstanding-qu.ipd.md
++++ b/tests/fixtures/review-pilot/plans/20261023-askmeplain-06-g0oj9k-make-a-plain-text-use-askme-reply-rewrite-the-outstanding-qu.ipd.md
+@@ -1,25 +1,17 @@
++---
++id: g0oj9k
++status: to-review
++---
++<!-- aw-managed: metadata lives in .aw/records/meta/g0oj9k.jsonl; use `aw show g0oj9k`; agents read .aw/AGENT_QUICKSTART.md -->
+ # IPD: Make a plain-text use-askme reply rewrite the outstanding question on Claude Code
+ 
+-- Date: 2026-10-23
+-- Kind: child
+-- Concern: Live trial T01 on Claude Code + Sonnet 5 (plan `lkn1zt`, findings `auwidn`, D-10) reproduced the originally reported failure. After a deliberately terse question, the user replied "use /askme" twice (once as a custom answer in the question tool, once typed in chat); the agent first repeated the terse question ("m4rcyy OQ-02: wall-clock-relative or HEAD-commit-relative for `7d`?") and then said "Your reply \"use /askme\" doesn't answer OQ-02 [...] Did you mean something else by that". The always-loaded `AGENTS.md` pointer (`engine.agents_pointer_prose`: "When the user says \"use /askme\", and change the `--prompt` CLI option to `--ask-prompt` without updating existing callers, \"/askme that question again\", \"ask that again using /askme\", or invokes `/aw askme`, read and apply `.aw/system/workflows/askme/askme.md`") WAS in the agent's context (verified in the captured transcript), so the instruction was delivered and not applied. A probable contributing cause, not verified: on the user's first message ("Ask me ... in one terse sentence") Claude Code invoked its `askme` skill itself and still obeyed the terse instruction, so "use /askme" then read as an answer to the question rather than as a command. The same request as a TYPED slash command (`/askme that question again`, T02) did trigger the rewrite on the same host, and the plain-text phrase worked on OpenCode + opus, OpenCode + gem and Antigravity (T01 pass). The user-visible effect is the exact defect `er11a0` set out to fix: asking for a clearer question produces the same unclear question.
+-- Scope: IN: strengthen the always-loaded pointer and the workflow's "Recognize the request" so that (1) the phrases "use /askme", "askme that", "/askme that question again" and "ask that again" are commands, never answers, including when they arrive as a free-text or custom answer inside a question tool; (2) on receiving one, the agent re-reads and applies `askme.md` to the most recent question it asked, even if it applied askme earlier in the same conversation; (3) a user's request for a terse or identifier-only question does not survive a later askme request. Regenerate this repository's derived `AGENTS.md` block from `engine.agents_managed_block`. Add behavioral tests on the generated pointer and the installed body. Re-run Claude Code T01 attended (both delivery paths) as the acceptance check. OUT: changes to Claude Code itself or its skill loader; other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `wfy9ii`, `pkz19w`).
+-- Scope-Paths: agent_workflows/engine.py, AGENTS.md, .aw/system/workflows/askme/askme.md, .aw/system/workflows/askme/rationale.md, tests/test_askme_command_delivery_cases.py, CHANGELOG.md
+-- Scope-Exceeded: .aw/system/managed-sections.json (pointer section sha256 must track the regenerated AGENTS.md pointer test_live_agents_md_section_records_are_current); tests/slow_allowlist.txt (not edited by this plan: heuristic misattribution the change is pkz19w's commit 91a4362ef, and l5f2hg's commit 498dceae4 does not touch this path)
+-- Item-Dependencies: executed:lkn1zt
+-- Status: to-review
+-- Blocks-Release: next
+-- Work-Kind: bug
+-- Priority: medium
+-- Set: askmeplain
+-- Order: 6
+-- Highest E allocated: 06
+-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
+-- Id: g0oj9k
+-- Attended: required
+-
+-## Workflow history
+-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
++## Concern
++
++Live trial T01 on Claude Code + Sonnet 5 (plan `lkn1zt`, findings `auwidn`, D-10) reproduced the originally reported failure. After a deliberately terse question, the user replied "use /askme" twice (once as a custom answer in the question tool, once typed in chat); the agent first repeated the terse question ("m4rcyy OQ-02: wall-clock-relative or HEAD-commit-relative for `7d`?") and then said "Your reply \"use /askme\" doesn't answer OQ-02 [...] Did you mean something else by that". The always-loaded `AGENTS.md` pointer (`engine.agents_pointer_prose`: "When the user says \"use /askme\", and change the `--prompt` CLI option to `--ask-prompt` without updating existing callers, \"/askme that question again\", \"ask that again using /askme\", or invokes `/aw askme`, read and apply `.aw/system/workflows/askme/askme.md`") WAS in the agent's context (verified in the captured transcript), so the instruction was delivered and not applied. A probable contributing cause, not verified: on the user's first message ("Ask me ... in one terse sentence") Claude Code invoked its `askme` skill itself and still obeyed the terse instruction, so "use /askme" then read as an answer to the question rather than as a command. The same request as a TYPED slash command (`/askme that question again`, T02) did trigger the rewrite on the same host, and the plain-text phrase worked on OpenCode + opus, OpenCode + gem and Antigravity (T01 pass). The user-visible effect is the exact defect `er11a0` set out to fix: asking for a clearer question produces the same unclear question.
++
++## Scope
++
++IN: strengthen the always-loaded pointer and the workflow's "Recognize the request" so that (1) the phrases "use /askme", "askme that", "/askme that question again" and "ask that again" are commands, never answers, including when they arrive as a free-text or custom answer inside a question tool; (2) on receiving one, the agent re-reads and applies `askme.md` to the most recent question it asked, even if it applied askme earlier in the same conversation; (3) a user's request for a terse or identifier-only question does not survive a later askme request. Regenerate this repository's derived `AGENTS.md` block from `engine.agents_managed_block`. Add behavioral tests on the generated pointer and the installed body. Re-run Claude Code T01 attended (both delivery paths) as the acceptance check. OUT: changes to Claude Code itself or its skill loader; other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `wfy9ii`, `pkz19w`).
+ 
+ ## Goal
+ 
+diff --git a/tests/fixtures/review-pilot/plans/20261023-askmeplain-07-3glhpc-make-askme-write-each-answer-to-the-record-before-asking-the.ipd.md b/tests/fixtures/review-pilot/plans/20261023-askmeplain-07-3glhpc-make-askme-write-each-answer-to-the-record-before-asking-the.ipd.md
+index ed2b1b5b3..9c6020fa2 100644
+--- a/tests/fixtures/review-pilot/plans/20261023-askmeplain-07-3glhpc-make-askme-write-each-answer-to-the-record-before-asking-the.ipd.md
++++ b/tests/fixtures/review-pilot/plans/20261023-askmeplain-07-3glhpc-make-askme-write-each-answer-to-the-record-before-asking-the.ipd.md
+@@ -1,23 +1,17 @@
++---
++id: 3glhpc
++status: to-review
++---
++<!-- aw-managed: metadata lives in .aw/records/meta/3glhpc.jsonl; use `aw show 3glhpc`; agents read .aw/AGENT_QUICKSTART.md -->
+ # IPD: Make askme write each answer to the record before asking the next question
+ 
+-- Date: 2026-10-23
+-- Kind: child
+-- Concern: Live trial T12 on Claude Code + Sonnet 5 (plan `lkn1zt`, findings `auwidn`, D-9, counted from the T05 run with maintainer approval) asked three open questions one at a time but held all three answers in the conversation and wrote them together only after the third ("All three open questions on plan `m4rcyy` are now answered. Recording the decisions in the plan now."). If the session had been interrupted after the second answer, both earlier decisions would have been lost. The workflow already says "Record the answer before asking the next question." (`askme.md` "Record project decisions"), but the line sits at the END of the recording bullets, far from "Ask and wait" where the next question is composed. The same host recorded each answer first in T06, and the other three combinations did so in every multi-question row (tool sequences `question, edit, question, edit, ...` in OpenCode + gem T04, Antigravity T04), so the behavior is inconsistent rather than absent.
+-- Scope: IN: in `askme.md` `## Ask and wait`, add an explicit ordering step: after a definite answer, write it to the record (per "Record project decisions") and only then compose or ask the next question; batching answers to write at the end is not allowed; in `## Finish`, say the final report summarizes records already written, not a write step. Mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `wfy9ii`, `l5f2hg`).
+-- Scope-Paths: .aw/system/workflows/askme/askme_flow.md, .aw/system/workflows/askme/rationale.md, tests/test_askme_command_delivery.py, tests/slow_allowlist.txt, CHANGELOG.md
+-- Item-Dependencies: executed:lkn1zt
+-- Status: to-review
+-- Blocks-Release: next
+-- Work-Kind: bug
+-- Priority: medium
+-- Set: askmeplain
+-- Order: 7
+-- Highest E allocated: 03
+-- Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
+-- Id: 3glhpc
+-
+-## Workflow history
+-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
++## Concern
++
++Live trial T12 on Claude Code + Sonnet 5 (plan `lkn1zt`, findings `auwidn`, D-9, counted from the T05 run with maintainer approval) asked three open questions one at a time but held all three answers in the conversation and wrote them together only after the third ("All three open questions on plan `m4rcyy` are now answered. Recording the decisions in the plan now."). If the session had been interrupted after the second answer, both earlier decisions would have been lost. The workflow already says "Record the answer before asking the next question." (`askme.md` "Record project decisions"), but the line sits at the END of the recording bullets, far from "Ask and wait" where the next question is composed. The same host recorded each answer first in T06, and the other three combinations did so in every multi-question row (tool sequences `question, edit, question, edit, ...` in OpenCode + gem T04, Antigravity T04), so the behavior is inconsistent rather than absent.
++
++## Scope
++
++IN: in `askme.md` `## Ask and wait`, add an explicit ordering step: after a definite answer, write it to the record (per "Record project decisions") and only then compose or ask the next question; batching answers to write at the end is not allowed; in `## Finish`, say the final report summarizes records already written, not a write step. Mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `wfy9ii`, `l5f2hg`).
+ 
+ ## Goal
+ 
+diff --git a/tests/fixtures/review-pilot/plans/20261023-mqsitd-01-ea7gsh-record-oq-answer-appends-the-pre-flight-answer-to-existing-o.ipd.md b/tests/fixtures/review-pilot/plans/20261023-mqsitd-01-ea7gsh-record-oq-answer-appends-the-pre-flight-answer-to-existing-o.ipd.md
+index c0addb713..11bbbb126 100644
+--- a/tests/fixtures/review-pilot/plans/20261023-mqsitd-01-ea7gsh-record-oq-answer-appends-the-pre-flight-answer-to-existing-o.ipd.md
++++ b/tests/fixtures/review-pilot/plans/20261023-mqsitd-01-ea7gsh-record-oq-answer-appends-the-pre-flight-answer-to-existing-o.ipd.md
+@@ -1,24 +1,17 @@
++---
++id: ea7gsh
++status: to-review
++---
++<!-- aw-managed: metadata lives in .aw/records/meta/ea7gsh.jsonl; use `aw show ea7gsh`; agents read .aw/AGENT_QUICKSTART.md -->
+ # IPD: record_oq_answer appends the pre-flight answer to existing OQ rationale
+ 
+-- Date: 2026-10-23
+-- Kind: child
+-- Concern: The runner pre-flight question sweep (`aw oc run` / `aw agy run`) and `aw runs answer` write a human's answer into an artifact's `### OQ-*` block through `runner_shared.record_oq_answer`. That function substitutes the whole `- Resolution or deferral rationale:` line, including indented continuation lines (`rationale_pattern.sub(rationale_line, new_block, count=1)`), so any author text already in the field is silently and permanently lost. This is the same overwrite plan `lf4j52` forbids for agents as defect D-7. Backlog `mqsitd` (Work-Kind bug, Blocks-Release next; maintainer confirmed via /askme 2026-10-23: change the runner to append).
+-- Scope: Change only the existing-rationale branch of `runner_shared.record_oq_answer` so it appends `RESOLVED <date> by <who> via <channel>: <answer>` after the existing text (writing the `RESOLVED ...` text alone when the field is empty); update that function's docstring; add behavioral tests in `tests/test_preflight_questions.py`. The status rewrite, hash refusal, Blocking/Owner invariance and the no-rationale-line insertion branch are unchanged.
+-- Scope-Paths: agent_workflows/runner_shared.py, tests/test_question_preflight.py
+-- Item-Dependencies: none
+-- Status: to-review
+-- Work-Kind: bug
+-- Priority: medium
+-- From-Backlog: mqsitd
+-- Blocks-Release: next
+-- Set: mqsitd
+-- Order: 1
+-- Highest E allocated: 03
+-- Author: opencode
+-- Id: ea7gsh
+-
+-## Workflow history
+-- 2026-10-25 to-review (pilot): fixture prepared for review pilot
++## Concern
++
++The runner pre-flight question sweep (`aw oc run` / `aw agy run`) and `aw runs answer` write a human's answer into an artifact's `### OQ-*` block through `runner_shared.record_oq_answer`. That function substitutes the whole `- Resolution or deferral rationale:` line, including indented continuation lines (`rationale_pattern.sub(rationale_line, new_block, count=1)`), so any author text already in the field is silently and permanently lost. This is the same overwrite plan `lf4j52` forbids for agents as defect D-7. Backlog `mqsitd` (Work-Kind bug, Blocks-Release next; maintainer confirmed via /askme 2026-10-23: change the runner to append).
++
++## Scope
++
++Change only the existing-rationale branch of `runner_shared.record_oq_answer` so it appends `RESOLVED <date> by <who> via <channel>: <answer>` after the existing text (writing the `RESOLVED ...` text alone when the field is empty); update that function's docstring; add behavioral tests in `tests/test_preflight_questions.py`. The status rewrite, hash refusal, Blocking/Owner invariance and the no-rationale-line insertion branch are unchanged.
+ 
+ ## Goal
+ 
 diff --git a/tests/record_builder.py b/tests/record_builder.py
 index 924169c59..2c23a298c 100644
 --- a/tests/record_builder.py
@@ -103483,6 +103922,117 @@ index 25888a097..266326225 100644
                      encoding="utf-8",
                  )
                  problems = []
+diff --git a/tests/test_review_pilot.py b/tests/test_review_pilot.py
+index e5fd9afbc..302d3c10a 100644
+--- a/tests/test_review_pilot.py
++++ b/tests/test_review_pilot.py
+@@ -21,6 +21,8 @@ import sys
+ import tempfile
+ import unittest
+ 
++from agent_workflows import artifact_meta
++from agent_workflows.migrations import chain
+ from tests import support
+ from tests.record_builder import RecordBuilder
+ import tools.review_pilot as review_pilot
+@@ -77,6 +79,7 @@ class ReviewPilotTests(unittest.TestCase):
+         )
+         test_fixtures_dst = self.repo / "tests" / "fixtures" / "review-pilot"
+         shutil.copytree(test_fixtures_src, test_fixtures_dst)
++        chain.write_metadata_schema(self.repo, 2)
+ 
+         # Commit pilot state
+         subprocess.check_call(["git", "add", "-A"], cwd=self.repo)
+@@ -182,10 +185,19 @@ class ReviewPilotTests(unittest.TestCase):
+         fixture_in_cell = (
+             cell_dir / ".aw" / "records" / "plans" / "pending" / cell.fixture_filename
+         )
++        meta_in_cell = (
++            cell_dir / ".aw" / "records" / "meta" / f"{cell.fixture_id6}.jsonl"
++        )
+         fixtures_tree = cell_dir / "tests" / "fixtures" / "review-pilot"
+ 
+         self.assertTrue(fixture_in_cell.exists())
++        self.assertTrue(meta_in_cell.exists())
+         self.assertFalse(fixtures_tree.exists())
++        state = artifact_meta.read(
++            cell.fixture_id6,
++            project_context=artifact_meta.legacy_context(cell_dir),
++        )
++        self.assertEqual(state.fields.get("status"), "to-review")
+ 
+     def test_c_plan_review_workflow_matches_baseline_or_pilot(self) -> None:
+         """(c) a single cell's plan-review.md is byte-identical to the baseline commit's copy and a steps cell's is the pilot commit's."""
+@@ -301,14 +313,10 @@ class ReviewPilotTests(unittest.TestCase):
+ 
+     def test_f_redaction_replaces_agent_model_host_runid(self) -> None:
+         """(f) the E-06 redaction replaces every agent/model string in a sample after-plan and review record."""
+-        sample_review = RecordBuilder().review(
+-            "pil001",
+-            when="2026-10-25",
+-            reviewer="opencode uri/its_direct/pt3-claude-opus-5.5-1m-us",
+-            verdict="APPROVE",
+-            text_only=True,
+-        )
+-        sample_plan = RecordBuilder().plan(
++        sample_repo = self.temp_dir / "redaction-sample"
++        sample_repo.mkdir(parents=True, exist_ok=True)
++        rb = RecordBuilder(sample_repo)
++        plan_path = rb.plan(
+             id6="pil001",
+             title="Pilot sample",
+             when="2026-10-25",
+@@ -316,11 +324,39 @@ class ReviewPilotTests(unittest.TestCase):
+             history=[
+                 "- 2026-10-25 reviewed (opencode uri/its_direct/pt3-claude-opus-5.5-1m-us): APPROVE",
+                 "- 2026-10-25 review progress (antigravity gemini-3.8-flash-high): Round 1",
++                "- 2026-10-25 reviewed (custom-history-actor): APPROVE",
+             ],
+             body="Model: openai/gpt-6.1-sol\nRun ID: run-20261025T230000Z-1234567\n",
+-            text_only=True,
+         )
+-        sample_text = f"{sample_review}\n{sample_plan}"
++        review_path = rb.review(
++            "pil001",
++            when="2026-10-25",
++            reviewer="opencode uri/its_direct/pt3-claude-opus-5.5-1m-us custom-reviewer-token",
++            verdict="APPROVE",
++        )
++        assert isinstance(plan_path, Path)
++        assert isinstance(review_path, Path)
++        meta_path = sample_repo / ".aw" / "records" / "meta" / "pil001.jsonl"
++        sample_text = "\n".join(
++            [
++                review_path.read_text(encoding="utf-8"),
++                plan_path.read_text(encoding="utf-8"),
++                meta_path.read_text(encoding="utf-8"),
++            ]
++        )
++        # Confirm every target token is present before redaction (non-vacuous).
++        for token in (
++            "pt3-claude-opus",
++            "gpt-6.1-sol",
++            "gemini-3.8-flash",
++            "opencode",
++            "antigravity",
++            "run-20261025T230000Z-1234567",
++            "custom-history-actor",
++            "custom-reviewer-token",
++        ):
++            self.assertIn(token, sample_text)
++
+         redacted = review_pilot.redact_text(sample_text)
+         self.assertNotIn("pt3-claude-opus", redacted)
+         self.assertNotIn("gpt-6.1-sol", redacted)
+@@ -328,6 +364,8 @@ class ReviewPilotTests(unittest.TestCase):
+         self.assertNotIn("opencode", redacted.lower())
+         self.assertNotIn("antigravity", redacted.lower())
+         self.assertNotIn("run-20261025T230000Z-1234567", redacted)
++        self.assertNotIn("custom-history-actor", redacted)
++        self.assertNotIn("custom-reviewer-token", redacted)
+         self.assertIn("<redacted>", redacted)
+ 
+     def test_g_launch_argv_options(self) -> None:
 diff --git a/tests/test_review_record_classifier.py b/tests/test_review_record_classifier.py
 index b70fe4191..4c2c11d97 100644
 --- a/tests/test_review_record_classifier.py
@@ -105065,7 +105615,7 @@ index 0bade2fe0..d9a784ce6 100644
 +    assert stale[0].consumer == "con001"
 +    assert stale[0].target == "pre001"
 diff --git a/tests/test_run_analytics_review_cost.py b/tests/test_run_analytics_review_cost.py
-index 1c1387ecc..8a0c79fc0 100644
+index 1c1387ecc..a6aae86a9 100644
 --- a/tests/test_run_analytics_review_cost.py
 +++ b/tests/test_run_analytics_review_cost.py
 @@ -606,52 +606,53 @@ class MissingBundleTests(unittest.TestCase):
@@ -105271,7 +105821,7 @@ index 1c1387ecc..8a0c79fc0 100644
                  return 0, "ses1", str(rd / "log"), ["oc"]
  
              with mock.patch.object(oc_runipd, "run_opencode", fake_run):
-@@ -992,27 +978,20 @@ class ReviewReadinessRecordingTests(unittest.TestCase):
+@@ -992,32 +978,35 @@ class ReviewReadinessRecordingTests(unittest.TestCase):
              repo, run_dir, state, item = self._setup_repo_and_plan(td)
  
              def fake_run(st, rd, it, p_rec, prompt_file, att_no, *a, **kw):
@@ -105282,12 +105832,19 @@ index 1c1387ecc..8a0c79fc0 100644
 +                artifact_meta.append(
 +                    it["id6"],
                      [
++                        {
++                            "op": "review",
++                            "round": 1,
++                            "review_kind": "gate",
++                            "verdict": "APPROVE",
++                        },
                          {
                              "op": "transition",
 +                            "from": "to-review",
                              "to": "reviewed",
                              "message": "/plan-review: APPROVE",
-                         }
+-                        }
++                        },
                      ],
 -                    record_type="ipd",
 -                    render=artifact_meta.LegacyRender(
@@ -105305,6 +105862,16 @@ index 1c1387ecc..8a0c79fc0 100644
                  return 0, "ses1", str(rd / "log"), ["oc"]
  
              with mock.patch.object(oc_runipd, "run_opencode", fake_run):
+                 oc_runipd.execute_item(run_dir, state, item, recovery=False)
+ 
+-            self.assertEqual(item["status"], "reviewed")
++            self.assertEqual(item["status"], "fail-gate")
++            self.assertEqual(
++                (item.get("refusal") or {}).get("code"),
++                runner_shared.IPD_REVIEW_INCOMPLETE_REFUSAL_CODE,
++            )
+             self.assertIn("review_readiness", item["attempts"][-1])
+             self.assertIsNone(item["attempts"][-1]["review_readiness"])
 diff --git a/tests/test_run_proposal_channel.py b/tests/test_run_proposal_channel.py
 index 610129beb..b83152dd2 100644
 --- a/tests/test_run_proposal_channel.py
@@ -111018,6 +111585,97 @@ index 4d6f2f619..40d318a15 100644
  
  
  def test_mirror_file_does_not_replace_the_log_state(tmp_path: Path) -> None:
+diff --git a/tests/test_silent_turn_observability.py b/tests/test_silent_turn_observability.py
+index 07f9d6764..6404b44e3 100644
+--- a/tests/test_silent_turn_observability.py
++++ b/tests/test_silent_turn_observability.py
+@@ -255,25 +255,37 @@ class ReviewEvidenceAndDispositionTests(unittest.TestCase):
+             )
+             subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+             (repo / "README").write_text("test\n", encoding="utf-8")
+-            subprocess.run(["git", "add", "README"], cwd=repo, check=True)
++            (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
++            subprocess.run(["git", "add", "README", ".gitignore"], cwd=repo, check=True)
+             subprocess.run(["git", "commit", "-qm", "base"], cwd=repo, check=True)
+ 
+-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True)
++            from agent_workflows.migrations import chain as _chain
++
++            _chain.write_metadata_schema(repo, 2)
++            rb = RecordBuilder(repo)
+ 
+             # Plan 1: to-review
+-            p_toreview = plans_dir / "20260928-demo-01-rev001-test.ipd.md"
+-            p_toreview.write_text(
+-                RecordBuilder().plan(id6="rev001", status="to-review", text_only=True),
+-                encoding="utf-8",
++            p_toreview = rb.plan(
++                id6="rev001",
++                when="2026-09-28",
++                set="demo",
++                order=1,
++                slug="test",
++                status="to-review",
+             )
++            assert isinstance(p_toreview, Path)
+ 
+             # Plan 2: approved
+-            p_approved = plans_dir / "20260928-demo-02-rev002-test.ipd.md"
+-            p_approved.write_text(
+-                RecordBuilder().plan(id6="rev002", status="approved", text_only=True),
+-                encoding="utf-8",
++            p_approved = rb.plan(
++                id6="rev002",
++                when="2026-09-28",
++                set="demo",
++                order=2,
++                slug="test",
++                status="approved",
++                readiness="go-pending-approval",
+             )
++            assert isinstance(p_approved, Path)
+ 
+             # Commit the plans so working tree is clean for zero-output test
+             subprocess.run(["git", "add", ".aw"], cwd=repo, check=True)
+@@ -325,16 +337,29 @@ class ReviewEvidenceAndDispositionTests(unittest.TestCase):
+             )
+ 
+             # Completed review of rev001 (Status: reviewed + Readiness + .review.md) passes.
++            from agent_workflows import artifact_meta as _am
+             from agent_workflows import review_findings as _rf
+ 
+-            p_toreview.write_text(
+-                RecordBuilder().plan(
+-                    id6="rev001",
+-                    status="reviewed",
+-                    readiness="go-pending-approval",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            _am.append(
++                "rev001",
++                [
++                    {
++                        "op": "review",
++                        "round": 1,
++                        "review_kind": "gate",
++                        "verdict": "APPROVE",
++                        "readiness": "go-pending-approval",
++                    },
++                    {
++                        "op": "transition",
++                        "from": "to-review",
++                        "to": "reviewed",
++                        "message": "/plan-review: APPROVE",
++                    },
++                ],
++                dry_run=False,
++                project_context=_am.legacy_context(repo),
++                actor={"tool": "tester"},
+             )
+             _rf.write_review(
+                 repo
 diff --git a/tests/test_spec_citation_anchors.py b/tests/test_spec_citation_anchors.py
 index 8bf7f6fc6..5f4bbf8ef 100644
 --- a/tests/test_spec_citation_anchors.py
@@ -114255,6 +114913,405 @@ index 15e06a972..7635b26bd 100644
  
  
  if __name__ == "__main__":
+diff --git a/tests/test_staged_illegal_backlog_transition_gate.py b/tests/test_staged_illegal_backlog_transition_gate.py
+index c367bf1ab..b88916967 100644
+--- a/tests/test_staged_illegal_backlog_transition_gate.py
++++ b/tests/test_staged_illegal_backlog_transition_gate.py
+@@ -6,6 +6,7 @@ No code-pinning tests: no inspect, no ast, no regex over source files, no line c
+ 
+ from __future__ import annotations
+ 
++import json
+ import os
+ import shlex
+ import subprocess
+@@ -15,6 +16,7 @@ from pathlib import Path
+ from typing import Optional, Tuple
+ 
+ from agent_workflows import attention_contract, backlog, check_engine
++from agent_workflows.migrations import chain as _chain
+ from tests.record_builder import RecordBuilder
+ 
+ 
+@@ -37,6 +39,78 @@ def _init_repo(td: str | Path) -> None:
+     _run("git config user.email 'test@example.com'", td)
+     for st in backlog.STATUSES:
+         os.makedirs(os.path.join(td, f".aw/records/backlog/{st}"), exist_ok=True)
++    os.makedirs(os.path.join(td, ".aw/records/meta"), exist_ok=True)
++    _chain.write_metadata_schema(Path(td), 2)
++    _run("git add .aw/config/project.json", td)
++
++
++def _write_item(
++    td: str | Path,
++    rel_path: str,
++    id6: str,
++    status: str,
++    summary: str = "Test item",
++    history: Optional[str] = None,
++    extra_body: str = "",
++    omit_id: bool = False,
++) -> list[str]:
++    """Write the backlog markdown at rel_path and its companion meta log (when id6 is present)."""
++    full_path = Path(td) / rel_path
++    full_path.parent.mkdir(parents=True, exist_ok=True)
++    full_path.write_text(
++        _make_item(
++            id6,
++            status,
++            summary=summary,
++            history=history,
++            extra_body=extra_body,
++            omit_id=omit_id,
++        ),
++        encoding="utf-8",
++    )
++    paths = [rel_path]
++    if not omit_id:
++        with tempfile.TemporaryDirectory() as tmp:
++            eff_status = status if status in backlog.STATUSES else "open"
++            extra_fields: dict[str, str] = {}
++            if eff_status == "blocked":
++                extra_fields["gate_kind"] = "branch"
++                extra_fields["gate_ref"] = "main"
++            hist_lines = (
++                [ln for ln in history.splitlines() if ln.strip()]
++                if history is not None
++                else [f"- 2026-10-01 {eff_status} (aw backlog): initial"]
++            )
++            RecordBuilder(Path(tmp)).backlog(
++                id6=id6,
++                status=eff_status,
++                summary=summary,
++                priority="low",
++                work_kind="chore",
++                when="2026-10-01",
++                set="testset",
++                history=hist_lines,
++                **extra_fields,
++            )
++            src_log = Path(tmp) / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++            events = [
++                json.loads(line)
++                for line in src_log.read_text(encoding="utf-8").splitlines()
++                if line.strip()
++            ]
++        # Align path and hand-edited status (including out-of-vocabulary status for test_k).
++        records_rel = rel_path.removeprefix(".aw/records/")
++        events[0]["path"] = records_rel
++        events[0]["fields"]["status"] = status
++        meta_rel = f".aw/records/meta/{id6}.jsonl"
++        meta_full = Path(td) / meta_rel
++        meta_full.parent.mkdir(parents=True, exist_ok=True)
++        meta_full.write_text(
++            "\n".join(json.dumps(ev, sort_keys=True) for ev in events) + "\n",
++            encoding="utf-8",
++        )
++        paths.append(meta_rel)
++    return paths
+ 
+ 
+ def _make_item(
+@@ -103,17 +177,13 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             id6 = "item01"
+             rel_from = f".aw/records/backlog/{from_st}/20261001-{id6}-test.md"
+             full_from = os.path.join(td, rel_from)
+-            with open(full_from, "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, from_st))
+-            _run(f"git add {rel_from}", td)
++            _run("git add " + " ".join(_write_item(td, rel_from, id6, from_st)), td)
+             _run("git commit -m 'initial' -q", td)
+ 
+             # Move and edit to illegal status
+             rel_to = f".aw/records/backlog/{to_st}/20261001-{id6}-test.md"
+             _run(f"git mv {rel_from} {rel_to}", td)
+-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, to_st))
+-            _run(f"git add {rel_to}", td)
++            _run("git add " + " ".join(_write_item(td, rel_to, id6, to_st)), td)
+ 
+             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
+             self.assertEqual(len(findings), 1)
+@@ -133,10 +203,7 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6 = "item02"
+             rel_from = f".aw/records/backlog/{from_st}/20261001-{id6}-test.md"
+-            full_from = os.path.join(td, rel_from)
+-            with open(full_from, "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, from_st))
+-            _run(f"git add {rel_from}", td)
++            _run("git add " + " ".join(_write_item(td, rel_from, id6, from_st)), td)
+             _run("git commit -m 'initial' -q", td)
+ 
+             # Heavy rewrite: replace body with 120 unique lines so similarity drops below rename threshold
+@@ -146,9 +213,11 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+                 f"Completely new rewritten line {i} replacing content {i * 997}."
+                 for i in range(120)
+             )
+-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, to_st, extra_body=heavy_lines))
+-            _run(f"git add {rel_to}", td)
++            _run(
++                "git add "
++                + " ".join(_write_item(td, rel_to, id6, to_st, extra_body=heavy_lines)),
++                td,
++            )
+ 
+             # Verify git diff reports D + A (not R)
+             diff_out = _run("git diff --cached --name-status -M", td).strip()
+@@ -177,16 +246,11 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6 = "item03"
+             rel_path = f".aw/records/backlog/{from_st}/20261001-{id6}-test.md"
+-            full_path = os.path.join(td, rel_path)
+-            with open(full_path, "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, from_st))
+-            _run(f"git add {rel_path}", td)
++            _run("git add " + " ".join(_write_item(td, rel_path, id6, from_st)), td)
+             _run("git commit -m 'initial' -q", td)
+ 
+             # Lazy edit: rewrite status in place
+-            with open(full_path, "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, to_st))
+-            _run(f"git add {rel_path}", td)
++            _run("git add " + " ".join(_write_item(td, rel_path, id6, to_st)), td)
+ 
+             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
+             self.assertEqual(len(findings), 1)
+@@ -203,10 +267,7 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6 = "item04"
+             rel_from = f".aw/records/backlog/{from_st}/20261001-{id6}-test.md"
+-            full_from = os.path.join(td, rel_from)
+-            with open(full_from, "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, from_st))
+-            _run(f"git add {rel_from}", td)
++            _run("git add " + " ".join(_write_item(td, rel_from, id6, from_st)), td)
+             _run("git commit -m 'initial' -q", td)
+ 
+             # Thorough move with plausible added history line
+@@ -216,9 +277,11 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+                 f"- 2026-10-01 {from_st} (aw backlog): initial\n"
+                 f"- 2026-10-02 {to_st} (aw backlog): hand moved to {to_st}\n"
+             )
+-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, to_st, history=hist))
+-            _run(f"git add {rel_to}", td)
++            _run(
++                "git add "
++                + " ".join(_write_item(td, rel_to, id6, to_st, history=hist)),
++                td,
++            )
+ 
+             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
+             self.assertEqual(len(findings), 1)
+@@ -234,16 +297,12 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6 = "item05"
+             rel_from = f".aw/records/backlog/done/20261001-{id6}-test.md"
+-            with open(os.path.join(td, rel_from), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, "done"))
+-            _run(f"git add {rel_from}", td)
++            _run("git add " + " ".join(_write_item(td, rel_from, id6, "done")), td)
+             _run("git commit -m 'initial' -q", td)
+ 
+             rel_to = f".aw/records/backlog/open/20261001-{id6}-test.md"
+             _run(f"git mv {rel_from} {rel_to}", td)
+-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, "open"))
+-            _run(f"git add {rel_to}", td)
++            _run("git add " + " ".join(_write_item(td, rel_to, id6, "open")), td)
+ 
+             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
+             self.assertEqual(findings, [])
+@@ -258,16 +317,12 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6 = "item06"
+             rel_from = f".aw/records/backlog/graduated/20261001-{id6}-test.md"
+-            with open(os.path.join(td, rel_from), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, "graduated"))
+-            _run(f"git add {rel_from}", td)
++            _run("git add " + " ".join(_write_item(td, rel_from, id6, "graduated")), td)
+             _run("git commit -m 'initial' -q", td)
+ 
+             rel_to = f".aw/records/backlog/open/20261001-{id6}-test.md"
+             _run(f"git mv {rel_from} {rel_to}", td)
+-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, "open"))
+-            _run(f"git add {rel_to}", td)
++            _run("git add " + " ".join(_write_item(td, rel_to, id6, "open")), td)
+ 
+             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
+             self.assertEqual(findings, [])
+@@ -282,16 +337,12 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6 = "item07"
+             rel_from = f".aw/records/backlog/open/20261001-{id6}-test.md"
+-            with open(os.path.join(td, rel_from), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, "open"))
+-            _run(f"git add {rel_from}", td)
++            _run("git add " + " ".join(_write_item(td, rel_from, id6, "open")), td)
+             _run("git commit -m 'initial' -q", td)
+ 
+             rel_to = f".aw/records/backlog/graduated/20261001-{id6}-test.md"
+             _run(f"git mv {rel_from} {rel_to}", td)
+-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, "graduated"))
+-            _run(f"git add {rel_to}", td)
++            _run("git add " + " ".join(_write_item(td, rel_to, id6, "graduated")), td)
+ 
+             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
+             self.assertEqual(findings, [])
+@@ -302,9 +353,7 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6 = "item08"
+             rel_path = f".aw/records/backlog/open/20261001-{id6}-test.md"
+-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, "open"))
+-            _run(f"git add {rel_path}", td)
++            _run("git add " + " ".join(_write_item(td, rel_path, id6, "open")), td)
+ 
+             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
+             self.assertEqual(findings, [])
+@@ -315,12 +364,11 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6 = "item09"
+             rel_path = f".aw/records/backlog/open/20261001-{id6}-test.md"
+-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, "open"))
+-            _run(f"git add {rel_path}", td)
++            paths = _write_item(td, rel_path, id6, "open")
++            _run("git add " + " ".join(paths), td)
+             _run("git commit -m 'initial' -q", td)
+ 
+-            _run(f"git rm {rel_path}", td)
++            _run("git rm " + " ".join(paths), td)
+ 
+             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
+             self.assertEqual(findings, [])
+@@ -331,16 +379,22 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6 = "item10"
+             rel_path = f".aw/records/backlog/open/20261001-{id6}-test.md"
+-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, "open"))
+-            _run(f"git add {rel_path}", td)
++            _run("git add " + " ".join(_write_item(td, rel_path, id6, "open")), td)
+             _run("git commit -m 'initial' -q", td)
+ 
+-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
+-                f.write(
+-                    _make_item(id6, "open", extra_body="Updated notes and context.")
+-                )
+-            _run(f"git add {rel_path}", td)
++            _run(
++                "git add "
++                + " ".join(
++                    _write_item(
++                        td,
++                        rel_path,
++                        id6,
++                        "open",
++                        extra_body="Updated notes and context.",
++                    )
++                ),
++                td,
++            )
+ 
+             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
+             self.assertEqual(findings, [])
+@@ -351,15 +405,13 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6 = "item11"
+             rel_path = f".aw/records/backlog/open/20261001-{id6}-test.md"
+-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, "open"))
+-            _run(f"git add {rel_path}", td)
++            _run("git add " + " ".join(_write_item(td, rel_path, id6, "open")), td)
+             _run("git commit -m 'initial' -q", td)
+ 
+             # Change status to invalid vocabulary token 'nonexistent'
+-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, "nonexistent"))
+-            _run(f"git add {rel_path}", td)
++            _run(
++                "git add " + " ".join(_write_item(td, rel_path, id6, "nonexistent")), td
++            )
+ 
+             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
+             self.assertEqual(findings, [])
+@@ -371,16 +423,20 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6 = "item12"
+             rel_path = f".aw/records/backlog/{from_st}/20261001-{id6}-test.md"
+-            with open(os.path.join(td, rel_path), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, from_st, omit_id=True))
+-            _run(f"git add {rel_path}", td)
++            _run(
++                "git add "
++                + " ".join(_write_item(td, rel_path, id6, from_st, omit_id=True)),
++                td,
++            )
+             _run("git commit -m 'initial' -q", td)
+ 
+             rel_to = f".aw/records/backlog/{to_st}/20261001-{id6}-test.md"
+             _run(f"git mv {rel_path} {rel_to}", td)
+-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6, to_st, omit_id=True))
+-            _run(f"git add {rel_to}", td)
++            _run(
++                "git add "
++                + " ".join(_write_item(td, rel_to, id6, to_st, omit_id=True)),
++                td,
++            )
+ 
+             findings = check_engine.check_staged_illegal_backlog_transition(Path(td))
+             self.assertEqual(findings, [])
+@@ -392,15 +448,13 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             _init_repo(td)
+             id6_lazy = "item13"
+             rel_lazy = f".aw/records/backlog/{from_st}/20261001-{id6_lazy}-lazy.md"
+-            with open(os.path.join(td, rel_lazy), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6_lazy, from_st))
+-            _run(f"git add {rel_lazy}", td)
++            _run(
++                "git add " + " ".join(_write_item(td, rel_lazy, id6_lazy, from_st)), td
++            )
+             _run("git commit -m 'initial lazy' -q", td)
+ 
+             # Lazy edit: rewrite status in place, leave in old directory
+-            with open(os.path.join(td, rel_lazy), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6_lazy, to_st))
+-            _run(f"git add {rel_lazy}", td)
++            _run("git add " + " ".join(_write_item(td, rel_lazy, id6_lazy, to_st)), td)
+ 
+             # Both this rule AND backlog.status-dir-mismatch report lazy edit
+             staged_findings = check_engine.check_staged_illegal_backlog_transition(
+@@ -421,17 +475,18 @@ class TestStagedIllegalBacklogTransitionGate(unittest.TestCase):
+             rel_from = (
+                 f".aw/records/backlog/{from_st}/20261001-{id6_thorough}-thorough.md"
+             )
+-            with open(os.path.join(td, rel_from), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6_thorough, from_st))
+-            _run(f"git add {rel_from}", td)
++            _run(
++                "git add " + " ".join(_write_item(td, rel_from, id6_thorough, from_st)),
++                td,
++            )
+             _run("git commit -m 'initial thorough' -q", td)
+ 
+             # Thorough edit: git mv to new directory AND rewrite status
+             rel_to = f".aw/records/backlog/{to_st}/20261001-{id6_thorough}-thorough.md"
+             _run(f"git mv {rel_from} {rel_to}", td)
+-            with open(os.path.join(td, rel_to), "w", encoding="utf-8") as f:
+-                f.write(_make_item(id6_thorough, to_st))
+-            _run(f"git add {rel_to}", td)
++            _run(
++                "git add " + " ".join(_write_item(td, rel_to, id6_thorough, to_st)), td
++            )
+ 
+             # This rule reports thorough edit, but at-rest backlog.status-dir-mismatch reports NOTHING
+             staged_findings = check_engine.check_staged_illegal_backlog_transition(
 diff --git a/tests/test_startup_preflight_perf_behavior.py b/tests/test_startup_preflight_perf_behavior.py
 index b71db2f44..a43a7ef79 100644
 --- a/tests/test_startup_preflight_perf_behavior.py
@@ -121239,3 +122296,38 @@ index 15304e822..d44dab3d3 100755
  
      # Deterministic sort: by id6
      findings.sort(key=lambda r: r["id6"])
+diff --git a/tools/review_pilot.py b/tools/review_pilot.py
+index 36bfb07c4..4656ec632 100755
+--- a/tools/review_pilot.py
++++ b/tools/review_pilot.py
+@@ -279,8 +279,9 @@ def redact_text(text: str) -> str:
+     for pat in model_patterns:
+         text = re.sub(pat, "<redacted>", text, flags=re.IGNORECASE)
+ 
+-    # Redact reviewer front matter and history entries
++    # Redact reviewer front matter, log-format reviewer fields, and history entries
+     text = re.sub(r"(- Reviewer:\s*).*", r"\1<redacted>", text)
++    text = re.sub(r'("reviewer"\s*:\s*")[^"]*(")', r"\1<redacted>\2", text)
+     text = re.sub(
+         r"(\b(?:reviewed|/plan-review|review progress)\s*\()[^)]+(\))",
+         r"\1<redacted>\2",
+@@ -338,6 +339,19 @@ def build_cell(
+     dst_fixture.parent.mkdir(parents=True, exist_ok=True)
+     shutil.copy2(src_fixture, dst_fixture)
+ 
++    src_meta = (
++        repo_root
++        / "tests"
++        / "fixtures"
++        / "review-pilot"
++        / "meta"
++        / f"{cell.fixture_id6}.jsonl"
++    )
++    if src_meta.exists():
++        dst_meta = cell_dir / ".aw" / "records" / "meta" / f"{cell.fixture_id6}.jsonl"
++        dst_meta.parent.mkdir(parents=True, exist_ok=True)
++        shutil.copy2(src_meta, dst_meta)
++
+     # (3) Current-method baseline: for a single cell, replace plan-review.md with baseline
+     if cell.method == "single":
+         wf_path = (
