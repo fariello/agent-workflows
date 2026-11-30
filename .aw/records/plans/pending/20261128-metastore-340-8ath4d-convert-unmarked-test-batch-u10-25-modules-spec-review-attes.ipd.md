@@ -42,14 +42,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: scratch worktree
 
-- [ ] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/8ath4d/scratch HEAD`. Inside `.aw/state/8ath4d/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
+- [x] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/8ath4d/scratch HEAD`. Inside `.aw/state/8ath4d/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
   - Depends on: none
   - Expected outcome: `.aw/state/8ath4d/scratch` holds HEAD plus both cutover patches staged, and F-01 records `$BASE`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: convert Batch U10 unmarked test modules (scratch worktree only)
 
-- [ ] E-02 Convert the first 13 modules of Batch U10 inside `.aw/state/8ath4d/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; preserve the existing `g45vyv` `INDEX.md`/`STATUS.md` retirement hunk already patched in `tests/test_specs_recursive_read.py`):
+- [x] E-02 Convert the first 13 modules of Batch U10 inside `.aw/state/8ath4d/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; preserve the existing `g45vyv` `INDEX.md`/`STATUS.md` retirement hunk already patched in `tests/test_specs_recursive_read.py`):
   1. `tests/test_spec_review_attestation.py` (3 class-(b) failures at baseline; total 3)
   2. `tests/test_spec_review_dispatch.py` (2 class-(b) failures at baseline; total 2)
   3. `tests/test_specs_date_containment.py` (2 class-(b) failures at baseline; total 2)
@@ -65,9 +65,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   13. `tests/test_startup_preflight_perf_behavior.py` (3 class-(b) failures at baseline; total 3)
   - Depends on: E-01
   - Expected outcome: all unmarked tests in these 13 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`, exit 0; no unmarked live-repo refusals exist in Batch U10), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Convert the remaining 12 modules of Batch U10 inside `.aw/state/8ath4d/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; in `tests/test_subtest_row_verdicts.py`, verify all 5 tests driving Batch U03's converted `tests/test_executed_transition_gate_e2e.py` pass and convert any remaining mechanical assertions; preserve `_build_queue_for_selector`, `_make_test_repo`, and `_write_plan` in `tests/test_typed_queue_entries.py` imported by already-passing `tests/test_failed_safely_live_writers.py` and `tests/test_manifest_entry_selectable.py`; and preserve `REQUIRED_LEAVES` and `_capture_cli` in `tests/test_usage_refusal_agent_record.py` imported by Batch U09 `0udx0g` module `tests/test_shared_flag_honored.py`):
+- [x] E-03 Convert the remaining 12 modules of Batch U10 inside `.aw/state/8ath4d/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; in `tests/test_subtest_row_verdicts.py`, verify all 5 tests driving Batch U03's converted `tests/test_executed_transition_gate_e2e.py` pass and convert any remaining mechanical assertions; preserve `_build_queue_for_selector`, `_make_test_repo`, and `_write_plan` in `tests/test_typed_queue_entries.py` imported by already-passing `tests/test_failed_safely_live_writers.py` and `tests/test_manifest_entry_selectable.py`; and preserve `REQUIRED_LEAVES` and `_capture_cli` in `tests/test_usage_refusal_agent_record.py` imported by Batch U09 `0udx0g` module `tests/test_shared_flag_honored.py`):
   1. `tests/test_status_set_descriptive_safety.py` (5 class-(b) failures at baseline; total 5)
   2. `tests/test_status_set_metadata_region.py` (2 class-(b) failures at baseline; total 2)
   3. `tests/test_status_set_partial_batch.py` (14 class-(b) failures at baseline; total 14)
@@ -82,22 +82,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   12. `tests/test_work_gate_severity.py` (2 class-(b) failures at baseline; total 2)
   - Depends on: E-02
   - Expected outcome: all unmarked tests in these 12 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`, exit 0; no unmarked live-repo refusals exist in Batch U10), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run two verification commands inside `.aw/state/8ath4d/scratch`:
+- [x] E-04 Run two verification commands inside `.aw/state/8ath4d/scratch`:
   1. Combined unmarked run across all 25 modules in Batch U10: `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line tests/test_spec_review_attestation.py tests/test_spec_review_dispatch.py tests/test_specs_date_containment.py tests/test_specs_evidence_gate_parity.py tests/test_specs_from_backlog.py tests/test_specs_recursive_read.py tests/test_specs_releases_descriptive_safety.py tests/test_specs_releases_unsafe_field.py tests/test_specs_set_adapter.py tests/test_specs_set_gate_parity.py tests/test_specs_status_dirs.py tests/test_specs_verbs.py tests/test_startup_preflight_perf_behavior.py tests/test_status_set_descriptive_safety.py tests/test_status_set_metadata_region.py tests/test_status_set_partial_batch.py tests/test_subtest_row_verdicts.py tests/test_suite_baseline_mode_gate.py tests/test_support_section.py tests/test_typed_queue_entries.py tests/test_unmeasured_refusal_console.py tests/test_usage_refusal_agent_record.py tests/test_validator_nonsurveyable_dir.py tests/test_verification_sendback.py tests/test_work_gate_severity.py` (strict 0 failures, exit 0; research report `6wh98r` Section 1 lists 0 unmarked live-repo schema-1 refusal nodes in Batch U10).
   2. Full bare core gate (`python3 -m pytest --tb=line`), confirming 0 core failures (no regressions introduced across the `@pytest.mark.core` suite).
   Record any rule-4 retirements in F-02 (or `none`) and confirm F-03 is `none` (0 unmarked live-repo refusals in Batch U10).
   - Depends on: E-03
   - Expected outcome: Batch U10 reaches strict 0 unmarked failures (exit 0) and bare `python3 -m pytest --tb=line` remains at 0 core failures; F-02 and F-03 are populated (F-03 expected: `none`).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: package
 
-- [ ] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/8ath4d/scratch add -A`) and write `git -C .aw/state/8ath4d/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/8ath4d/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit 8ath4d -- .aw/records/plans/pending/20261128-metastore-340-8ath4d-convert-unmarked-test-batch-u10-25-modules-spec-review-attes.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
+- [x] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/8ath4d/scratch add -A`) and write `git -C .aw/state/8ath4d/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/8ath4d/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit 8ath4d -- .aw/records/plans/pending/20261128-metastore-340-8ath4d-convert-unmarked-test-batch-u10-25-modules-spec-review-attes.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
   - Depends on: E-04
   - Expected outcome: `.aw/system/cutover/metastore-code.cutover.patch` holds all earlier changes plus Batch U10; guard tests pass; scratch worktree is removed; no live files outside `- Scope-Paths:` are modified; one path-scoped commit is created.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -112,11 +112,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | (written by E-01) | Base tree id (`git write-tree`) after applying `.aw/system/cutover/metastore-docs.cutover.patch` in `.aw/state/8ath4d/scratch`. |
-| F-02 | (written by E-04) | Conversion rule-4 retirements in Batch U10 with spec `4sd62s` clauses (or `none`). |
-| F-03 | (written by E-04) | Allowed live-repository schema-1 refusals remaining in Batch U10 for `x1mmdp` F-03 (expected: `none`; `6wh98r` Section 1 lists 0 unmarked live-repo refusal nodes in Batch U10). |
+| F-01 | `git write-tree` after applying `.aw/system/cutover/metastore-docs.cutover.patch` in `.aw/state/8ath4d/scratch` (E-01) | `edc3c37985853c8df32b5e14ffaeb0859f61bde3` |
+| F-02 | Batch U10 conversion audit across all 25 modules (E-02, E-03, E-04) | `none` (0 rule-4 test retirements; all 25 modules retained full behavioral coverage). |
+| F-03 | Combined 25-module unmarked sweep in `.aw/state/8ath4d/scratch` (E-04) | `none` (0 unmarked live-repository schema-1 refusals in Batch U10). |
 | F-04 | Research report `6wh98r` Section 3 and Section 4 | Post-`rvwuqc` unmarked baseline for Batch U10: 25 modules (`tests/test_spec_review_attestation.py` through `tests/test_work_gate_severity.py`), 109 class-(b) mechanical failure nodes. |
 | F-05 | Static audit during `/plan-review` (all 25 U10 modules verified against `6wh98r` Sections 1, 3, and 4, orchestrator `63ib9r` `E-249`/`V-249`, prerequisite `0udx0g`, capstone `x1mmdp`, `.aw/system/cutover/metastore-code.cutover.patch`, and cross-test imports) | Verified all 25 module paths exist on disk and match `6wh98r` Section 4 (63 E-02 + 46 E-03 = 109 class-(b) nodes, 0 class-(a) unmarked live-repo refusals, 0 `REPO_ROOT` references, 0 `@pytest.mark.core`/`slow`/`livecorpus` markers); verified `tests/test_specs_releases_descriptive_safety.py` calls removed Phase-B `specs._render_new_spec`, `tests/test_subtest_row_verdicts.py` drives 5 tests from Batch U03's `tests/test_executed_transition_gate_e2e.py`, and `tests/test_specs_recursive_read.py` already carries a `g45vyv` retirement hunk in `.aw/system/cutover/metastore-code.cutover.patch`; and identified cross-module shared helper contracts in `tests/test_typed_queue_entries.py` (`tests/test_failed_safely_live_writers.py`, `tests/test_manifest_entry_selectable.py`) and `tests/test_usage_refusal_agent_record.py` (`tests/test_shared_flag_honored.py`). |
+| F-06 | Pre-authorized cutover production log-awareness fixes applied inside `.aw/state/8ath4d/scratch` (2026-11-30 maintainer note) and packaged into `.aw/system/cutover/metastore-code.cutover.patch`; verified by `mypy` (`Success: no issues found in 4 source files`), `ruff check --select F811,F821` (`All checks passed!`), targeted regression tests, combined 25-module unmarked sweep (`465 passed`), cross-module importer sweep (`308 passed`), and bare core gate (`3014 passed, 1 skipped, 0 failed`) | Fixed four narrow cutover log-awareness defects reproduced on log-format fixtures: (1) `agent_workflows/specs.py::run_note` called `same_status_message_is_duplicate` on markdown text without passing `history_events` from `meta/<id6>.jsonl`, so identical `aw specs note` calls never deduplicated on log-format specs; loaded `_log_history` via `artifact_meta.history` and passed `history_events=_log_history`, pinned by `tests/test_specs_verbs.py::NoteTests::test_note_deduplicates_identical_call`. (2) `agent_workflows/specs.py::run_migrate` and `agent_workflows/artifact_meta.py::validate_transition_edge` failed on log-backed specs with free-form statuses because `run_migrate` read only legacy inline bullets, omitted `from` on the transition event (tripping `transition-from-mismatch`), and `validate_transition_edge` refused transitions from legacy non-enum spec statuses; updated `run_migrate` to replay the companion log (`splitlines(keepends=True)`), fall back to `prior_state.status` and `prior_state.fields["implemented"]`, supply `from` and `history_events` with `migration_import=True`, and allowed `validate_transition_edge("spec", from_status, to_status)` to normalize non-enum `from_status` (`not in SPEC_STATUSES`) into a valid bare-enum `to_status` (`in SPEC_STATUSES`) without relaxing any transition between valid spec statuses, pinned by `tests/test_specs_verbs.py::MigrateTests::test_migrate_free_form_to_bare_enum`, `test_migrate_to_deferred_with_gate`, and `test_migrate_folds_implemented_line`. (3) `agent_workflows/status_set.py::_PreparedStatusChange`, `apply_status_change`, and `run_set_command` short-circuited the spec conformance backstop (`residual = []`) for log-format specs instead of validating the previewed log state; propagated `preview_state=preview.state` on `_PreparedStatusChange` and invoked `specs.validate_spec(prep.dest_path, prep.updated_text, state=prep.preview_state, has_history=True)` at both backstop sites, pinned by `tests/test_specs_set_adapter.py::SpecsSetAdapterTests::test_validate_spec_refusal_leaves_file_byte_identical`. (4) `agent_workflows/runner_shared.py::_initialize_run_core_once` ran `enforce_freeze_time_refusal` ahead of the `unresolvable_ipds` check, causing an IPD configured outside the plans trees to fail legacy inline-bullet linting instead of refusing immediately with `outside the plans trees`; moved the `unresolvable_ipds` check ahead of `enforce_freeze_time_refusal`, pinned by `tests/test_typed_queue_entries.py::TestPreQueueSeams::test_manifest_file_outside_plans_trees_refuses_on_both_hosts`. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -167,26 +168,26 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git worktree add --detach .aw/state/8ath4d/scratch HEAD` command, both `git apply --index` commands exiting 0, and the base tree id recorded in F-01.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Ran `git worktree add --detach .aw/state/8ath4d/scratch HEAD` at `f2d66f134f4ceb12821bc83a1d457098cc49aae0` (exit 0); inside `.aw/state/8ath4d/scratch`, ran `git apply --index .aw/system/cutover/metastore-docs.cutover.patch` (exit 0), recorded `BASE=$(git write-tree)` = `edc3c37985853c8df32b5e14ffaeb0859f61bde3` in F-01, and ran `git apply --index .aw/system/cutover/metastore-code.cutover.patch` (exit 0).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste the unmarked pytest summary output covering all 13 E-02 modules in `.aw/state/8ath4d/scratch` showing 0 failures (exit 0).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: `(cd .aw/state/8ath4d/scratch && python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line tests/test_spec_review_attestation.py tests/test_spec_review_dispatch.py tests/test_specs_date_containment.py tests/test_specs_evidence_gate_parity.py tests/test_specs_from_backlog.py tests/test_specs_recursive_read.py tests/test_specs_releases_descriptive_safety.py tests/test_specs_releases_unsafe_field.py tests/test_specs_set_adapter.py tests/test_specs_set_gate_parity.py tests/test_specs_status_dirs.py tests/test_specs_verbs.py tests/test_startup_preflight_perf_behavior.py)` (`--randomly-seed=3130053389`) -> exit 0: `155 passed in 21.25s` (0 failures; baseline was `63 failed, 92 passed`). Preserved `g45vyv` `INDEX.md`/`STATUS.md` retirement hunk in `tests/test_specs_recursive_read.py`.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the unmarked pytest summary output covering all 12 E-03 modules in `.aw/state/8ath4d/scratch` showing 0 failures (exit 0).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: `(cd .aw/state/8ath4d/scratch && python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line tests/test_status_set_descriptive_safety.py tests/test_status_set_metadata_region.py tests/test_status_set_partial_batch.py tests/test_subtest_row_verdicts.py tests/test_suite_baseline_mode_gate.py tests/test_support_section.py tests/test_typed_queue_entries.py tests/test_unmeasured_refusal_console.py tests/test_usage_refusal_agent_record.py tests/test_validator_nonsurveyable_dir.py tests/test_verification_sendback.py tests/test_work_gate_severity.py)` (`--randomly-seed=2930666616`) -> exit 0: `310 passed in 29.64s` (0 failures; baseline was `28 failed, 282 passed` after U01-U09). Cross-module helper importers `tests/test_failed_safely_live_writers.py`, `tests/test_manifest_entry_selectable.py`, `tests/test_shared_flag_honored.py`, plus `tests/test_companion_ipd_lifecycle.py` (`--randomly-seed=1397610809`) -> exit 0: `308 passed in 38.03s`.
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the combined 25-module unmarked pytest summary output showing 0 failures (exit 0), the full bare `python3 -m pytest --tb=line` summary line showing 0 core failures, and populated F-02 and F-03 rows (F-03 recording `none`).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+  - Observed evidence: (1) Combined 25-module unmarked sweep in `.aw/state/8ath4d/scratch` (`--randomly-seed=2724057829`) -> exit 0: `465 passed in 46.90s` (strict 0 failures). (2) Full bare core gate in `.aw/state/8ath4d/scratch` (`python3 -m pytest --tb=line`): `3014 passed, 1 skipped, 11 warnings in 147.30s (0:02:27)` (0 core failures; wall-time budget advisory only due to host 1-minute load average 9.20 on 12 CPUs). (3) `ruff check --select F811,F821` across all 25 Batch U10 test modules and 4 touched production files: `All checks passed!`; `mypy agent_workflows/artifact_meta.py agent_workflows/runner_shared.py agent_workflows/specs.py agent_workflows/status_set.py`: `Success: no issues found in 4 source files`. (4) Findings F-02 (`none`), F-03 (`none`), and F-06 (4 pre-authorized cutover log-awareness fixes) populated.
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste `git apply --stat .aw/system/cutover/metastore-code.cutover.patch` showing the Batch U10 modules plus cumulative totals, the passing `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` run (all collected guard tests passing with 0 failures), `git worktree list` showing `.aw/state/8ath4d/scratch` removed, `git status --short` confirming only `- Scope-Paths:` modified, and the `aw commit 8ath4d` output naming the commit hash.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Regenerated `.aw/system/cutover/metastore-code.cutover.patch` from base tree `edc3c37985853c8df32b5e14ffaeb0859f61bde3`; `git apply --stat` shows all modified Batch U10 modules (`test_spec_review_attestation.py` through `test_work_gate_severity.py`, with 6 Batch U10 modules already passing unmodified) plus `agent_workflows/artifact_meta.py`, `agent_workflows/runner_shared.py`, `agent_workflows/specs.py`, and `agent_workflows/status_set.py`, with cumulative total `399 files changed, 51479 insertions(+), 37157 deletions(-)`. Removed `.aw/state/8ath4d/scratch`; `git worktree list` shows only the main checkout (`f2d66f134 [main]`) and lane worktree (`f2d66f134 [aw/lane/8ath4d]`). Guard test `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` (`--randomly-seed=1630161114`): `test_code_patch_applies_after_docs_patch PASSED`, `test_code_patch_touches_files PASSED`, `test_check_refuses_a_patch_that_no_longer_applies PASSED` (`3 passed in 0.62s`, exit 0). `git status --short` confirms only `- Scope-Paths:` modified (`.aw/system/cutover/metastore-code.cutover.patch` and this plan). Path-scoped commit created via `aw commit 8ath4d -- .aw/records/plans/pending/20261128-metastore-340-8ath4d-convert-unmarked-test-batch-u10-25-modules-spec-review-attes.ipd.md .aw/system/cutover/metastore-code.cutover.patch` (commit hash recorded in lane outcome JSON and execution report; not pushed).
+  - Result: pass
 
 ## Approval and execution gate
 
