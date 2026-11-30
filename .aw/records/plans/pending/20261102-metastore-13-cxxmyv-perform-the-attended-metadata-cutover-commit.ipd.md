@@ -145,6 +145,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261109-metastore-256-g45vyv-add-the-log-only-writers-and-ledger-retirement-to-the-cutove.ipd.md
 - E-07 (log-format test builder, helper branch, exact-spelling rows, review-pilot corpus, refusal list) as part of the code patch. Moved to x1mmdp (round-3 split 2026-11-09 per research nj8zdp guidance).
   - Carrier: x1mmdp
+  - Carrier-Evidence: .aw/records/plans/executed/20261109-metastore-257-x1mmdp-add-the-log-format-test-builder-switch-to-the-cutover-code-p.ipd.md
 - E-16 (`Kind` option renames, F-07 text tests) as part of the code patch. Moved to 0zylig (round-3 split 2026-11-09 per research nj8zdp guidance).
   - Carrier: 0zylig
 - Writing the E-11 demonstrations and the E-12 measurements as a script. Moved to 33vxoi (round-3 split 2026-11-09 per research nj8zdp guidance).
