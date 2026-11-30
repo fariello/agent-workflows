@@ -1,7 +1,6 @@
 - Id: jxfxhu
-- Status: blocked
-- Gate-Kind: artifact
-- Gate-Ref: 3ekfua
+- Status: done
+- Close-Evidence: .aw/records/plans/executed/20261128-metastore-329-3ekfua-fix-cutover-log-format-defects-in-status-set-artifact-meta-r.ipd.md
 - Set: metastore
 - Work-Kind: bug
 - Priority: high
@@ -12,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-11-30 done (aw set): Fixed by executed plan 3ekfua (Order 329)
 - 2026-11-28 blocked (aw set): Fixed by Order 329 (3ekfua) authored in goesob E-05 (research 6wh98r)
 - 2026-11-28 created (aw backlog): Make check_engine.check_staged_illegal_backlog_transition inspect staged meta logs and report corrupt illegal-transition replays
 
