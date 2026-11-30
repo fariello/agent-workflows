@@ -41,10 +41,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: scratch worktree
 
-- [ ] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/5chdxb/scratch HEAD`. Inside `.aw/state/5chdxb/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
+- [x] E-01 Create the scratch worktree following the SCRATCH PROCEDURE of executed bootstrap plan `2k5t16` (Step 0): run `git worktree add --detach .aw/state/5chdxb/scratch HEAD`. Inside `.aw/state/5chdxb/scratch`, run `git apply --index .aw/system/cutover/metastore-docs.cutover.patch`, record `BASE=$(git write-tree)` in F-01, and run `git apply --index .aw/system/cutover/metastore-code.cutover.patch`. If either patch rejects, stop and report.
   - Depends on: none
   - Expected outcome: `.aw/state/5chdxb/scratch` holds HEAD plus both cutover patches staged, and F-01 records `$BASE`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: convert Batch U05 unmarked test modules (scratch worktree only)
 
@@ -64,9 +64,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   13. `tests/test_implementing_spec_replan.py` (1 class-(b) failure at baseline; total 1)
   - Depends on: E-01
   - Expected outcome: all unmarked tests in these 13 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`, exit 0), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
-  - Execution state: pending
+  - Execution state: blocked
+  - Execution note: All 13 modules converted to schema-2 log-format fixtures (preserving `tests/test_hostdedup_third_host.py::SCRIPTED_HOST_LABELS` and mixed-tier `@pytest.mark.core` class `tests/test_history_order.py::ArtifactMetaHistoryMigrationTests`); 12 of 13 modules pass with 0 failures (`72 passed, 1 skipped in 25.52s`, exit 0). In `tests/test_identity_rename_hint.py`, 3 of 4 tests pass and 1 test (`TestIdentityRenameHint::test_roadmap_tree_conforming_set_group_hint_resolves`) is blocked by verified cutover production bug `e3h9ag` in `agent_workflows/artifact_meta.py::_LEGACY_PLURAL_TO_TYPE` and `_normalize_legacy_types` (F-06).
 
-- [ ] E-03 Convert the remaining 12 modules of Batch U05 inside `.aw/state/5chdxb/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; in `tests/test_installer_scaffold_preview_parity.py::test_project_json_skipped_when_legacy_records_present`, keep literal legacy bullet text per rule 3 because legacy record detection is the test's subject):
+- [x] E-03 Convert the remaining 12 modules of Batch U05 inside `.aw/state/5chdxb/scratch` under the shared conversion rules (research report `6wh98r` Section 4 lists each module's baseline failure signature; in `tests/test_installer_scaffold_preview_parity.py::test_project_json_skipped_when_legacy_records_present`, keep literal legacy bullet text per rule 3 because legacy record detection is the test's subject):
   1. `tests/test_index_check_agent_records.py` (13 class-(b) failures at baseline; total 13)
   2. `tests/test_index_write_agent_records.py` (5 class-(b) failures at baseline; total 5)
   3. `tests/test_installer_scaffold_preview_parity.py` (1 class-(b) failure at baseline; total 1)
@@ -81,7 +82,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   12. `tests/test_limit_reach_check_search.py` (12 class-(b) failures at baseline; total 12)
   - Depends on: E-02
   - Expected outcome: all unmarked tests in these 12 modules pass with 0 failures (`python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line ...`, exit 0), and any rule-4 retirement cites its spec `4sd62s` clause for F-02.
-  - Execution state: pending
+  - Execution state: performed
 
 - [ ] E-04 Run two verification commands inside `.aw/state/5chdxb/scratch`:
   1. Combined unmarked run across all 25 modules in Batch U05: `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line tests/test_history_date_clock.py tests/test_history_date_clock_parity.py tests/test_history_date_clock_residual.py tests/test_history_date_clock_sidecar.py tests/test_history_label_parity.py tests/test_history_order.py tests/test_history_provenance.py tests/test_history_write_order.py tests/test_hook_and_suite_fix_it.py tests/test_hostcapgate_descriptor_freeze.py tests/test_hostdedup_third_host.py tests/test_identity_rename_hint.py tests/test_implementing_spec_replan.py tests/test_index_check_agent_records.py tests/test_index_write_agent_records.py tests/test_installer_scaffold_preview_parity.py tests/test_ipd_authoring.py tests/test_ipd_lifecycle_backward_edges.py tests/test_ipd_set_plan.py tests/test_ipdrunner_runagy_shim.py tests/test_layout_inventory.py tests/test_legacy_finalize.py tests/test_lifecycle_gate_coverage.py tests/test_lifecycle_holder_gate.py tests/test_limit_reach_check_search.py` (0 failures, exit 0; no live-repository `REPO_ROOT` schema-1 refusals exist in Batch U05).
@@ -89,14 +90,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   Record any rule-4 retirements in F-02 (or `none`) and `none` in F-03.
   - Depends on: E-03
   - Expected outcome: Batch U05 reaches 0 unmarked failures (exit 0) and bare `python3 -m pytest --tb=line` remains at 0 core failures; F-02 and F-03 are populated.
-  - Execution state: pending
+  - Execution state: blocked
+  - Execution note: Combined 25-module unmarked run reached `1 failed, 297 passed, 1 skipped in 45.03s` (exit 1; the single failure is `tests/test_identity_rename_hint.py::TestIdentityRenameHint::test_roadmap_tree_conforming_set_group_hint_resolves` blocked by verified production bug `e3h9ag`). Full bare core gate (`python3 -m pytest --tb=line`) passed all 3,014 core tests with 0 failures (`3014 passed, 1 skipped, 11 warnings in 170.04s (0:02:50)`). F-02, F-03, and F-06 are populated.
 
 ### Task group 3: package
 
 - [ ] E-05 From the executing checkout root, stage all scratch changes (`git -C .aw/state/5chdxb/scratch add -A`) and write `git -C .aw/state/5chdxb/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch` using the base tree id recorded in F-01. Remove the scratch worktree (`git worktree remove --force .aw/state/5chdxb/scratch`). Run `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` in the executing checkout. Verify `git status --short` shows only `- Scope-Paths:` modified (no live code or test edits). Commit through `aw commit 5chdxb -- .aw/records/plans/pending/20261128-metastore-335-5chdxb-convert-unmarked-test-batch-u05-25-modules-history-date-cloc.ipd.md .aw/system/cutover/metastore-code.cutover.patch`; never push.
   - Depends on: E-04
   - Expected outcome: `.aw/system/cutover/metastore-code.cutover.patch` holds all earlier changes plus Batch U05; guard tests pass; scratch worktree is removed; no live files outside `- Scope-Paths:` are modified; one path-scoped commit is created.
-  - Execution state: pending
+  - Execution state: blocked
+  - Execution note: Partial Batch U05 work (all 25 converted test modules, 0 production edits) preserved in `.aw/system/cutover/metastore-code.cutover.patch` on branch `aw/lane/5chdxb_attempt2`; scratch worktree removed and patch guard test passes (`3 passed in 0.55s`); awaiting maintainer decision on `prod-bug-u05-roadmaps-mapping` (`e3h9ag`).
 
 ## Project conventions discovered (Step 0)
 
@@ -112,11 +115,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | (written by E-01) | Base tree id (`git write-tree`) after applying `.aw/system/cutover/metastore-docs.cutover.patch` in `.aw/state/5chdxb/scratch`. |
-| F-02 | (written by E-04) | Conversion rule-4 retirements in Batch U05 with spec `4sd62s` clauses (or `none`). |
-| F-03 | (written by E-04) | Allowed live-repository schema-1 refusals remaining in Batch U05 for `x1mmdp` F-03 (expected `none`). |
+| F-01 | `git -C .aw/state/5chdxb/scratch write-tree` after applying `.aw/system/cutover/metastore-docs.cutover.patch` on `d1c2bda8388b7cca0fb0802b82a3a1cac544881a` | `a6972f70fc3cefa16f98bd93f5ed71e2a4909023` |
+| F-02 | Spec `4sd62s` Sections 4.1, 4.2, 4.3, 4.4, and 5.2 step 2 | Four Rule-4 retirements across three Batch U05 modules: (1) `tests/test_history_date_clock_residual.py::test_proposal_fallback_record_records_utc_date` (spec `4sd62s` Sections 4.1, 4.2, 5.2 step 2: `runner_shared.py::perform_coordinator_proposal_file::_write_fallback_record` stopped writing retired inline `## Workflow history` sections into untracked run-dir fallback proposal files); (2) `tests/test_history_label_parity.py::HistoryLabelParityTests::test_e_reattach_history_default_label_is_legacy_set` (spec `4sd62s` Sections 4.1-4.3, 5.2 step 2: `backlog.py::_reattach_history` removed with inline workflow history rewriting); (3-4) `tests/test_legacy_finalize.py::AnnotatedLegacyHeaderTests::test_derive_baseline_finds_an_annotated_approval` and `test_finalize_completes_and_keeps_the_annotation` (spec `4sd62s` Sections 4.1, 4.2, 4.4, 5.2 step 2: status is a strict enum in `.aw/records/meta/<id6>.jsonl`, `artifact_meta.read_at` does not fall back to raw bullet parsing when `meta/<id6>.jsonl` is absent, and `status_set` removed inline `- Status:` bullet rewriting / `- Prior-Status:` synthesis). |
+| F-03 | Combined 25-module unmarked run in `.aw/state/5chdxb/scratch` | `none` |
 | F-04 | Research report `6wh98r` Section 3 and Section 4 | Post-`rvwuqc` unmarked baseline for Batch U05: 25 modules (`tests/test_history_date_clock.py` through `tests/test_limit_reach_check_search.py`), 146 class-(b) mechanical failure nodes. |
 | F-05 | Static audit during `/plan-review` (all 25 U05 modules verified against `6wh98r` Sections 1, 3, and 4, orchestrator `63ib9r` `E-244`/`V-244`, prerequisite `qh6a6q`, successor `73tx2x`, and cross-test imports) | Verified all 25 module paths exist on disk and match `6wh98r` Section 4 (43 E-02 + 103 E-03 = 146 class-(b) nodes, 0 live-repo refusals; `REPO_ROOT` in `tests/test_history_date_clock_residual.py`, `tests/test_index_check_agent_records.py`, `tests/test_index_write_agent_records.py`, and `tests/test_ipdrunner_runagy_shim.py` is `PYTHONPATH` or shim script path only), identified mixed-tier `@pytest.mark.core` module `tests/test_history_order.py` and four modules with existing hunks in `.aw/system/cutover/metastore-code.cutover.patch`, verified rule-3 legacy fixture subject in `tests/test_installer_scaffold_preview_parity.py::test_project_json_skipped_when_legacy_records_present`, and flagged `tests/test_hostdedup_third_host.py::SCRIPTED_HOST_LABELS` imported by `tests/test_loaded_code.py`. |
+| F-06 | Minimal schema-2 reproduction in `.aw/state/5chdxb/scratch` and backlog item `e3h9ag` | Verified cutover production log-awareness bug in `.aw/system/cutover/metastore-code.cutover.patch`: `agent_workflows/artifact_meta.py::_LEGACY_PLURAL_TO_TYPE` omits `"roadmaps": "roadmap"` and `agent_workflows/artifact_meta.py::_normalize_legacy_types` omits `(".roadmap.md", "roadmaps")` from `suffix_map`, even though `SUPPORTED_TYPES` and `REGISTRY` register `"roadmap"` and `artifact_meta.create` + `aw group roadmaps` write `set` to `meta/<id6>.jsonl`. As a result, `check_engine.py` callers (`check_name_identity`, `check_setid_length`, etc.) resolve `meta_type=None`, skip `_meta_state_map`, read only the in-file YAML mirror (which omits `set`), and return `[]` instead of 1 `check.identity-absent-from-name` finding. Blocks `tests/test_identity_rename_hint.py::TestIdentityRenameHint::test_roadmap_tree_conforming_set_group_hint_resolves`. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -169,26 +173,26 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git worktree add --detach .aw/state/5chdxb/scratch HEAD` command, both `git apply --index` commands exiting 0, and the base tree id recorded in F-01.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `git worktree add --detach .aw/state/5chdxb/scratch HEAD` at `d1c2bda8388b7cca0fb0802b82a3a1cac544881a`; `git -C .aw/state/5chdxb/scratch apply --index .aw/system/cutover/metastore-docs.cutover.patch` exited 0; `BASE=$(git -C .aw/state/5chdxb/scratch write-tree)` recorded `a6972f70fc3cefa16f98bd93f5ed71e2a4909023` in F-01; `git -C .aw/state/5chdxb/scratch apply --index .aw/system/cutover/metastore-code.cutover.patch` exited 0.
+  - Result: pass
 - [ ] V-02 validates E-02
   - Required evidence: paste the unmarked pytest summary output covering all 13 E-02 modules in `.aw/state/5chdxb/scratch` showing 0 failures (exit 0).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: 12 of 13 E-02 modules pass with 0 failures (`72 passed, 1 skipped in 25.52s`, exit 0; `tests/test_hostdedup_third_host.py::SCRIPTED_HOST_LABELS` preserved; `tests/test_history_order.py` core tests `8 passed, 7 deselected in 0.33s`). All 13 E-02 modules combined run `1 failed, 75 passed, 1 skipped in 27.01s` (exit 1): 1 test in `tests/test_identity_rename_hint.py` (`TestIdentityRenameHint::test_roadmap_tree_conforming_set_group_hint_resolves`, 3 passed / 1 failed in module) fails (`AssertionError: 0 != 1 : Expected 1 finding, got 0: []`) due to verified production bug `e3h9ag` in `agent_workflows/artifact_meta.py::_LEGACY_PLURAL_TO_TYPE` and `_normalize_legacy_types`.
+  - Result: blocked
+- [x] V-03 validates E-03
   - Required evidence: paste the unmarked pytest summary output covering all 12 E-03 modules in `.aw/state/5chdxb/scratch` showing 0 failures (exit 0).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="-n auto --dist=worksteal" -m 'not core and not slow and not livecorpus' --tb=line` across all 12 E-03 modules in `.aw/state/5chdxb/scratch`: `222 passed in 31.03s` (exit 0, 0 failures). Kept literal legacy bullet text in `tests/test_installer_scaffold_preview_parity.py::test_project_json_skipped_when_legacy_records_present` per Rule 3.
+  - Result: pass
 - [ ] V-04 validates E-04
   - Required evidence: paste the combined 25-module unmarked pytest summary output showing 0 failures (exit 0), the full bare `python3 -m pytest --tb=line` summary line showing 0 core failures, and populated F-02 and F-03 rows.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Combined 25-module Batch U05 unmarked run in `.aw/state/5chdxb/scratch`: `1 failed, 297 passed, 1 skipped in 45.03s` (exit 1; the single failure is `tests/test_identity_rename_hint.py::TestIdentityRenameHint::test_roadmap_tree_conforming_set_group_hint_resolves`, blocked by verified cutover production bug `e3h9ag`). Full bare core gate (`python3 -m pytest --tb=line`) in `.aw/state/5chdxb/scratch`: `3014 passed, 1 skipped, 11 warnings in 170.04s (0:02:50)` (0 core test failures; core wall-time budget notice `170.05s > 30.00s` under host load 7.60 on 12 CPUs). F-02 (4 Rule-4 retirements with spec `4sd62s` citations), F-03 (`none`), and F-06 (`e3h9ag`) populated.
+  - Result: blocked
 - [ ] V-05 validates E-05
   - Required evidence: paste `git apply --stat .aw/system/cutover/metastore-code.cutover.patch` showing the Batch U05 modules plus cumulative totals, the passing `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` run (all collected guard tests passing with 0 failures), `git worktree list` showing `.aw/state/5chdxb/scratch` removed, `git status --short` confirming only `- Scope-Paths:` modified, and the `aw commit 5chdxb` output naming the commit hash.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Partial work preserved on branch `aw/lane/5chdxb_attempt2`: regenerated `.aw/system/cutover/metastore-code.cutover.patch` (`293 files changed, 44429 insertions(+), 31058 deletions(-)`, including all 25 Batch U05 test modules and 0 production edits), removed `.aw/state/5chdxb/scratch` (`git worktree list` confirms removal), guard test `python3 -m pytest -o addopts="" -v tests/test_metastore_cutover_code_patch.py` passed (`3 passed in 0.55s`), `git status --short` shows only `- Scope-Paths:` modified; awaiting maintainer decision on `prod-bug-u05-roadmaps-mapping` (`e3h9ag`) before final completion of the single blocked test.
+  - Result: blocked
 
 ## Approval and execution gate
 
