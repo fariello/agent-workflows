@@ -1,15 +1,15 @@
 - Id: xrpkdb
-- Status: open
+- Status: done
 - Set: xrpkdb
 - Work-Kind: followup
 - Priority: high
 - Summary: Proposal from 5chdxb: Land the separate rebase of
 - Short-Description: Proposal from 5chdxb: Land the separate rebase of
-- Blocks-Release: next
 
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-11-30 done (aw set): Rebased both metastore cutover patches onto main in commit 75e31aee2; ready to resume Batch U05 (5chdxb)
 - 2026-11-30 created (aw backlog): Proposal from 5chdxb: Land the separate rebase of
 
 ## Agent Proposal from 5chdxb
@@ -18,7 +18,6 @@
 - Proposing-Item: 5chdxb
 - Lane-Branch: aw/lane/5chdxb
 - Blocked-By: main is still at 8ebfea50f where git apply --index .aw/system/cutover/metastore-docs.cutover.patch rejects (.aw/system/managed-sections.json:1210, AGENTS.md:80, agent_workflows/engine.py:1751) and git apply .aw/system/cutover/metastore-code.cutover.patch rejects (tests/test_rereview_reviewed_plan.py:535); maintainer selected rebasing both cutover patches separately on main first rather than inside lane 5chdxb.
-- Kind: different-approach
 - Size: material
 
 ### Why
