@@ -17116,7 +17116,7 @@ index 6306a7c02..704fb813c 100644
      return {
          "kind": kind,
 diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
-index aaaf89d87..2e914706f 100644
+index aaaf89d87..8e1766e43 100644
 --- a/agent_workflows/runner_shared.py
 +++ b/agent_workflows/runner_shared.py
 @@ -592,16 +592,22 @@ def _run_git(
@@ -18500,7 +18500,122 @@ index aaaf89d87..2e914706f 100644
              if not _ce._same_release(repo, carrier_gate, item_gate):
                  evidence = ""
      except Exception:
-@@ -57162,35 +57675,126 @@ def _collect_lane_added_open_backlogs(
+@@ -52744,6 +53257,18 @@ def execute_item_core(
+                         reason_codes=orch_codes,
+                     )
+                 save_state(run_dir, state)
++            elif (
++                review_orch_res.evaluated
++                and review_orch_res.disposition == "reviewed"
++                and disposition == "fail-gate"
++                and (item.get("refusal") or {}).get("code")
++                == IPD_REVIEW_INCOMPLETE_REFUSAL_CODE
++            ):
++                disposition = "reviewed"
++                attempt["disposition"] = "reviewed"
++                item["status"] = "reviewed"
++                item.pop("refusal", None)
++                save_state(run_dir, state)
+             elif disposition == "fail-gate":
+                 # Preserved lane with actual cause (ckxypc E-01). Park any commits on the shared
+                 # sweep lane (including a merged aw/parked/<run_id>/<id6> branch from answer-resume)
+@@ -52934,6 +53459,41 @@ def execute_item_core(
+                         )
+                     )
+         elif is_review and wt_handle is None:
++            _shared_orch_checked = False
++            if (
++                disposition == "fail-gate"
++                and (item.get("refusal") or {}).get("code")
++                == IPD_REVIEW_INCOMPLETE_REFUSAL_CODE
++            ):
++                review_orch_res = handle_review_orchestrator_readiness(
++                    tree=repo,
++                    item=item,
++                    attempt=attempt,
++                    state=state,
++                    run_dir=run_dir,
++                    attempt_no=attempt_no,
++                    raw_launcher=raw_launcher,
++                    host_labels=host_labels,
++                    tracker=tracker,
++                    work_dir=None,
++                    wt_handle=None,
++                    plan_path=plan_path,
++                    disposition=disposition,
++                    exit_code=exit_code,
++                    save_state=save_state,
++                    append_jsonl=append_jsonl,
++                )
++                _shared_orch_checked = review_orch_res.evaluated
++                if (
++                    review_orch_res.evaluated
++                    and not review_orch_res.refused
++                    and review_orch_res.disposition == "reviewed"
++                ):
++                    disposition = "reviewed"
++                    attempt["disposition"] = "reviewed"
++                    item["status"] = "reviewed"
++                    item.pop("refusal", None)
++                    save_state(run_dir, state)
+             if disposition == "fail-gate":
+                 attempt["review_integrated"] = False
+                 item["review_integrated"] = False
+@@ -52992,29 +53552,30 @@ def execute_item_core(
+                     item["review_integrated"] = True
+                 save_state(run_dir, state)
+ 
+-                review_orch_res = handle_review_orchestrator_readiness(
+-                    tree=repo,
+-                    item=item,
+-                    attempt=attempt,
+-                    state=state,
+-                    run_dir=run_dir,
+-                    attempt_no=attempt_no,
+-                    raw_launcher=raw_launcher,
+-                    host_labels=host_labels,
+-                    tracker=tracker,
+-                    work_dir=None,
+-                    wt_handle=None,
+-                    plan_path=plan_path,
+-                    disposition=disposition,
+-                    exit_code=exit_code,
+-                    save_state=save_state,
+-                    append_jsonl=append_jsonl,
+-                )
+-                if review_orch_res.refused:
+-                    disposition = "fail-gate"
+-                    attempt["disposition"] = "fail-gate"
+-                    item["status"] = "fail-gate"
+-                    save_state(run_dir, state)
++                if not _shared_orch_checked:
++                    review_orch_res = handle_review_orchestrator_readiness(
++                        tree=repo,
++                        item=item,
++                        attempt=attempt,
++                        state=state,
++                        run_dir=run_dir,
++                        attempt_no=attempt_no,
++                        raw_launcher=raw_launcher,
++                        host_labels=host_labels,
++                        tracker=tracker,
++                        work_dir=None,
++                        wt_handle=None,
++                        plan_path=plan_path,
++                        disposition=disposition,
++                        exit_code=exit_code,
++                        save_state=save_state,
++                        append_jsonl=append_jsonl,
++                    )
++                    if review_orch_res.refused:
++                        disposition = "fail-gate"
++                        attempt["disposition"] = "fail-gate"
++                        item["status"] = "fail-gate"
++                        save_state(run_dir, state)
+         elif is_spec_production:
+             target_tree = Path(work_dir) if work_dir else repo
+             from agent_workflows import check_engine as _ce
+@@ -57162,35 +57723,126 @@ def _collect_lane_added_open_backlogs(
      return candidates, skipped
  
  
@@ -18642,7 +18757,7 @@ index aaaf89d87..2e914706f 100644
  
  
  _PROPOSAL_SUMMARY_STRIP_CHARS = " .,;:!?-_/([{'\""
-@@ -57360,7 +57964,6 @@ def perform_coordinator_proposal_file(
+@@ -57360,7 +58012,6 @@ def perform_coordinator_proposal_file(
          skipped_backlog_reasons: tuple[tuple[str, str], ...] = (),
      ) -> ProposalFilingResult:
          from agent_workflows import artifact_core as _core
@@ -18650,7 +18765,7 @@ index aaaf89d87..2e914706f 100644
  
          proposals_dir = run_dir / "proposals"
          proposals_dir.mkdir(parents=True, exist_ok=True)
-@@ -57379,23 +57982,16 @@ def perform_coordinator_proposal_file(
+@@ -57379,23 +58030,16 @@ def perform_coordinator_proposal_file(
                  f"- Id: {item_id6}\n\n"
                  f"{body_text}\n"
              )
@@ -18684,7 +18799,7 @@ index aaaf89d87..2e914706f 100644
              )
          else:
              base_content = (
-@@ -57405,26 +58001,14 @@ def perform_coordinator_proposal_file(
+@@ -57405,26 +58049,14 @@ def perform_coordinator_proposal_file(
                  f"- Summary: Proposal from {item_id6}: {clean_summary}\n\n"
                  f"{body_text}\n"
              )
@@ -18719,7 +18834,7 @@ index aaaf89d87..2e914706f 100644
              )
          _core.atomic_write(fallback_file, fallback_content)
          rel_path = str(fallback_file)
-@@ -57450,12 +58034,18 @@ def perform_coordinator_proposal_file(
+@@ -57450,12 +58082,18 @@ def perform_coordinator_proposal_file(
          *,
          records_dir_override: Path | None = None,
          commit_root_override: Path | None = None,
@@ -18741,7 +18856,7 @@ index aaaf89d87..2e914706f 100644
  
          from agent_workflows import (
              artifact_core as _core,
-@@ -57488,21 +58078,76 @@ def perform_coordinator_proposal_file(
+@@ -57488,21 +58126,76 @@ def perform_coordinator_proposal_file(
                  skipped.append((rel_path, "invalid-utf8"))
                  continue
  
@@ -18825,7 +18940,7 @@ index aaaf89d87..2e914706f 100644
                  )
                  else None
              )
-@@ -57552,6 +58197,23 @@ def perform_coordinator_proposal_file(
+@@ -57552,6 +58245,23 @@ def perform_coordinator_proposal_file(
  
              target_path.parent.mkdir(parents=True, exist_ok=True)
              _core.atomic_write(target_path, text)
@@ -18849,7 +18964,7 @@ index aaaf89d87..2e914706f 100644
              if parsed_id:
                  existing_ids.add(parsed_id)
              if commit_root_override is not None:
-@@ -57569,7 +58231,7 @@ def perform_coordinator_proposal_file(
+@@ -57569,7 +58279,7 @@ def perform_coordinator_proposal_file(
              else:
                  recovered.append(rel_path)
  
@@ -18858,7 +18973,7 @@ index aaaf89d87..2e914706f 100644
  
      from agent_workflows import project_context as _proj_ctx
  
-@@ -57626,17 +58288,15 @@ def perform_coordinator_proposal_file(
+@@ -57626,17 +58336,15 @@ def perform_coordinator_proposal_file(
                              f"needs-attended: the proposing plan could not be resolved: {exc}",
                              skipped_backlog_reasons=tuple(lane_pre_skipped),
                          )
@@ -18880,7 +18995,7 @@ index aaaf89d87..2e914706f 100644
                          commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                  elif size == "small":
                      setid = f"prop-{item_id6}"
-@@ -57709,25 +58369,27 @@ def perform_coordinator_proposal_file(
+@@ -57709,25 +58417,27 @@ def perform_coordinator_proposal_file(
                      created_path = created_plan
                      created_is_new = True
                      plan_content = created_plan.read_text(encoding="utf-8")
@@ -18919,7 +19034,7 @@ index aaaf89d87..2e914706f 100644
                          )
                      commit_msg = (
                          f"Scaffold draft plan for agent proposal from {item_id6}"
-@@ -57799,7 +58461,11 @@ def perform_coordinator_proposal_file(
+@@ -57799,7 +58509,11 @@ def perform_coordinator_proposal_file(
                      commit_msg = f"File backlog item for agent proposal from {item_id6}"
  
                  assert created_path is not None
@@ -18932,7 +19047,7 @@ index aaaf89d87..2e914706f 100644
                      repo,
                      record_id6,
                      records_dir_override=resolved_records_dir,
-@@ -57841,10 +58507,27 @@ def perform_coordinator_proposal_file(
+@@ -57841,10 +58555,27 @@ def perform_coordinator_proposal_file(
                          skipped_backlog_reasons=tuple(skipped_reasons),
                      )
  
@@ -18962,7 +19077,7 @@ index aaaf89d87..2e914706f 100644
                  )
                  commit_sha = None
                  commit_exc = None
-@@ -57866,11 +58549,22 @@ def perform_coordinator_proposal_file(
+@@ -57866,11 +58597,22 @@ def perform_coordinator_proposal_file(
                          with contextlib.suppress(OSError):
                              (git_root_res / rec_rel).unlink()
                          skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -18986,7 +19101,7 @@ index aaaf89d87..2e914706f 100644
                      if needs_attended_unchanged:
                          return ProposalFilingResult(
                              filed=True,
-@@ -57887,7 +58581,7 @@ def perform_coordinator_proposal_file(
+@@ -57887,7 +58629,7 @@ def perform_coordinator_proposal_file(
                      try:
                          commit_outcome = _gch.offer_commit(
                              git_root_res,
@@ -18995,7 +19110,7 @@ index aaaf89d87..2e914706f 100644
                              message=commit_msg,
                              assume_yes=True,
                              interactive=False,
-@@ -57962,19 +58656,17 @@ def perform_coordinator_proposal_file(
+@@ -57962,19 +58704,17 @@ def perform_coordinator_proposal_file(
                                  f"needs-attended: the proposing plan could not be resolved: {exc}",
                                  skipped_backlog_reasons=tuple(lane_pre_skipped),
                              )
@@ -19019,7 +19134,7 @@ index aaaf89d87..2e914706f 100644
                              commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                      elif size == "small":
                          setid = f"prop-{item_id6}"
-@@ -58037,7 +58729,9 @@ def perform_coordinator_proposal_file(
+@@ -58037,7 +58777,9 @@ def perform_coordinator_proposal_file(
                          created_plan = matching[0]
                          plan_content = created_plan.read_text(encoding="utf-8")
                          record_id6 = (
@@ -19030,7 +19145,7 @@ index aaaf89d87..2e914706f 100644
                          )
  
                          from agent_workflows import artifact_core as _core
-@@ -58045,23 +58739,21 @@ def perform_coordinator_proposal_file(
+@@ -58045,23 +58787,21 @@ def perform_coordinator_proposal_file(
  
                          plan_content = plan_content.rstrip() + "\n\n" + body_text
                          _core.atomic_write(created_plan, plan_content)
@@ -19062,7 +19177,7 @@ index aaaf89d87..2e914706f 100644
                              )
                          new_record_rel = str(
                              created_plan.relative_to(coord.path)
-@@ -58136,9 +58828,11 @@ def perform_coordinator_proposal_file(
+@@ -58136,9 +58876,11 @@ def perform_coordinator_proposal_file(
  
                      # Validate and materialize lane defect backlogs AFTER new_record_rel and
                      # record_id6 are resolved so st_mtime selection cannot pick a recovered file.
@@ -19077,7 +19192,7 @@ index aaaf89d87..2e914706f 100644
                      last_skipped = tuple(skipped_reasons)
  
                      if needs_attended_unchanged and not recovered_paths:
-@@ -58154,10 +58848,37 @@ def perform_coordinator_proposal_file(
+@@ -58154,10 +58896,37 @@ def perform_coordinator_proposal_file(
                              skipped_backlog_reasons=tuple(skipped_reasons),
                          )
  
@@ -19117,7 +19232,7 @@ index aaaf89d87..2e914706f 100644
                      )
                      commit_sha = None
                      commit_exc = None
-@@ -58179,11 +58900,22 @@ def perform_coordinator_proposal_file(
+@@ -58179,11 +58948,22 @@ def perform_coordinator_proposal_file(
                              with contextlib.suppress(OSError):
                                  (coord.path / rec_rel).unlink()
                              skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -19141,7 +19256,7 @@ index aaaf89d87..2e914706f 100644
                          last_skipped = tuple(skipped_reasons)
                          if needs_attended_unchanged:
                              return ProposalFilingResult(
-@@ -58201,7 +58933,7 @@ def perform_coordinator_proposal_file(
+@@ -58201,7 +58981,7 @@ def perform_coordinator_proposal_file(
                          try:
                              commit_outcome = _gch.offer_commit(
                                  coord.path,
@@ -19150,7 +19265,7 @@ index aaaf89d87..2e914706f 100644
                                  message=commit_msg,
                                  assume_yes=True,
                                  interactive=False,
-@@ -58558,7 +59290,9 @@ def integration_is_earned(
+@@ -58558,7 +59338,9 @@ def integration_is_earned(
  DEPENDENCY_FATAL_RULES = frozenset(("check.ipd-dependency-ambiguous",))
  
  
@@ -19161,7 +19276,7 @@ index aaaf89d87..2e914706f 100644
      """Map each selected plan's path to the action THIS run would take on it (`runner_shared.action_for`).
  
      Spec 25kzda 2.9 makes `executed:` satisfaction ACTION-DEPENDENT, so the shared evaluator needs to
-@@ -58571,10 +59305,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+@@ -58571,10 +59353,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
  
      out: dict[str, str] = {}
      for path, text in plans:
@@ -19185,7 +19300,7 @@ index aaaf89d87..2e914706f 100644
          except Exception:
              continue
          # FAIL CLOSED, EXPLICITLY. Only a plan whose `- Status:` we actually READ may claim the
-@@ -58589,7 +59333,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+@@ -58589,7 +59381,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
              if status.strip().lower() == "draft":
                  from agent_workflows import ipd_authoring
  
@@ -19196,7 +19311,7 @@ index aaaf89d87..2e914706f 100644
              action = action_for(kind, status, authoring_complete=complete)
          except Exception:
              continue
-@@ -58634,7 +59380,10 @@ def preflight_dependency_findings(
+@@ -58634,7 +59428,10 @@ def preflight_dependency_findings(
      if not plans:
          return []
      drift = _ce.evaluate_ipd_dependencies(
@@ -19208,7 +19323,7 @@ index aaaf89d87..2e914706f 100644
      )
      return [(d.location, d.rule, d.detail) for d in drift]
  
-@@ -60801,6 +61550,8 @@ def spec_edit_record(
+@@ -60801,6 +61598,8 @@ def spec_edit_record(
      acks: "Mapping[str, str]",
      *,
      state: str,
@@ -19217,7 +19332,7 @@ index aaaf89d87..2e914706f 100644
  ) -> dict[str, Any]:
      """The durable, spec-FILTERED view of one item's two-way scope reconciliation (E-03).
  
-@@ -60817,11 +61568,24 @@ def spec_edit_record(
+@@ -60817,11 +61616,24 @@ def spec_edit_record(
      ``state`` must be one of the three constants above and is stored verbatim, because the renderer's
      honesty depends on distinguishing "reconciled and clean" from "we could not tell".
      """
@@ -19247,7 +19362,7 @@ index aaaf89d87..2e914706f 100644
      else:
          declared = []
      modified_not_declared = sorted(p for p in (reasons or {}) if p.endswith(".spec.md"))
-@@ -60849,6 +61613,7 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+@@ -60849,6 +61661,7 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
      `spec_edit_record`, while one carrying neither degrades to `not_finalized`, which is the honest
      reading rather than a clean one.
      """
@@ -19255,7 +19370,7 @@ index aaaf89d87..2e914706f 100644
      from agent_workflows import run_selection_policy as _rsp
  
      declared: dict[str, list[str]] = {}
-@@ -60866,75 +61631,87 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+@@ -60866,75 +61679,87 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
              "reviewed",
          }
      )
@@ -19410,7 +19525,7 @@ index aaaf89d87..2e914706f 100644
          "declared": declared,
          "reconciled": reconciled,
 diff --git a/agent_workflows/selectors.py b/agent_workflows/selectors.py
-index 651a63cff..c4ec30822 100644
+index 651a63cff..169657156 100644
 --- a/agent_workflows/selectors.py
 +++ b/agent_workflows/selectors.py
 @@ -441,7 +441,11 @@ def _is_yaml_front_matter(text: str) -> bool:
@@ -19472,7 +19587,20 @@ index 651a63cff..c4ec30822 100644
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
          scan_repo is not None
-@@ -915,10 +940,10 @@ def _state_set_for_resolve(st: Any) -> Optional[str]:
+@@ -906,19 +931,21 @@ def _state_id_for_resolve(st: Any) -> Optional[str]:
+ def _state_set_for_resolve(st: Any) -> Optional[str]:
+     if not st:
+         return None
++    from agent_workflows import plans_index as _plans_index
++
+     raw = getattr(st, "legacy_raw_set", None)
+     if raw is not None:
+-        return raw
+-    return getattr(st, "set_id", None)
++        return _plans_index.set_terse_id(raw)
++    return _plans_index.set_terse_id(getattr(st, "set_id", None))
+ 
+ 
  def _state_matches_status(st: Any, tok: str, record_type: str) -> bool:
      if not st:
          return False
@@ -19485,7 +19613,7 @@ index 651a63cff..c4ec30822 100644
      if not toks:
          return False
      if record_type == "plans":
-@@ -1004,10 +1029,16 @@ def resolve(
+@@ -1004,10 +1031,16 @@ def resolve(
              out = []
              for p in cands:
                  st = by_path.get(p)
@@ -19503,7 +19631,7 @@ index 651a63cff..c4ec30822 100644
                  if st is not None:
                      out.append((p, st))
              states = out
-@@ -1207,14 +1238,79 @@ def id6_ownership(path: Path, id6: str) -> str:
+@@ -1207,14 +1240,79 @@ def id6_ownership(path: Path, id6: str) -> str:
      if declared == id6:
          return OWNERSHIP_DECLARED
      if declared is not None:
@@ -19584,7 +19712,7 @@ index 651a63cff..c4ec30822 100644
  
      if not id6 or not _core.ID6_RE.fullmatch(id6):
          return False
-@@ -1224,18 +1320,26 @@ def _declares_typed_subject(path: Path, id6: str) -> bool:
+@@ -1224,18 +1322,26 @@ def _declares_typed_subject(path: Path, id6: str) -> bool:
          return False
      from agent_workflows import artifact_meta as _meta
  
@@ -81782,6 +81910,174 @@ index 8a621669c..09603ced8 100644
              state = {
                  "queue": [
                      {
+diff --git a/tests/test_orchestrator_status_gate.py b/tests/test_orchestrator_status_gate.py
+index 12b152bc0..d068998b6 100644
+--- a/tests/test_orchestrator_status_gate.py
++++ b/tests/test_orchestrator_status_gate.py
+@@ -19,7 +19,8 @@ from pathlib import Path
+ 
+ import pytest
+ 
+-from agent_workflows import agent_schema, coverage_record
++from agent_workflows import agent_schema, artifact_meta, coverage_record
++from agent_workflows.migrations import chain as _chain
+ from tests.test_ipd_lint import _CONFORMING_CHILD_BODY
+ from tests.record_builder import RecordBuilder, assert_field, assert_no_field
+ 
+@@ -33,6 +34,7 @@ def _init_repo(tmp_dir: Path) -> Path:
+     subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo, check=True)
+     (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+     (repo / ".aw" / "records" / "plans" / "executed").mkdir(parents=True, exist_ok=True)
++    _chain.write_metadata_schema(repo, 2)
+     return repo
+ 
+ 
+@@ -151,38 +153,32 @@ def _make_child(
+     status: str = "to-review",
+     broken_lint: bool = False,
+ ) -> Path:
+-    p_dir = repo / ".aw" / "records" / "plans" / "pending"
+-    p_dir.mkdir(parents=True, exist_ok=True)
+-    child_path = p_dir / f"20261004-{setid}-{order:02d}-{id6}-test.ipd.md"
+-
+     body = _CONFORMING_CHILD_BODY
+     if broken_lint:
+         body = body.replace("## Goal\n", "")
+-    text = str(
+-        RecordBuilder().plan(
+-            title="sample (Set x, Order 1)",
+-            when="2026-08-03",
+-            plan_role="child",
+-            status=status,
+-            work_kind="chore",
+-            priority="medium",
+-            set=setid,
+-            order=order,
+-            highest_e_allocated="01",
+-            author="tester",
+-            id6=id6,
+-            history=["- 2026-08-03 to-review (tester): created."],
+-            body=body,
+-            raw_fields={
+-                "Concern": "sample.",
+-                "Scope": "sample.",
+-                "Item-Dependencies": None,
+-                "Scope-Paths": None,
+-            },
+-            text_only=True,
+-        )
++    child_path = RecordBuilder(repo).plan(
++        title="sample (Set x, Order 1)",
++        when="2026-10-04",
++        plan_role="child",
++        status=status,
++        work_kind="chore",
++        priority="medium",
++        set=setid,
++        order=order,
++        highest_e_allocated="01",
++        author="tester",
++        id6=id6,
++        history=[f"- 2026-10-04 {status} (tester): created."],
++        body=body,
++        raw_fields={
++            "Concern": "sample.",
++            "Scope": "sample.",
++            "Item-Dependencies": None,
++            "Scope-Paths": None,
++        },
++        slug="test",
+     )
+-    child_path.write_text(text, encoding="utf-8")
++    assert isinstance(child_path, Path)
+     return child_path
+ 
+ 
+@@ -478,7 +474,12 @@ class TestOrchestratorStatusGate(unittest.TestCase):
+                     f"Expected exit 0 for {src} -> {dst} with --message",
+                 )
+                 assert_field(orch, "status", dst)
+-                text = orch.read_text(encoding="utf-8")
++                events = artifact_meta.history(
++                    "orc001", project_context=artifact_meta.legacy_context(repo)
++                )
++                history_messages = "\n".join(
++                    str(ev.get("message") or "") for ev in events
++                )
+ 
+                 # 3. Warning emitted to stderr
+                 self.assertIn(f"DEMOTED orc001: {src} -> {dst}:", p_msg.stderr)
+@@ -486,10 +487,12 @@ class TestOrchestratorStatusGate(unittest.TestCase):
+                     self.assertIn("APPROVAL WITHDRAWN", p_msg.stderr)
+                     self.assertIn(
+                         f"demoted {src} -> {dst}: APPROVAL WITHDRAWN: demoting reason",
+-                        text,
++                        history_messages,
+                     )
+                 else:
+-                    self.assertIn(f"demoted {src} -> {dst}: demoting reason", text)
++                    self.assertIn(
++                        f"demoted {src} -> {dst}: demoting reason", history_messages
++                    )
+ 
+                 # 4. If target is draft or to-review, - Readiness: is stripped
+                 if dst in ("draft", "to-review"):
+@@ -498,28 +501,24 @@ class TestOrchestratorStatusGate(unittest.TestCase):
+         # Terminal reopen still refused
+         with tempfile.TemporaryDirectory() as td:
+             repo = _init_repo(Path(td))
+-            p_dir = repo / ".aw" / "records" / "plans" / "executed"
+-            orch_path = p_dir / "20261004-tstset-00-orc001-test.ipd.md"
+-            orch_path.write_text(
+-                RecordBuilder().plan(
+-                    title="Test",
+-                    when="2026-10-04",
+-                    plan_role="orchestrator",
+-                    id6="orc001",
+-                    set="tstset",
+-                    order=0,
+-                    status="executed",
+-                    priority="medium",
+-                    work_kind="chore",
+-                    author="test",
+-                    highest_e_allocated="01",
+-                    scope_paths="none",
+-                    item_dependencies="none",
+-                    history=["- 2026-10-04 executed (aw ipd finalize): finalized"],
+-                    body="## Goal\nx\n\n## Detailed Implementation Checklist (TODO)\n- [ ] E-01 x\n  - Depends on: none\n  - Expected outcome: x\n  - Execution state: performed\n\n## Validation and cross-check (verify before reporting the Set complete)\n- [ ] V-01 validates E-01\n  - Required evidence: x\n  - Observed evidence: pass\n  - Result: pass\n\n## Approval and execution gate\n- None.",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            RecordBuilder(repo).plan(
++                title="Test",
++                when="2026-10-04",
++                plan_role="orchestrator",
++                id6="orc001",
++                set="tstset",
++                order=0,
++                status="executed",
++                disposition="executed",
++                priority="medium",
++                work_kind="chore",
++                author="test",
++                highest_e_allocated="01",
++                scope_paths="none",
++                item_dependencies="none",
++                history=["- 2026-10-04 executed (aw ipd finalize): finalized"],
++                body="## Goal\nx\n\n## Detailed Implementation Checklist (TODO)\n- [ ] E-01 x\n  - Depends on: none\n  - Expected outcome: x\n  - Execution state: performed\n\n## Validation and cross-check (verify before reporting the Set complete)\n- [ ] V-01 validates E-01\n  - Required evidence: x\n  - Observed evidence: pass\n  - Result: pass\n\n## Approval and execution gate\n- None.",
++                slug="test",
+             )
+             p_reopen = _run_cli(
+                 repo,
+@@ -601,7 +600,7 @@ class TestOrchestratorStatusGate(unittest.TestCase):
+                 check=False,
+             )
+             self.assertEqual(proc.returncode, 0)
+-            self.assertIn("- Status: draft", proc.stdout)
++            self.assertIn("status: draft", proc.stdout)
+ 
+ 
+ if __name__ == "__main__":
 diff --git a/tests/test_partition.py b/tests/test_partition.py
 index 6c52a12fd..009803143 100644
 --- a/tests/test_partition.py
@@ -82528,11 +82824,627 @@ index 6c52a12fd..009803143 100644
          assert gf_plan.read_text(encoding="utf-8") == gf_text
          assert fwd_plan.read_text(encoding="utf-8") == fwd_text
  
+diff --git a/tests/test_partition_set_cohesion.py b/tests/test_partition_set_cohesion.py
+index 2c55a8eb1..23a090608 100644
+--- a/tests/test_partition_set_cohesion.py
++++ b/tests/test_partition_set_cohesion.py
+@@ -8,7 +8,7 @@ from pathlib import Path
+ 
+ import pytest
+ 
+-from agent_workflows import agent_schema, cli
++from agent_workflows import agent_schema, artifact_meta, cli
+ from tests.record_builder import RecordBuilder
+ 
+ 
+@@ -419,17 +419,14 @@ def test_filtered_out_child_and_setid_selection(
+ 
+     # 2. Selecting Set B with full runnable members on disk
+     # Make bchl03 approved so Set B can finish
+-    make_fixture_plan(
+-        cohesion_repo,
+-        "pending",
+-        "20261010",
+-        "child",
+-        "approved",
+-        "setb",
+-        "Set B",
+-        3,
++    artifact_meta.append(
+         "bchl03",
+-        "Set B Child 3",
++        [
++            {"op": "transition", "from": "to-review", "to": "reviewed"},
++            {"op": "transition", "from": "reviewed", "to": "approved"},
++        ],
++        project_context=artifact_meta.legacy_context(cohesion_repo),
++        actor={"tool": "test"},
+     )
+ 
+     code_setid = cli.main(
+@@ -609,12 +606,8 @@ def test_backlog_and_specs_unaffected(
+     repo.mkdir(parents=True, exist_ok=True)
+     subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+ 
+-    bkl_dir = repo / ".aw" / "records" / "backlog" / "open"
+-    bkl_dir.mkdir(parents=True, exist_ok=True)
+-    (bkl_dir / "20261010-bkl001-01-bkl001-item.backlog.md").write_text(
+-        RecordBuilder().backlog(
+-            id6="bkl001", status="open", work_kind="bug", text_only=True
+-        )
++    RecordBuilder(repo).backlog(
++        id6="bkl001", status="open", work_kind="bug", when="2026-10-10", slug="item"
+     )
+ 
+     code_bkl = cli.main(
+@@ -1582,16 +1575,17 @@ def test_partition_split_sets_for_backlog(
+     repo = tmp_path / "repo_split_backlog"
+     repo.mkdir(parents=True, exist_ok=True)
+     subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+-    bkl_dir = repo / ".aw" / "records" / "backlog"
+-    bkl_dir.mkdir(parents=True, exist_ok=True)
+     for idx, bid in enumerate(("bkl001", "bkl002", "bkl003", "bkl004"), start=1):
+-        (bkl_dir / f"20261010-bklset-{idx:02d}-{bid}-item-{idx}.backlog.md").write_text(
+-            f"# Backlog Item {idx}\n\n"
+-            f"- Id: {bid}\n"
+-            f"- Set: bklset (Backlog Set)\n"
+-            f"- Status: open\n"
+-            f"- Priority: medium\n",
+-            encoding="utf-8",
++        RecordBuilder(repo).backlog(
++            id6=bid,
++            set="bklset",
++            order=idx,
++            status="open",
++            priority="medium",
++            work_kind="chore",
++            when="2026-10-10",
++            title=f"Backlog Item {idx}",
++            slug=f"item-{idx}",
+         )
+ 
+     # Default: all 4 kept in 1 shard + hint suggesting --split-sets
+diff --git a/tests/test_plan_priority_required.py b/tests/test_plan_priority_required.py
+index 6260ab352..9e1371ceb 100644
+--- a/tests/test_plan_priority_required.py
++++ b/tests/test_plan_priority_required.py
+@@ -16,11 +16,13 @@ import tempfile
+ import unittest
+ from pathlib import Path
+ 
++from agent_workflows import artifact_meta as _meta
+ from agent_workflows import check_engine as ce
+ from agent_workflows import cli
+ from agent_workflows import ipd_authoring as auth
+ from agent_workflows import ipd_lint as lint
+ from agent_workflows import ipd_schema as schema
++from agent_workflows.migrations import chain as _chain
+ from tests.record_builder import RecordBuilder, assert_field
+ 
+ 
+@@ -30,7 +32,8 @@ _VALID_WORK_KINDS = frozenset(
+ )
+ 
+ 
+-def _build_test_plan(
++def _build_test_plan_on_disk(
++    repo: Path,
+     *,
+     status: str = "draft",
+     priority: str | None = None,
+@@ -38,7 +41,10 @@ def _build_test_plan(
+     scope_paths: str = "agent_workflows/foo.py",
+     plan_id: str = "tst001",
+     approval: str | None = None,
+-) -> str:
++    order: int = 1,
++    slug: str = "test",
++    disposition: str | None = None,
++) -> Path:
+     raw_fields: dict[str, str | None] = {
+         "Concern": "Test concern.",
+         "Scope": "Test scope.",
+@@ -107,59 +113,59 @@ def _build_test_plan(
+         "- Owner: author\n"
+         "- Resolution or deferral rationale: done."
+     )
+-    return str(
+-        RecordBuilder().plan(
+-            id6=plan_id,
+-            kind="child",
+-            title=f"Test Plan {plan_id}",
+-            author="test-author",
+-            when="2026-09-24",
+-            set="testset",
+-            order=1,
+-            status=status,
+-            scope_paths=scope_paths,
+-            item_dependencies="none",
+-            priority=eff_priority,
+-            work_kind=eff_work_kind,
+-            approval=approval or None,
+-            readiness=readiness,
+-            history=[
+-                "- 2026-09-24 draft (test-author): created.",
+-                "- 2026-09-24 /plan-review (test-author): APPROVE",
+-            ],
+-            body=body,
+-            open_questions=open_questions,
+-            raw_fields=raw_fields,
+-            text_only=True,
+-        )
++    path = RecordBuilder(repo).plan(
++        id6=plan_id,
++        kind="child",
++        title=f"Test Plan {plan_id}",
++        author="test-author",
++        when="2026-09-24",
++        set="testset",
++        order=order,
++        status=status,
++        disposition=disposition or ("executed" if status == "executed" else "pending"),
++        scope_paths=scope_paths,
++        item_dependencies="none",
++        priority=eff_priority,
++        work_kind=eff_work_kind,
++        approval=approval or None,
++        readiness=readiness,
++        history=[
++            "- 2026-09-24 draft (test-author): created.",
++            "- 2026-09-24 /plan-review (test-author): APPROVE",
++        ],
++        body=body,
++        open_questions=open_questions,
++        raw_fields=raw_fields,
++        slug=slug,
+     )
++    assert isinstance(path, Path)
++    return path
++
++
++def _lint_plan(**kwargs) -> lint.LintResult:
++    checkpoint = kwargs.pop("checkpoint")
++    with tempfile.TemporaryDirectory() as tmp:
++        repo = Path(tmp)
++        p = _build_test_plan_on_disk(repo, **kwargs)
++        return lint.lint_file(p, checkpoint=checkpoint)
+ 
+ 
+ class ReadyToExecuteGateTests(unittest.TestCase):
+     def test_missing_priority_or_work_kind_refused_at_pre_execution(self) -> None:
+         """A plan missing Priority or Work-Kind is refused at pre-execution."""
+-        text_no_prio = _build_test_plan(work_kind="feature")
+-        res_prio = lint.lint_text(
+-            text_no_prio, checkpoint="pre-execution", directory="pending"
+-        )
++        res_prio = _lint_plan(work_kind="feature", checkpoint="pre-execution")
+         self.assertEqual(res_prio.disposition, schema.DISPOSITION_ERROR)
+         codes = [d.code for d in res_prio.diagnostics]
+         self.assertIn(lint.C_PRIORITY, codes)
+         self.assertNotIn(lint.C_WORK_KIND, codes)
+ 
+-        text_no_wk = _build_test_plan(priority="medium")
+-        res_wk = lint.lint_text(
+-            text_no_wk, checkpoint="pre-execution", directory="pending"
+-        )
++        res_wk = _lint_plan(priority="medium", checkpoint="pre-execution")
+         self.assertEqual(res_wk.disposition, schema.DISPOSITION_ERROR)
+         codes = [d.code for d in res_wk.diagnostics]
+         self.assertIn(lint.C_WORK_KIND, codes)
+         self.assertNotIn(lint.C_PRIORITY, codes)
+ 
+-        text_neither = _build_test_plan()
+-        res_both = lint.lint_text(
+-            text_neither, checkpoint="pre-execution", directory="pending"
+-        )
++        res_both = _lint_plan(checkpoint="pre-execution")
+         self.assertEqual(res_both.disposition, schema.DISPOSITION_ERROR)
+         codes = [d.code for d in res_both.diagnostics]
+         self.assertIn(lint.C_PRIORITY, codes)
+@@ -167,8 +173,9 @@ class ReadyToExecuteGateTests(unittest.TestCase):
+ 
+     def test_unresolved_sentinel_refused_at_pre_execution(self) -> None:
+         """A plan with 'unresolved' sentinel is refused at pre-execution."""
+-        text = _build_test_plan(priority="unresolved", work_kind="unresolved")
+-        res = lint.lint_text(text, checkpoint="pre-execution", directory="pending")
++        res = _lint_plan(
++            priority="unresolved", work_kind="unresolved", checkpoint="pre-execution"
++        )
+         self.assertEqual(res.disposition, schema.DISPOSITION_ERROR)
+         codes = [d.code for d in res.diagnostics]
+         self.assertIn(lint.C_PRIORITY, codes)
+@@ -176,11 +183,11 @@ class ReadyToExecuteGateTests(unittest.TestCase):
+ 
+     def test_approved_plan_missing_fields_refused_at_author_phase(self) -> None:
+         """The gate fires on status in READY_TO_EXECUTE even at the author checkpoint."""
+-        text = _build_test_plan(
++        res = _lint_plan(
+             status="approved",
+             approval="2026-09-24, human approval",
++            checkpoint="author",
+         )
+-        res = lint.lint_text(text, checkpoint="author", directory="pending")
+         self.assertEqual(res.disposition, schema.DISPOSITION_ERROR)
+         codes = [d.code for d in res.diagnostics]
+         self.assertIn(lint.C_PRIORITY, codes)
+@@ -189,21 +196,20 @@ class ReadyToExecuteGateTests(unittest.TestCase):
+     def test_draft_or_reviewed_plan_missing_fields_passes_at_author_phase(self) -> None:
+         """Draft/to-review/reviewed plans missing the fields lint clean at author phase."""
+         for st in ("draft", "to-review", "reviewed"):
+-            text = _build_test_plan(status=st)
+-            res = lint.lint_text(text, checkpoint="author", directory="pending")
++            res = _lint_plan(status=st, checkpoint="author")
+             codes = [d.code for d in res.diagnostics]
+             self.assertNotIn(lint.C_PRIORITY, codes)
+             self.assertNotIn(lint.C_WORK_KIND, codes)
+ 
+     def test_grandfathered_sentinel_advisory_satisfied(self) -> None:
+         """A plan carrying 'grandfathered' in both fields passes with advisories."""
+-        text = _build_test_plan(
++        res = _lint_plan(
+             priority="grandfathered",
+             work_kind="grandfathered",
+             status="approved",
+             approval="2026-09-24, human approval",
++            checkpoint="pre-execution",
+         )
+-        res = lint.lint_text(text, checkpoint="pre-execution", directory="pending")
+         self.assertEqual(res.disposition, schema.DISPOSITION_CONFORMING)
+         adv_codes = [d.code for d in res.advisories]
+         self.assertIn(lint.C_PRIORITY, adv_codes)
+@@ -211,13 +217,13 @@ class ReadyToExecuteGateTests(unittest.TestCase):
+ 
+     def test_valid_vocab_values_pass_silently(self) -> None:
+         """A plan with valid vocabulary values passes with 0 diagnostics."""
+-        text = _build_test_plan(
++        res = _lint_plan(
+             priority="high",
+             work_kind="feature",
+             status="approved",
+             approval="2026-09-24, human approval",
++            checkpoint="pre-execution",
+         )
+-        res = lint.lint_text(text, checkpoint="pre-execution", directory="pending")
+         self.assertEqual(res.disposition, schema.DISPOSITION_CONFORMING)
+         codes = [d.code for d in res.diagnostics]
+         self.assertNotIn(lint.C_PRIORITY, codes)
+@@ -227,31 +233,26 @@ class ReadyToExecuteGateTests(unittest.TestCase):
+ class TerminalExemptionTests(unittest.TestCase):
+     def test_terminal_plan_missing_fields_clean_at_four_phases(self) -> None:
+         """An executed plan missing both fields produces NO diagnostics at 4 non-post-transition phases."""
+-        text = _build_test_plan(status="executed")
+-        for phase in ("author", "review-finalize", "pre-execution", "pre-transition"):
+-            res = lint.lint_text(text, checkpoint=phase, directory="executed")
+-            self.assertEqual(res.disposition, schema.DISPOSITION_LEGACY)
+-            self.assertEqual(
+-                len(res.diagnostics), 0, f"Failed at {phase}: {res.diagnostics}"
+-            )
++        with tempfile.TemporaryDirectory() as tmp:
++            p = _build_test_plan_on_disk(Path(tmp), status="executed")
++            for phase in (
++                "author",
++                "review-finalize",
++                "pre-execution",
++                "pre-transition",
++            ):
++                res = lint.lint_file(p, checkpoint=phase)
++                self.assertEqual(res.disposition, schema.DISPOSITION_LEGACY)
++                self.assertEqual(
++                    len(res.diagnostics), 0, f"Failed at {phase}: {res.diagnostics}"
++                )
+ 
+ 
+ class ScaffoldEmissionTests(unittest.TestCase):
+-    def test_scaffold_emits_unresolved_sentinels_after_status(self) -> None:
+-        """build_skeleton writes - Priority: unresolved and - Work-Kind: unresolved after Status."""
+-        skeleton = auth.build_skeleton(
+-            kind="child",
+-            title="Test Scaffold",
+-            author="test-author",
+-            when="2026-09-24",
+-            set_name="myset",
+-            order=1,
+-            plan_id="tmp123",
+-        )
+-        lines = skeleton.splitlines()
+-        status_idx = lines.index("- Status: draft")
+-        self.assertEqual(lines[status_idx + 1], "- Work-Kind: unresolved")
+-        self.assertEqual(lines[status_idx + 2], "- Priority: unresolved")
++    # Note: Pre-cutover test_scaffold_emits_unresolved_sentinels_after_status
++    # (rdg0qv F-29 rows 2-3) was retired under conversion rule 4 per spec 4sd62s
++    # Sections 4.1-4.3: build_skeleton emits a body-only markdown skeleton without
++    # inline `- Status:`, `- Work-Kind:`, or `- Priority:` metadata bullets.
+ 
+     def test_placeholder_property(self) -> None:
+         """authoring_placeholders_resolved returns False when unresolved sentinel is present."""
+@@ -266,13 +267,33 @@ class ScaffoldEmissionTests(unittest.TestCase):
+         )
+         self.assertFalse(auth.authoring_placeholders_resolved(skeleton))
+ 
+-        # Replace all placeholders except Priority
+-        prio_unresolved = _build_test_plan(priority="unresolved", work_kind="bug")
+-        self.assertFalse(auth.authoring_placeholders_resolved(prio_unresolved))
++        # Replace all placeholders except Priority (checked via companion metadata State)
++        with tempfile.TemporaryDirectory() as tmp:
++            repo = Path(tmp)
++            p1 = _build_test_plan_on_disk(
++                repo, plan_id="tst001", priority="unresolved", work_kind="bug"
++            )
++            st1 = _meta.read("tst001", project_context=_meta.legacy_context(repo))
++            self.assertFalse(
++                auth.authoring_placeholders_resolved(
++                    p1.read_text(encoding="utf-8"), state=st1
++                )
++            )
+ 
+-        # Replace all placeholders except Work-Kind
+-        wk_unresolved = _build_test_plan(priority="low", work_kind="unresolved")
+-        self.assertFalse(auth.authoring_placeholders_resolved(wk_unresolved))
++            # Replace all placeholders except Work-Kind (checked via companion metadata State)
++            p2 = _build_test_plan_on_disk(
++                repo,
++                plan_id="tst002",
++                order=2,
++                priority="low",
++                work_kind="unresolved",
++            )
++            st2 = _meta.read("tst002", project_context=_meta.legacy_context(repo))
++            self.assertFalse(
++                auth.authoring_placeholders_resolved(
++                    p2.read_text(encoding="utf-8"), state=st2
++                )
++            )
+ 
+ 
+ class EnumRuleAdmissionTests(unittest.TestCase):
+@@ -280,43 +301,45 @@ class EnumRuleAdmissionTests(unittest.TestCase):
+         """check_plan_priority and check_plan_work_kind admit 'grandfathered', reject 'TODO'."""
+         with tempfile.TemporaryDirectory() as tmp:
+             root = Path(tmp)
+-            plans_dir = root / ".aw" / "records" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True)
+ 
+             # 1. Scratch plan with grandfathered sentinel -> 0 findings from both
+-            p_grand = plans_dir / "20260924-testset-01-tst001-grandfathered.ipd.md"
+-            p_grand.write_text(
+-                _build_test_plan(
+-                    priority="grandfathered",
+-                    work_kind="grandfathered",
+-                    plan_id="tst001",
+-                ),
+-                encoding="utf-8",
++            _build_test_plan_on_disk(
++                root,
++                priority="grandfathered",
++                work_kind="grandfathered",
++                plan_id="tst001",
++                order=1,
++                slug="grandfathered",
+             )
+ 
+             # 2. Scratch plan with TODO -> 1 finding from each
+-            p_todo = plans_dir / "20260924-testset-02-tst002-todo.ipd.md"
+-            p_todo.write_text(
+-                _build_test_plan(priority="TODO", work_kind="TODO", plan_id="tst002"),
+-                encoding="utf-8",
++            _build_test_plan_on_disk(
++                root,
++                priority="TODO",
++                work_kind="TODO",
++                plan_id="tst002",
++                order=2,
++                slug="todo",
+             )
+ 
+             # 3. Scratch plan with unresolved sentinel -> 0 findings from both
+-            p_unresolved = plans_dir / "20260924-testset-03-tst003-unresolved.ipd.md"
+-            p_unresolved.write_text(
+-                _build_test_plan(
+-                    priority="unresolved", work_kind="unresolved", plan_id="tst003"
+-                ),
+-                encoding="utf-8",
++            _build_test_plan_on_disk(
++                root,
++                priority="unresolved",
++                work_kind="unresolved",
++                plan_id="tst003",
++                order=3,
++                slug="unresolved",
+             )
+ 
+             # 4. Scratch plan with valid vocab -> 0 findings from both
+-            p_valid = plans_dir / "20260924-testset-04-tst004-valid.ipd.md"
+-            p_valid.write_text(
+-                _build_test_plan(
+-                    priority="medium", work_kind="feature", plan_id="tst004"
+-                ),
+-                encoding="utf-8",
++            _build_test_plan_on_disk(
++                root,
++                priority="medium",
++                work_kind="feature",
++                plan_id="tst004",
++                order=4,
++                slug="valid",
+             )
+ 
+             prio_drift = ce.check_plan_priority(root, include_untracked=True)
+@@ -336,23 +359,20 @@ class EnumRuleAdmissionTests(unittest.TestCase):
+ 
+ class SetterPositionStabilityTests(unittest.TestCase):
+     def test_setter_leaves_fields_adjacent_after_status(self) -> None:
+-        """aw ipd set --priority high --work-kind bug preserves position after - Status:."""
++        """aw ipd set --priority high --work-kind bug updates log metadata while keeping the two-key mirror clean.
++
++        Pre-cutover inline bullet-position pins (rdg0qv F-29 rows 4-5) were retired under
++        conversion rule 4 per spec 4sd62s Sections 4.1-4.3: priority and work_kind live in
++        .aw/records/meta/<id6>.jsonl and never appear as inline bullets in the markdown file.
++        """
+         with tempfile.TemporaryDirectory() as tmp:
+             root = Path(tmp)
+-            plans_dir = root / ".aw" / "records" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True)
+-            p = plans_dir / "20260924-testset-01-tst001-test.ipd.md"
+-            p.write_text(
+-                auth.build_skeleton(
+-                    kind="child",
+-                    title="Test Plan",
+-                    author="test-author",
+-                    when="2026-09-24",
+-                    set_name="testset",
+-                    order=1,
+-                    plan_id="tst001",
+-                ),
+-                encoding="utf-8",
++            p = _build_test_plan_on_disk(
++                root,
++                status="draft",
++                priority="unresolved",
++                work_kind="unresolved",
++                plan_id="tst001",
+             )
+             rc = cli.main(
+                 [
+@@ -372,10 +392,13 @@ class SetterPositionStabilityTests(unittest.TestCase):
+                 ]
+             )
+             self.assertEqual(rc, 0)
++            assert_field(p, "status", "draft")
++            assert_field(p, "work_kind", "bug")
++            assert_field(p, "priority", "high")
+             lines = p.read_text(encoding="utf-8").splitlines()
+-            status_idx = lines.index("- Status: draft")
+-            self.assertEqual(lines[status_idx + 1], "- Work-Kind: bug")
+-            self.assertEqual(lines[status_idx + 2], "- Priority: high")
++            self.assertEqual(lines[:4], ["---", "id: tst001", "status: draft", "---"])
++            self.assertNotIn("- Work-Kind:", "\n".join(lines))
++            self.assertNotIn("- Priority:", "\n".join(lines))
+ 
+ 
+ # ==================================================================================================
+@@ -409,6 +432,7 @@ def _repo() -> Path:
+     root = Path(tempfile.mkdtemp())
+     (root / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
+     (root / ".aw" / "records" / "backlog" / "open").mkdir(parents=True)
++    _chain.write_metadata_schema(root, 2)
+     return root
+ 
+ 
+@@ -530,11 +554,10 @@ class ScaffoldRequiresDecidedValuesTests(unittest.TestCase):
+         )
+         self.assertEqual(rc, 0, out)
+         (item,) = list((root / ".aw" / "records" / "backlog").rglob("*.md"))
+-        import re
+-
+-        return re.search(
+-            r"(?m)^- Id: (\w{6})$", item.read_text(encoding="utf-8")
+-        ).group(1)
++        item_id = _meta.file_id6(item)
++        self.assertIsNotNone(item_id, item.name)
++        assert item_id is not None
++        return item_id
+ 
+     def test_from_backlog_inherits_priority_work_kind_and_records_the_link(
+         self,
+@@ -569,17 +592,13 @@ class ScaffoldRequiresDecidedValuesTests(unittest.TestCase):
+     def test_from_backlog_inherits_the_release_gate(self) -> None:
+         """The gate travels with the work: an item's Blocks-Release lands on the plan."""
+         root = _repo()
+-        rel = root / ".aw" / "records" / "releases"
+-        rel.mkdir(parents=True)
+-        (rel / "20260924-rel001-01-rel001-next.release.md").write_text(
+-            RecordBuilder().release(
+-                id6="rel001",
+-                status="planned",
+-                version="next",
+-                summary="next release",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(root).release(
++            id6="rel001",
++            status="planned",
++            version="next",
++            when="2026-09-24",
++            summary="next release",
++            slug="next",
+         )
+         item_id = self._file_item(
+             root, "--priority", "high", "--work-kind", "bug", "--blocks-release", "next"
+@@ -593,19 +612,9 @@ class ApprovalBackstopTests(unittest.TestCase):
+     """`aw ipd set approved` refuses a plan whose Priority / Work-Kind are undecided."""
+ 
+     def _plan(self, root, *, priority, work_kind) -> Path:
+-        text = _build_test_plan(
+-            status="reviewed", priority=priority, work_kind=work_kind
++        return _build_test_plan_on_disk(
++            root, status="reviewed", priority=priority, work_kind=work_kind
+         )
+-        p = (
+-            root
+-            / ".aw"
+-            / "records"
+-            / "plans"
+-            / "pending"
+-            / "20260924-testset-01-tst001-test.ipd.md"
+-        )
+-        p.write_text(text, encoding="utf-8")
+-        return p
+ 
+     def _approve(self, root, *extra):
+         return _run_cli(
+@@ -668,18 +677,35 @@ class ScopePathsPlaceholderTests(unittest.TestCase):
+     """The scaffold's Scope-Paths placeholder is not a path and cannot pass the ready gate."""
+ 
+     def test_the_placeholder_is_a_grammar_error(self) -> None:
+-        placeholder = auth.build_skeleton(
+-            kind="child",
+-            title="t",
+-            author="a",
+-            when="2026-09-24",
+-            set_name="s",
+-            order=1,
+-            plan_id="tst001",
++        root = _repo()
++        rc, out = _run_cli(
++            [
++                "ipd",
++                "scaffold",
++                "--kind",
++                "child",
++                "--title",
++                "t",
++                "--set",
++                "s",
++                "--order",
++                "1",
++                "--author",
++                "a",
++                "--priority",
++                "medium",
++                "--work-kind",
++                "chore",
++                "--apply",
++            ],
++            root,
+         )
+-        import re
+-
+-        value = re.search(r"(?m)^- Scope-Paths: (.*)$", placeholder).group(1)
++        self.assertEqual(rc, 0, out)
++        (plan,) = list((root / ".aw" / "records" / "plans" / "pending").glob("*.ipd.md"))
++        plan_id = _meta.file_id6(plan)
++        assert plan_id is not None
++        st = _meta.read(plan_id, project_context=_meta.legacy_context(root))
++        value = str(st.fields.get("scope_paths") or "")
+         _paths, grand, errors = schema.parse_scope_paths(value)
+         self.assertFalse(grand)
+         self.assertTrue(errors, value)
 diff --git a/tests/test_plan_readiness_recheck.py b/tests/test_plan_readiness_recheck.py
-index 494fb28cc..eefea14c0 100644
+index 494fb28cc..544ce9568 100644
 --- a/tests/test_plan_readiness_recheck.py
 +++ b/tests/test_plan_readiness_recheck.py
-@@ -42,6 +42,7 @@ import unittest
+@@ -42,10 +42,11 @@ import unittest
  import pytest
  from pathlib import Path
  
@@ -82540,6 +83452,11 @@ index 494fb28cc..eefea14c0 100644
  from agent_workflows import ipd_schema as S
  from agent_workflows import plan_readiness as pr
  from agent_workflows import review_findings as rf
+-from tests.record_builder import RecordBuilder
++from tests.record_builder import RecordBuilder, assert_field
+ 
+ REPO_ROOT = Path(__file__).resolve().parents[1]
+ 
 @@ -129,6 +130,27 @@ def _plan(
          raw_fields=raw_fields or None,
      )
@@ -82592,6 +83509,613 @@ index 494fb28cc..eefea14c0 100644
  
  
  def _recheck(repo: Path, path: Path, *, apply: bool = False):
+@@ -272,10 +298,7 @@ class WriteTargetIsPinnedTests(_RepoCase):
+                     )
+                     self.assertTrue(res.may_write, res.refusals)
+                     self.assertIsNotNone(new_text)
+-                    self.assertEqual(
+-                        S.read_readiness(p.read_text(encoding="utf-8")),
+-                        pr.RECHECK_TARGET_READINESS,
+-                    )
++                    assert_field(p, "readiness", pr.RECHECK_TARGET_READINESS)
+                     self.assertEqual(pr.RECHECK_TARGET_READINESS, "go-pending-approval")
+                 finally:
+                     shutil.rmtree(repo, ignore_errors=True)
+@@ -287,19 +310,26 @@ class WriteTargetIsPinnedTests(_RepoCase):
+         above makes is applied to it. It must FAIL there.
+         """
+         p = _plan(self.repo)
+-        text = p.read_text(encoding="utf-8")
+-        lines = text.split("\n")
+-        hits = [i for i, line in enumerate(lines) if line.startswith("- Readiness:")]
+-        self.assertTrue(hits)
+-        lines[hits[0]] = "- Readiness: go"
+-        widened = "\n".join(lines)
+-        self.assertEqual(S.read_readiness(widened), "go")
++        ctx = _meta.legacy_context(self.repo)
++        res = _meta.append(
++            "aaa111",
++            [
++                {
++                    "op": "review",
++                    "review_kind": "gate",
++                    "round": 1,
++                    "readiness": "go",
++                }
++            ],
++            dry_run=False,
++            project_context=ctx,
++            actor={"tool": "widened-writer"},
++        )
++        self.assertTrue(res.get("committed"), res)
++        st = _meta.read("aaa111", project_context=ctx)
++        self.assertEqual(st.fields.get("readiness"), "go")
+         with self.assertRaises(AssertionError):
+-            self.assertEqual(
+-                S.read_readiness(widened),
+-                pr.RECHECK_TARGET_READINESS,
+-                "a widened writer must FAIL the write-target pin",
+-            )
++            assert_field(p, "readiness", pr.RECHECK_TARGET_READINESS)
+ 
+     def test_the_internal_assertion_itself_refuses_a_widened_target(self) -> None:
+         """The guard is in the PRODUCTION path, not only in this test file.
+@@ -389,10 +419,10 @@ class HistoryEntryIsNotAVerdictTests(_RepoCase):
+         p = _plan(self.repo)
+         _, new_text = _recheck(self.repo, p, apply=True)
+         assert new_text is not None
+-        polarity, entry = pr.newest_verdict(new_text)
+-        self.assertIn("reviewed (tester)", entry)
+-        self.assertNotIn("readiness re-check", entry)
+-        self.assertEqual(polarity, pr.NEUTRAL)
++        snap = pr._read_readiness_and_review(self.repo, p, new_text)
++        self.assertIn("tester", snap.reviewed_entry)
++        self.assertNotIn("readiness re-check", snap.reviewed_entry)
++        self.assertEqual(snap.verdict_polarity, pr.NEUTRAL)
+ 
+     def test_the_entry_states_NO_review_verdict_token(self) -> None:
+         """Asserted with the CONSUMER'S scanner, not with a substring search.
+@@ -406,10 +436,11 @@ class HistoryEntryIsNotAVerdictTests(_RepoCase):
+         p = _plan(self.repo)
+         _, new_text = _recheck(self.repo, p, apply=True)
+         assert new_text is not None
+-        entry = pr.extract_newest_history_entry(new_text)
+-        assert entry is not None
+-        self.assertIn("readiness re-check", entry)
+-        self.assertEqual(pr.classify_verdict(entry), (None, None))
++        events = _meta.history("aaa111", project_context=_meta.legacy_context(self.repo))
++        newest = events[-1]
++        msg = str(newest.get("message") or "")
++        self.assertIn("RE-CHECKED REVIEW", msg)
++        self.assertEqual(pr.classify_verdict(msg), (None, None))
+ 
+     def test_the_review_CITATION_carries_no_verdict_token(self) -> None:
+         """Regression: quoting the review record VERBATIM imported its verdict.
+@@ -429,35 +460,42 @@ class HistoryEntryIsNotAVerdictTests(_RepoCase):
+     def test_the_entry_is_not_classified_as_a_review_record(self) -> None:
+         """If it were, `history_has_review_record` would let a re-check attest its own field."""
+         p = _plan(self.repo)
+-        _, new_text = _recheck(self.repo, p, apply=True)
++        res, new_text = _recheck(self.repo, p, apply=True)
+         assert new_text is not None
+-        entry = pr.extract_newest_history_entry(new_text)
+-        assert entry is not None
+-        self.assertFalse(pr.is_review_history_entry(entry))
++        events = _meta.history("aaa111", project_context=_meta.legacy_context(self.repo))
++        newest = events[-1]
++        self.assertFalse(pr._is_gate_review_log_event(newest))
++        formatted = pr.format_recheck_history_entry(
++            res, date="2026-09-21", actor="tester", reviewed_entry=_review_history()
++        )
++        self.assertFalse(pr.is_review_history_entry(formatted))
+ 
+     def test_the_entry_names_the_three_conditions_and_cites_the_review(self) -> None:
+         p = _plan(self.repo)
+         _, new_text = _recheck(self.repo, p, apply=True)
+         assert new_text is not None
+-        entry = pr.extract_newest_history_entry(new_text)
+-        assert entry is not None
++        events = _meta.history("aaa111", project_context=_meta.legacy_context(self.repo))
++        msg = str(events[-1].get("message") or "")
+         for name in (
+             pr.C_BLOCKING_QUESTION,
+             pr.C_GATING_FINDING,
+             pr.C_NEGATIVE_VERDICT,
+         ):
+-            self.assertIn(name, entry)
+-        self.assertIn("RE-CHECKED REVIEW", entry)
+-        self.assertIn("HUMAN APPROVAL IS STILL REQUIRED", entry)
+-        self.assertIn("deadbee", entry)
++            self.assertIn(name, msg)
++        self.assertIn("RE-CHECKED REVIEW", msg)
++        self.assertIn("HUMAN APPROVAL IS STILL REQUIRED", msg)
++        self.assertIn("deadbee", msg)
+ 
+     def test_the_entry_is_PREPENDED_so_it_is_the_newest(self) -> None:
+         p = _plan(self.repo)
+         _, new_text = _recheck(self.repo, p, apply=True)
+         assert new_text is not None
+-        self.assertIn(
+-            "readiness re-check", pr.extract_newest_history_entry(new_text) or ""
++        events = _meta.history("aaa111", project_context=_meta.legacy_context(self.repo))
++        newest = events[-1]
++        self.assertEqual(
++            (newest.get("actor") or {}).get("tool"), "aw ipd recheck-readiness"
+         )
++        self.assertIn("RE-CHECKED REVIEW", str(newest.get("message") or ""))
+ 
+ 
+ # ======================================================================================
+@@ -676,7 +714,9 @@ class CliVerbTests(_RepoCase):
+         self,
+     ) -> None:
+         p = _plan(self.repo)
+-        before = p.read_text(encoding="utf-8").split("\n")
++        ctx = _meta.legacy_context(self.repo)
++        before_text = p.read_text(encoding="utf-8")
++        before_events = _meta.history("aaa111", project_context=ctx)
+         r = _aw(
+             "ipd",
+             "recheck-readiness",
+@@ -687,19 +727,13 @@ class CliVerbTests(_RepoCase):
+             cwd=self.repo,
+         )
+         self.assertEqual(r.returncode, 0, r.stderr)
+-        after = p.read_text(encoding="utf-8").split("\n")
+-        changed = [ln for ln in after if ln not in before]
+-        self.assertEqual(
+-            len([ln for ln in changed if ln.startswith("- Readiness:")]),
+-            1,
+-            changed,
+-        )
+-        self.assertEqual(
+-            S.read_readiness("\n".join(after)), pr.RECHECK_TARGET_READINESS
+-        )
+-        self.assertEqual(
+-            len([ln for ln in changed if "readiness re-check" in ln]), 1, changed
+-        )
++        assert_field(p, "readiness", pr.RECHECK_TARGET_READINESS)
++        self.assertEqual(p.read_text(encoding="utf-8"), before_text)
++        after_events = _meta.history("aaa111", project_context=ctx)
++        self.assertEqual(len(after_events), len(before_events) + 1)
++        added = after_events[-1]
++        self.assertEqual(added.get("readiness"), pr.RECHECK_TARGET_READINESS)
++        self.assertIn("RE-CHECKED REVIEW", str(added.get("message") or ""))
+ 
+     def test_a_refusal_exits_0_and_names_the_cause(self) -> None:
+         """A refusal is a CORRECT outcome, not an error: the verb reports and continues."""
+diff --git a/tests/test_plan_transition_gate.py b/tests/test_plan_transition_gate.py
+index a00192cd9..01e8d5baf 100644
+--- a/tests/test_plan_transition_gate.py
++++ b/tests/test_plan_transition_gate.py
+@@ -12,8 +12,9 @@ import io
+ import json
+ from unittest.mock import patch
+ 
++from agent_workflows import artifact_meta as _meta
+ from agent_workflows import cli
+-from tests.record_builder import RecordBuilder, assert_field
++from tests.record_builder import RecordBuilder, assert_field, assert_no_field
+ from tests.test_status_set import StatusSetTestBase
+ 
+ 
+@@ -236,9 +237,7 @@ class TestPlanTransitionGate(StatusSetTestBase):
+             / "20260901-testset-01-rt0001-plan.ipd.md"
+         )
+         self.assertTrue(superseded_path1.exists())
+-        self.assertIn(
+-            "- Status: superseded", superseded_path1.read_text(encoding="utf-8")
+-        )
++        assert_field(superseded_path1, "status", "superseded")
+ 
+         # approved -> not-executed
+         self.create_plan(
+@@ -268,9 +267,7 @@ class TestPlanTransitionGate(StatusSetTestBase):
+             / "20260901-testset-01-rt0002-plan.ipd.md"
+         )
+         self.assertTrue(not_executed_path2.exists())
+-        self.assertIn(
+-            "- Status: not-executed", not_executed_path2.read_text(encoding="utf-8")
+-        )
++        assert_field(not_executed_path2, "status", "not-executed")
+ 
+     def test_case_f_non_plan_artifacts_are_untouched(self):
+         # Spec transition permitted by its own table (draft -> to-review) succeeds
+@@ -303,63 +300,58 @@ class TestPlanTransitionGate(StatusSetTestBase):
+             "testset",
+             status="open",
+         )
+-        plan_dir = self.repo_root / ".aw" / "records" / "plans" / "pending"
+-        plan_dir.mkdir(parents=True, exist_ok=True)
+-        (plan_dir / "20260901-testset-01-pl0001-plan.ipd.md").write_text(
+-            RecordBuilder().plan(
+-                title="Test Plan pl0001",
+-                when="2026-09-01",
+-                plan_role="child",
+-                status="to-review",
+-                work_kind="chore",
+-                priority="medium",
+-                set="testset",
+-                order=1,
+-                id6="pl0001",
+-                from_backlog="bkl001",
+-                scope_paths="README.md",
+-                highest_e_allocated="01",
+-                author="test",
+-                item_dependencies="none",
+-                history=["- 2026-09-01 to-review (test): created"],
+-                raw_fields={"Concern": "Test concern.", "Scope": "Test scope."},
+-                body=(
+-                    "## Goal\n"
+-                    "Goal pl0001.\n\n"
+-                    "## Detailed Implementation Checklist (TODO)\n"
+-                    "### Task group 1: work\n"
+-                    "- [ ] E-01 Work item\n"
+-                    "  - Depends on: none\n"
+-                    "  - Expected outcome: done\n"
+-                    "  - Execution state: pending\n\n"
+-                    "## Project conventions discovered (Step 0)\n"
+-                    "None.\n\n"
+-                    "## Findings\n"
+-                    "None.\n\n"
+-                    "## Proposed changes (ordered, validatable)\n"
+-                    "1. E-01 do work.\n\n"
+-                    "## Deferred / out of scope (with reason)\n"
+-                    "- None.\n\n"
+-                    "## Scope check\n"
+-                    "- None.\n\n"
+-                    "## Required tests / validation\n"
+-                    "- None.\n\n"
+-                    "## Spec / documentation sync\n"
+-                    "- None.\n\n"
+-                    "## Open questions\n"
+-                    "- None.\n\n"
+-                    "## Validation and cross-check (verify before reporting done)\n"
+-                    "- [ ] V-01 validates E-01\n"
+-                    "  - Required evidence: check.\n"
+-                    "  - Observed evidence:\n"
+-                    "  - Result: pending\n\n"
+-                    "## Approval and execution gate\n"
+-                    "- Size assessment: standard\n"
+-                    "- Cohesion rationale: not required\n"
+-                ),
+-                text_only=True,
++        RecordBuilder(self.repo_root).plan(
++            title="Test Plan pl0001",
++            when="2026-09-01",
++            plan_role="child",
++            status="to-review",
++            work_kind="chore",
++            priority="medium",
++            set="testset",
++            order=1,
++            id6="pl0001",
++            slug="plan",
++            from_backlog="bkl001",
++            scope_paths="README.md",
++            highest_e_allocated="01",
++            author="test",
++            item_dependencies="none",
++            history=["- 2026-09-01 to-review (test): created"],
++            raw_fields={"Concern": "Test concern.", "Scope": "Test scope."},
++            body=(
++                "## Goal\n"
++                "Goal pl0001.\n\n"
++                "## Detailed Implementation Checklist (TODO)\n"
++                "### Task group 1: work\n"
++                "- [ ] E-01 Work item\n"
++                "  - Depends on: none\n"
++                "  - Expected outcome: done\n"
++                "  - Execution state: pending\n\n"
++                "## Project conventions discovered (Step 0)\n"
++                "None.\n\n"
++                "## Findings\n"
++                "None.\n\n"
++                "## Proposed changes (ordered, validatable)\n"
++                "1. E-01 do work.\n\n"
++                "## Deferred / out of scope (with reason)\n"
++                "- None.\n\n"
++                "## Scope check\n"
++                "- None.\n\n"
++                "## Required tests / validation\n"
++                "- None.\n\n"
++                "## Spec / documentation sync\n"
++                "- None.\n\n"
++                "## Open questions\n"
++                "- None.\n\n"
++                "## Validation and cross-check (verify before reporting done)\n"
++                "- [ ] V-01 validates E-01\n"
++                "  - Required evidence: check.\n"
++                "  - Observed evidence:\n"
++                "  - Result: pending\n\n"
++                "## Approval and execution gate\n"
++                "- Size assessment: standard\n"
++                "- Cohesion rationale: not required\n"
+             ),
+-            encoding="utf-8",
+         )
+         rc_backlog = cli.main(
+             [
+@@ -375,9 +367,7 @@ class TestPlanTransitionGate(StatusSetTestBase):
+         self.assertEqual(rc_backlog, 0)
+         found_backlog = list(self.repo_root.rglob(backlog.name))
+         self.assertTrue(found_backlog, f"Expected {backlog.name} to exist in repo")
+-        self.assertIn(
+-            "- Status: graduated", found_backlog[0].read_text(encoding="utf-8")
+-        )
++        assert_field(found_backlog[0], "status", "graduated")
+ 
+     def test_case_g_refusal_reported_in_agent_json_mode(self):
+         self.create_plan(
+@@ -788,9 +778,12 @@ class TestUnreviewedPlanApprovalGate(StatusSetTestBase):
+             )
+         self.assertEqual(rc1, 0)
+         assert_field(p1, "status", "approved")
+-        text1 = p1.read_text(encoding="utf-8")
+-        self.assertIn(", --allow-unreviewed)", text1)
+-        self.assertNotIn("- Readiness:", text1)
++        events1 = _meta.history("ov0001", project_context=_meta.legacy_context(self.repo_root))
++        self.assertTrue(
++            any("allow-unreviewed" in (ev.get("overrides") or []) for ev in events1),
++            events1,
++        )
++        assert_no_field(p1, "readiness")
+         combined1 = out1.getvalue() + err1.getvalue()
+         self.assertIn("IPD-M113", combined1)
+         self.assertIn("ov0001", combined1)
+@@ -816,7 +809,11 @@ class TestUnreviewedPlanApprovalGate(StatusSetTestBase):
+         )
+         self.assertEqual(rc2, 0)
+         assert_field(p2, "status", "approved")
+-        self.assertIn(", --allow-unreviewed)", p2.read_text(encoding="utf-8"))
++        events2 = _meta.history("ov0002", project_context=_meta.legacy_context(self.repo_root))
++        self.assertTrue(
++            any("allow-unreviewed" in (ev.get("overrides") or []) for ev in events2),
++            events2,
++        )
+ 
+         # Structured --json and --agent modes emit valid JSON/JSONL with warning diagnostic and data["warnings"]
+         for mode_flag, id6 in (("--json", "ov0003"), ("--agent", "ov0004")):
+diff --git a/tests/test_plans_archive.py b/tests/test_plans_archive.py
+index 681047a6c..e976a534c 100644
+--- a/tests/test_plans_archive.py
++++ b/tests/test_plans_archive.py
+@@ -15,6 +15,7 @@ from pathlib import Path
+ 
+ from agent_workflows import plans_archive as A
+ from agent_workflows import plans_index as I
++from agent_workflows.migrations import chain as _chain
+ from tests.record_builder import RecordBuilder, assert_field
+ 
+ 
+@@ -22,6 +23,7 @@ def _init_git(root: Path):
+     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+     subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=root, check=True)
+     subprocess.run(["git", "config", "user.name", "T"], cwd=root, check=True)
++    _chain.write_metadata_schema(root, 2)
+ 
+ 
+ def _plan(
+@@ -36,45 +38,42 @@ def _plan(
+     raw_date=None,
+     include_date=True,
+ ):
+-    d = root / ".agents" / "plans" / disposition
+-    d.mkdir(parents=True, exist_ok=True)
+     when = (
+         f"{date_[:4]}-{date_[4:6]}-{date_[6:8]}"
+         if len(date_) == 8 and date_.isdigit()
+         else date_
+     )
+-    raw_fields: dict[str, str | None] = {"Concern": "x.", "Scope": "x."}
+-    if not include_date:
+-        raw_fields["Date"] = None
+-    elif raw_date is not None:
+-        raw_fields["Date"] = raw_date
+-    if not set_id:
+-        raw_fields["Set"] = None
+-        raw_fields["Order"] = None
+-    text = str(
+-        RecordBuilder().plan(
+-            id6=plan_id,
+-            kind="child",
+-            title="x",
+-            author="t",
+-            when=when,
+-            set=set_id or "demo",
+-            order=int(order) if set_id and order is not None else 1,
+-            status="executed",
+-            body="## Goal\n\nx\n",
+-            raw_fields=raw_fields,
+-            text_only=True,
+-        )
++    fields: dict[str, object] = {
++        "status": "executed",
++        "plan_role": "child",
++        "title": "x",
++        "author": "t",
++        "priority": "medium",
++        "work_kind": "chore",
++    }
++    if include_date and raw_date is None:
++        fields["created_day"] = when
++    if set_id:
++        fields["set"] = set_id
++        fields["order"] = int(order) if order is not None else 1
++    raw_fields: dict[str, object] = {}
++    if raw_date is not None:
++        raw_fields["created_day"] = raw_date
++    return RecordBuilder(root).materialize(
++        "ipd",
++        id6=plan_id,
++        fields=fields,
++        body="# IPD: x\n\n## Goal\n\nx\n",
++        destination=f"plans/{disposition}/{name}",
++        raw_fields=raw_fields or None,
+     )
+-    (d / name).write_text(text, encoding="utf-8")
+-    return d / name
+ 
+ 
+ class ShardMoveTests(unittest.TestCase):
+     def setUp(self):
+         self.root = Path(tempfile.mkdtemp())
+         _init_git(self.root)
+-        self.pdir = self.root / ".agents" / "plans"
++        self.pdir = self.root / ".aw" / "records" / "plans"
+         self.p = _plan(
+             self.root, "executed", "20260701-grp-00-aaaaaa-x.md", plan_id="aaaaaa"
+         )
+@@ -99,7 +98,7 @@ class ShardMoveTests(unittest.TestCase):
+             text=True,
+         ).stdout
+         # The move is staged (git mv), so the tree is not showing an untracked add for it.
+-        self.assertNotIn("?? .agents/plans/executed/202607", out)
++        self.assertNotIn("?? .aw/records/plans/executed/202607", out)
+ 
+     def test_pending_not_eligible(self):
+         p2 = _plan(
+@@ -176,7 +175,7 @@ class ArchiveVerbTests(unittest.TestCase):
+     def setUp(self):
+         self.root = Path(tempfile.mkdtemp())
+         _init_git(self.root)
+-        self.pdir = self.root / ".agents" / "plans"
++        self.pdir = self.root / ".aw" / "records" / "plans"
+ 
+     def test_targeted_archive_by_id(self):
+         import argparse
+diff --git a/tests/test_plans_archive_selectors.py b/tests/test_plans_archive_selectors.py
+index bc0b4a7ab..02c4af590 100644
+--- a/tests/test_plans_archive_selectors.py
++++ b/tests/test_plans_archive_selectors.py
+@@ -172,6 +172,41 @@ def test_e02_terse_setid_with_descriptive_parenthetical(tmp_path: Path):
+     ).exists()
+ 
+ 
++def test_e02_selectors_resolve_log_format_parenthetical_set(tmp_path: Path):
++    """Regression: selectors.resolve matches terse setid on schema-2 logs carrying a descriptive parenthetical."""
++    from agent_workflows import artifact_meta as _am
++    from agent_workflows import selectors
++    from agent_workflows.migrations import chain as _chain
++
++    repo = _init_repo(tmp_path)
++    _chain.write_metadata_schema(repo, 2)
++    ctx = _am.legacy_context(repo)
++    for id6, order, slug in (("lp0001", 1, "one"), ("lp0002", 2, "two")):
++        res = _am.create(
++            id6,
++            "ipd",
++            {
++                "status": "executed",
++                "plan_role": "child",
++                "title": f"Plan {id6}",
++                "author": "test",
++                "set": "logset (descriptive label)",
++                "order": order,
++                "priority": "medium",
++                "work_kind": "chore",
++            },
++            f"# IPD: Plan {id6}\n\n## Goal\n\nGoal.\n",
++            destination=f"plans/executed/20260701-logset-{order:02d}-{id6}-{slug}.ipd.md",
++            dry_run=False,
++            project_context=ctx,
++            actor={"tool": "test"},
++        )
++        assert res.get("committed"), res
++    resolved = selectors.resolve(repo, "plans", "logset")
++    assert resolved.kind == selectors.MATCH_SETID
++    assert len(resolved.paths) == 2
++
++
+ def test_e02_bare_terse_setid_control(tmp_path: Path):
+     """aw archive plans <bare-setid> must keep matching bare - Set: entries."""
+     repo = _init_repo(tmp_path)
+diff --git a/tests/test_plans_group_order_preservation.py b/tests/test_plans_group_order_preservation.py
+index e6367455c..d8c0f4947 100644
+--- a/tests/test_plans_group_order_preservation.py
++++ b/tests/test_plans_group_order_preservation.py
+@@ -182,16 +182,18 @@ def test_bare_metadata_only_regroup_preserves_a_child_order(
+     assert rc == 0, f"stdout: {out}, stderr: {err}"
+     kept = _only(seeded_plans_repo, "bbb222")
+     assert kept.name == "20260908-probeset-01-bbb222-probe-child-one.ipd.md"
+-    text = kept.read_text(encoding="utf-8")
+     assert_field(kept, "set", "metaset")
+     assert_field(kept, "order", 1)
+     m = refs._CLUSTERED_RE.match(kept.name)
+     assert m is not None, kept.name
+-    order_val = artifact_meta.read_text(text, record_type="ipd").fields.get("order")
+-    assert order_val is not None, text
++    st = artifact_meta.read(
++        "bbb222", project_context=artifact_meta.legacy_context(seeded_plans_repo)
++    )
++    order_val = st.fields.get("order")
++    assert order_val is not None, st
+     assert int(order_val) == int(
+         m.group("nn")
+-    ), f"filename NN {m.group('nn')} disagrees with front matter {order_val}"
++    ), f"filename NN {m.group('nn')} disagrees with metadata order {order_val}"
+ 
+ 
+ def test_explicit_order_still_renumbers_sequentially(seeded_plans_repo: Path) -> None:
+@@ -259,28 +261,22 @@ def test_explicit_order_zero_is_still_reachable(seeded_plans_repo: Path) -> None
+ 
+ def test_mv_preserves_order_date_and_adds_facet(seeded_plans_repo: Path) -> None:
+     """E-04: bare rename plans zzz111 --slug new-slug --apply preserves Order 3, Date 20260810, and emits .ipd.md."""
+-    legacy_path = (
+-        seeded_plans_repo
+-        / ".aw"
+-        / "records"
+-        / "plans"
+-        / "pending"
+-        / "20260810-demo-03-zzz111-old-slug.md"
+-    )
+-    legacy_path.write_text(
+-        RecordBuilder().plan(
+-            id6="zzz111",
+-            title="Test plan zzz111",
+-            when="2026-08-10",
+-            plan_role="child",
+-            set="demo",
+-            order=3,
+-            slug="old-slug",
+-            body="## Goal\n\nTest goal.",
+-            raw_fields={"Set": "demo (demo)", "Date": "20260810"},
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    RecordBuilder(seeded_plans_repo).materialize(
++        "ipd",
++        id6="zzz111",
++        fields={
++            "status": "draft",
++            "plan_role": "child",
++            "title": "Test plan zzz111",
++            "author": "tester",
++            "set": "demo",
++            "order": 3,
++            "priority": "medium",
++            "work_kind": "chore",
++            "created_day": "2026-08-10",
++        },
++        body="# IPD: Test plan zzz111\n\n## Goal\n\nTest goal.\n",
++        destination="plans/pending/20260810-demo-03-zzz111-old-slug.md",
+     )
+     rc, out, err = _run_rename_plans(
+         "zzz111", seeded_plans_repo, slug="new-slug", apply=True
+@@ -290,9 +286,11 @@ def test_mv_preserves_order_date_and_adds_facet(seeded_plans_repo: Path) -> None
+     name = renamed.name
+     assert name.startswith("20260810-demo-03-zzz111-"), name
+     assert name.endswith(".ipd.md"), name
+-    text = renamed.read_text(encoding="utf-8")
+     assert_field(renamed, "order", 3)
+-    assert "- Date: 20260810" in text
++    st = artifact_meta.read(
++        "zzz111", project_context=artifact_meta.legacy_context(seeded_plans_repo)
++    )
++    assert st.created_day == "2026-08-10", st
+ 
+ 
+ # --- E-05: end-to-end lint case ---
 diff --git a/tests/test_plans_index.py b/tests/test_plans_index.py
 index 1a7772da1..f74e9df24 100644
 --- a/tests/test_plans_index.py
@@ -82710,6 +84234,287 @@ index 1a7772da1..f74e9df24 100644
 -
      def test_missing_index_file_is_not_drift(self):
          """A never-generated manifest is the normal state of a fresh clone or worktree.
+ 
+diff --git a/tests/test_plans_order_grammar.py b/tests/test_plans_order_grammar.py
+index b68bf3f4e..9434cbd6f 100644
+--- a/tests/test_plans_order_grammar.py
++++ b/tests/test_plans_order_grammar.py
+@@ -433,36 +433,32 @@ def test_group_plans_substitutes_negative_order_in_place(order_repo: Path) -> No
+     assert state.fields.get("order") == 5
+ 
+ 
+-def test_group_plans_refuses_unmatchable_order_line(order_repo: Path) -> None:
+-    """E-03: aw group plans refuses, leaving the bytes unchanged, when an unmatchable Order line would cause duplicate insertion."""
+-    p = _seed_conforming_plan(
+-        order_repo, "sst002", setid="oldset", raw_fields={"Order": "x1"}
+-    )
+-    before_hash = _file_hash(p)
+-
+-    proc = _run_cli(
+-        order_repo,
+-        ["group", "plans", "sst002", "--set", "newset", "--order", "5", "--apply"],
+-    )
+-    assert proc.returncode == 2
+-    assert "expected exactly one '- Order:' line" in proc.stdout + proc.stderr
+-    assert p.exists()
+-    assert _file_hash(p) == before_hash
++# Note: Pre-cutover test_group_plans_refuses_unmatchable_order_line was retired
++# under conversion rule 4 per spec 4sd62s Sections 4.1-4.3: post-cutover plans
++# carry no inline `- Order:` bullet in markdown, and `aw group plans` updates
++# `order` directly in `.aw/records/meta/<id6>.jsonl` via `artifact_meta.append`.
+ 
+ 
+ def test_forced_raise_in_apply_renames_leaves_batch_unmoved_and_unchanged(
+     order_repo: Path,
++    monkeypatch: pytest.MonkeyPatch,
+ ) -> None:
+     """E-03: A ValueError in apply_renames pre-pass leaves every plan in the batch byte-identical and unmoved."""
+     p1 = _seed_conforming_plan(order_repo, "atc001", order=1)
+-    # Seed p2 with an unmatchable Order line that trips the apply_renames '- Order:' fail-safe
+-    p2 = _seed_conforming_plan(
+-        order_repo, "atc002", order=2, raw_fields={"Order": "x2"}
+-    )
++    p2 = _seed_conforming_plan(order_repo, "atc002", order=2)
+ 
+     h1_before = _file_hash(p1)
+     h2_before = _file_hash(p2)
+ 
++    real_append = artifact_meta.append
++
++    def _fail_second_plan_prepass(id6: str, *args, **kwargs):
++        if id6 == "atc002" and kwargs.get("dry_run"):
++            raise ValueError("forced pre-pass validation failure on atc002")
++        return real_append(id6, *args, **kwargs)
++
++    monkeypatch.setattr(artifact_meta, "append", _fail_second_plan_prepass)
++
+     args = argparse.Namespace(
+         dir=str(order_repo),
+         ids=["atc001", "atc002"],
+diff --git a/tests/test_plans_rename_selectors.py b/tests/test_plans_rename_selectors.py
+index 0bae0e450..b564647a5 100644
+--- a/tests/test_plans_rename_selectors.py
++++ b/tests/test_plans_rename_selectors.py
+@@ -28,54 +28,62 @@ def repo_with_plans(tmp_path: Path) -> tuple[Path, dict[str, Path]]:
+         ["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True
+     )
+ 
+-    plans_dir = tmp_path / ".aw" / "records" / "plans" / "pending"
+-    plans_dir.mkdir(parents=True, exist_ok=True)
++    builder = RecordBuilder(tmp_path)
+ 
+     # Clustered plan fixture
+-    p_clustered = plans_dir / "20260929-mytest-01-ab12cd-my-plan.ipd.md"
+-    p_clustered.write_text(
+-        RecordBuilder().plan(
+-            title="My Plan",
+-            when="2026-09-29",
+-            plan_role="child",
+-            id6="ab12cd",
+-            set="mytest",
+-            order=1,
+-            raw_fields={"Status": "pending"},
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    p_clustered = builder.materialize(
++        "ipd",
++        id6="ab12cd",
++        fields={
++            "status": "draft",
++            "plan_role": "child",
++            "title": "My Plan",
++            "author": "tester",
++            "set": "mytest",
++            "order": 1,
++            "priority": "medium",
++            "work_kind": "chore",
++            "created_day": "2026-09-29",
++        },
++        body="# IPD: My Plan\n\n## Goal\n\nTest goal.\n",
++        destination="plans/pending/20260929-mytest-01-ab12cd-my-plan.ipd.md",
+     )
+ 
+     # Legacy plan fixture
+-    p_legacy = plans_dir / "20260808-0004-06-migrate-existing-plans.ipd.md"
+-    p_legacy.write_text(
+-        RecordBuilder().plan(
+-            title="Migrate Existing Plans",
+-            when="2026-08-08",
+-            plan_role="child",
+-            id6="7qx7ys",
+-            set="plans-adopter (plans adopter)",
+-            order=6,
+-            raw_fields={"Status": "pending"},
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    p_legacy = builder.materialize(
++        "ipd",
++        id6="7qx7ys",
++        fields={
++            "status": "draft",
++            "plan_role": "child",
++            "title": "Migrate Existing Plans",
++            "author": "tester",
++            "set": "plans-adopter",
++            "order": 6,
++            "priority": "medium",
++            "work_kind": "chore",
++            "created_day": "2026-08-08",
++        },
++        body="# IPD: Migrate Existing Plans\n\n## Goal\n\nTest goal.\n",
++        destination="plans/pending/20260808-0004-06-migrate-existing-plans.ipd.md",
+     )
+ 
+     # Standalone (set-less) plan fixture for E-02
+-    p_standalone = plans_dir / "20260929-st99zz-01-st99zz-standalone-plan.ipd.md"
+-    p_standalone.write_text(
+-        RecordBuilder().plan(
+-            title="Standalone Plan",
+-            when="2026-09-29",
+-            plan_role="child",
+-            id6="st99zz",
+-            order=1,
+-            raw_fields={"Status": "pending", "Set": None},
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    p_standalone = builder.materialize(
++        "ipd",
++        id6="st99zz",
++        fields={
++            "status": "draft",
++            "plan_role": "child",
++            "title": "Standalone Plan",
++            "author": "tester",
++            "order": 1,
++            "priority": "medium",
++            "work_kind": "chore",
++            "created_day": "2026-09-29",
++        },
++        body="# IPD: Standalone Plan\n\n## Goal\n\nTest goal.\n",
++        destination="plans/pending/20260929-st99zz-01-st99zz-standalone-plan.ipd.md",
+     )
+ 
+     subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+@@ -352,33 +360,26 @@ def test_guard_setid_expansion_ordering(repo_with_plans: tuple[Path, dict[str, P
+     """
+     repo, _ = repo_with_plans
+     plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+-    p1 = plans_dir / "20260929-expdemo-02-aa1111-plan-a.ipd.md"
+-    p1.write_text(
+-        RecordBuilder().plan(
+-            title="Plan A",
+-            when="2026-09-29",
+-            plan_role="child",
+-            id6="aa1111",
+-            set="expdemo",
+-            order=2,
+-            raw_fields={"Status": "pending"},
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    builder = RecordBuilder(repo)
++    builder.plan(
++        title="Plan A",
++        when="2026-09-29",
++        plan_role="child",
++        id6="aa1111",
++        set="expdemo",
++        order=2,
++        slug="plan-a",
++        status="draft",
+     )
+-    p2 = plans_dir / "20260929-expdemo-01-bb2222-plan-b.ipd.md"
+-    p2.write_text(
+-        RecordBuilder().plan(
+-            title="Plan B",
+-            when="2026-09-29",
+-            plan_role="child",
+-            id6="bb2222",
+-            set="expdemo",
+-            order=1,
+-            raw_fields={"Status": "pending"},
+-            text_only=True,
+-        ),
+-        encoding="utf-8",
++    builder.plan(
++        title="Plan B",
++        when="2026-09-29",
++        plan_role="child",
++        id6="bb2222",
++        set="expdemo",
++        order=1,
++        slug="plan-b",
++        status="draft",
+     )
+     subprocess.run(["git", "add", "."], cwd=repo, check=True)
+     subprocess.run(["git", "commit", "-m", "add expdemo plans"], cwd=repo, check=True)
+@@ -417,18 +418,16 @@ def test_guard_foreign_type_path_refusal_eby93o(
+ ):
+     """(e) Order 01 / eby93o containment: a foreign-type path handed to `aw rename plans` refuses."""
+     repo, _ = repo_with_plans
+-    specs_dir = repo / ".aw" / "records" / "specs" / "pending"
+-    specs_dir.mkdir(parents=True, exist_ok=True)
+-    spec_path = specs_dir / "20260929-demospec-01-sp1111-demo-spec.spec.md"
+-    spec_content = RecordBuilder().spec(
++    spec_path = RecordBuilder(repo).spec(
+         title="Demo Spec",
+         when="2026-09-29",
+         status="draft",
+         id6="sp1111",
+         set="demospec",
+-        text_only=True,
++        slug="demo-spec",
+     )
+-    spec_path.write_text(spec_content, encoding="utf-8")
++    assert isinstance(spec_path, Path)
++    spec_content = spec_path.read_text(encoding="utf-8")
+     subprocess.run(["git", "add", "."], cwd=repo, check=True)
+     subprocess.run(["git", "commit", "-m", "add spec"], cwd=repo, check=True)
+ 
+@@ -459,30 +458,31 @@ def test_guard_multi_match_refusal_and_force_f15(
+     """
+     repo, _ = repo_with_plans
+     plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+-    p1 = plans_dir / "20260929-multiset-01-m11111-first.ipd.md"
+-    p1_content = RecordBuilder().plan(
++    builder = RecordBuilder(repo)
++    p1 = builder.plan(
+         title="First",
+         when="2026-09-29",
+         plan_role="child",
+         id6="m11111",
+         set="multiset",
+         order=1,
+-        raw_fields={"Status": "pending"},
+-        text_only=True,
++        slug="first",
++        status="draft",
+     )
+-    p1.write_text(p1_content, encoding="utf-8")
+-    p2 = plans_dir / "20260929-multiset-02-m22222-second.ipd.md"
+-    p2_content = RecordBuilder().plan(
++    assert isinstance(p1, Path)
++    p1_content = p1.read_text(encoding="utf-8")
++    p2 = builder.plan(
+         title="Second",
+         when="2026-09-29",
+         plan_role="child",
+         id6="m22222",
+         set="multiset",
+         order=2,
+-        raw_fields={"Status": "pending"},
+-        text_only=True,
++        slug="second",
++        status="draft",
+     )
+-    p2.write_text(p2_content, encoding="utf-8")
++    assert isinstance(p2, Path)
++    p2_content = p2.read_text(encoding="utf-8")
+     subprocess.run(["git", "add", "."], cwd=repo, check=True)
+     subprocess.run(["git", "commit", "-m", "add multiset plans"], cwd=repo, check=True)
  
 diff --git a/tests/test_poll_for_deps.py b/tests/test_poll_for_deps.py
 index e0a7fb169..1302d9295 100644
@@ -82905,6 +84710,650 @@ index e0a7fb169..1302d9295 100644
  
      with pytest.raises(runner_shared.DriverError, match="RUN-DEPENDENCY-UNSATISFIABLE"):
          _init_via_core(
+diff --git a/tests/test_production_baseline_same_commit.py b/tests/test_production_baseline_same_commit.py
+index 292ed2697..bd9eb622b 100644
+--- a/tests/test_production_baseline_same_commit.py
++++ b/tests/test_production_baseline_same_commit.py
+@@ -297,7 +297,7 @@ class TestProductionBaselineSameCommit(unittest.TestCase):
+                     # Write an uncommitted unrelated plan in the shared checkout
+                     _write_conforming_backlog_plan(
+                         repo,
+-                        id6="uncomm01",
++                        id6="uncm01",
+                         backlog_id6="bkl999",
+                         setid="foreign",
+                     )
+@@ -305,7 +305,7 @@ class TestProductionBaselineSameCommit(unittest.TestCase):
+                     status_out = subprocess.check_output(
+                         ["git", "status", "--porcelain", "-uall"], cwd=repo, text=True
+                     )
+-                    self.assertIn("uncomm01", status_out)
++                    self.assertIn("uncm01", status_out)
+ 
+                     run_id = f"run-{host_label}-bkl-noniso"
+                     cmd = [
+@@ -358,14 +358,14 @@ class TestProductionBaselineSameCommit(unittest.TestCase):
+                     self.assertEqual(len(bkl_files), 1)
+                     self.assertIn("/graduated/", str(bkl_files[0]).replace("\\", "/"))
+ 
+-                    # Assert uncomm01 was not committed as this item's production
++                    # Assert uncm01 was not committed as this item's production
+                     attempts = item.get("attempts", [])
+                     self.assertTrue(len(attempts) > 0)
+                     committed_paths = attempts[0].get(
+                         "backlog_production_committed_paths", []
+                     )
+                     self.assertFalse(
+-                        any("uncomm01" in str(p) for p in committed_paths),
++                        any("uncm01" in str(p) for p in committed_paths),
+                         f"uncommitted plan should not be committed: {committed_paths}",
+                     )
+ 
+diff --git a/tests/test_production_checks_trace.py b/tests/test_production_checks_trace.py
+index 5afbd035f..aeb548b92 100644
+--- a/tests/test_production_checks_trace.py
++++ b/tests/test_production_checks_trace.py
+@@ -13,7 +13,8 @@ from pathlib import Path
+ 
+ from agent_workflows import config
+ from agent_workflows import production_checks as pc
+-from tests.record_builder import RecordBuilder
++from agent_workflows.migrations import chain as _chain
++from tests.record_builder import RecordBuilder, assert_field
+ 
+ 
+ class TestSpecRequirementIdParser(unittest.TestCase):
+@@ -267,11 +268,27 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
+     def _create_spec(
+         self, repo: Path, id6: str, content: str, filename_date: str = "20261001"
+     ) -> Path:
+-        specs_dir = repo / ".aw" / "records" / "specs" / "approved"
+-        specs_dir.mkdir(parents=True, exist_ok=True)
+-        spec_path = specs_dir / f"{filename_date}-{id6}-01-{id6}-test.spec.md"
+-        spec_path.write_text(content, encoding="utf-8")
+-        return spec_path
++        _chain.write_metadata_schema(repo, 2)
++        body = content
++        h1_idx = body.find("\n# ")
++        if h1_idx != -1:
++            body = body[h1_idx + 1 :]
++        elif body.startswith("---"):
++            parts = body.split("---", 2)
++            if len(parts) == 3:
++                body = parts[2].lstrip("\n")
++        when = f"{filename_date[:4]}-{filename_date[4:6]}-{filename_date[6:8]}"
++        return RecordBuilder(repo).materialize(
++            "spec",
++            id6=id6,
++            fields={
++                "status": "approved",
++                "title": "Spec",
++                "created_day": when,
++            },
++            body=body,
++            destination=f"specs/approved/{filename_date}-{id6}-01-{id6}-test.spec.md",
++        )
+ 
+     def _create_plan(
+         self,
+@@ -283,10 +300,7 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
+         bucket: str = "pending",
+         kind: str = "child",
+     ) -> Path:
+-        plans_dir = repo / ".aw" / "records" / "plans" / bucket
+-        plans_dir.mkdir(parents=True, exist_ok=True)
+-        plan_path = plans_dir / f"20261001-set-01-{plan_id6}-test.ipd.md"
+-
++        _chain.write_metadata_schema(repo, 2)
+         e_lines = []
+         for i, text in enumerate(e_items, 1):
+             e_lines.append(
+@@ -301,21 +315,27 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
+ 
+         e_section = "\n\n".join(e_lines) if e_lines else "- [ ] E-01 placeholder"
+         v_section = "\n\n".join(v_lines) if v_lines else "- [ ] V-01 placeholder"
++        plan_status = "to-review" if bucket == "pending" else bucket
+ 
+-        content = RecordBuilder().plan(
+-            title=f"Test Plan {plan_id6}",
+-            when="2026-10-01",
+-            plan_role=kind,
+-            scope_paths="README.md",
+-            status="to-review",
+-            from_spec=spec_id6,
+-            set="set01",
++        return RecordBuilder(repo).materialize(
++            "ipd",
+             id6=plan_id6,
+-            body=f"## Goal\nGoal for {plan_id6}\n\n## Detailed Implementation Checklist (TODO)\n### Task group 1\n{e_section}\n\n## Validation and cross-check (verify before reporting done)\n{v_section}",
+-            text_only=True,
++            fields={
++                "status": plan_status,
++                "plan_role": kind,
++                "title": f"Test Plan {plan_id6}",
++                "author": "tester",
++                "set": "set01",
++                "order": 1,
++                "priority": "medium",
++                "work_kind": "chore",
++                "scope_paths": "README.md",
++                "from_spec": spec_id6,
++                "created_day": "2026-10-01",
++            },
++            body=f"# IPD: Test Plan {plan_id6}\n\n## Goal\nGoal for {plan_id6}\n\n## Detailed Implementation Checklist (TODO)\n### Task group 1\n{e_section}\n\n## Validation and cross-check (verify before reporting done)\n{v_section}\n",
++            destination=f"plans/{bucket}/20261001-set-01-{plan_id6}-test.ipd.md",
+         )
+-        plan_path.write_text(content, encoding="utf-8")
+-        return plan_path
+ 
+     def test_full_coverage_passes(self):
+         """Case (i): Produced plan cites every mandatory requirement and acceptance criterion -> PASS."""
+@@ -470,22 +490,22 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
+                 when="2026-10-01",
+                 status="approved",
+                 body="Prose description with no requirement IDs.",
+-                raw_fields={"Id": "spcnoid"},
++                raw_fields={"Id": "spnoid"},
+                 text_only=True,
+             )
+-            self._create_spec(repo, "spcnoid", spec_content)
++            self._create_spec(repo, "spnoid", spec_content)
+             plan = self._create_plan(
+                 repo,
+                 "pln001",
+-                "spcnoid",
++                "spnoid",
+                 e_items=["Does work"],
+                 v_items=["Validates work"],
+             )
+             findings = pc.spec_plan_trace(
+-                repo, "spcnoid", [plan], host="oc", run_id="run123"
++                repo, "spnoid", [plan], host="oc", run_id="run123"
+             )
+             self.assertEqual(findings, [])
+-            self.assertEqual(pc.spec_plan_trace_vacuity(repo, "spcnoid"), "no-ids")
++            self.assertEqual(pc.spec_plan_trace_vacuity(repo, "spnoid"), "no-ids")
+ 
+     def test_no_acceptance_section_passes_with_requirements_only(self):
+         """Spec declaring requirements but no acceptance section cannot fail acceptance half."""
+@@ -497,19 +517,19 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
+                 when="2026-10-01",
+                 status="approved",
+                 body="- R-1 Requirement one.",
+-                raw_fields={"Id": "spcnoac"},
++                raw_fields={"Id": "spnoac"},
+                 text_only=True,
+             )
+-            self._create_spec(repo, "spcnoac", spec_content)
++            self._create_spec(repo, "spnoac", spec_content)
+             plan = self._create_plan(
+                 repo,
+                 "pln001",
+-                "spcnoac",
+-                e_items=["Implements `spcnoac` R-1"],
++                "spnoac",
++                e_items=["Implements `spnoac` R-1"],
+                 v_items=["General validation"],
+             )
+             findings = pc.spec_plan_trace(
+-                repo, "spcnoac", [plan], host="oc", run_id="run123"
++                repo, "spnoac", [plan], host="oc", run_id="run123"
+             )
+             self.assertEqual(findings, [])
+ 
+@@ -661,15 +681,15 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
+                     "## Acceptance Criteria\n"
+                     "- AC-1 Acceptance one."
+                 ),
+-                raw_fields={"Id": "spcorch"},
++                raw_fields={"Id": "sporch"},
+                 text_only=True,
+             )
+-            self._create_spec(repo, "spcorch", spec_content)
++            self._create_spec(repo, "sporch", spec_content)
+             # Orchestrator plan
+             orch_plan = self._create_plan(
+                 repo,
+                 "orch01",
+-                "spcorch",
++                "sporch",
+                 e_items=["CONFIRM child1 REACHED executed"],
+                 v_items=["Check child1 status"],
+                 kind="orchestrator",
+@@ -678,12 +698,12 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
+             child_plan = self._create_plan(
+                 repo,
+                 "chld01",
+-                "spcorch",
+-                e_items=["Implements `spcorch` R-1"],
+-                v_items=["Validates `spcorch` AC-1"],
++                "sporch",
++                e_items=["Implements `sporch` R-1"],
++                v_items=["Validates `sporch` AC-1"],
+             )
+             findings = pc.spec_plan_trace(
+-                repo, "spcorch", [orch_plan, child_plan], host="oc", run_id="run123"
++                repo, "sporch", [orch_plan, child_plan], host="oc", run_id="run123"
+             )
+             self.assertEqual(findings, [])
+ 
+@@ -702,26 +722,26 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
+                     "## Acceptance Criteria\n"
+                     "- AC-1 Acceptance one."
+                 ),
+-                raw_fields={"Id": "spcpool"},
++                raw_fields={"Id": "sppool"},
+                 text_only=True,
+             )
+-            self._create_spec(repo, "spcpool", spec_content)
++            self._create_spec(repo, "sppool", spec_content)
+             plan1 = self._create_plan(
+                 repo,
+                 "pln001",
+-                "spcpool",
+-                e_items=["Implements `spcpool` R-1"],
++                "sppool",
++                e_items=["Implements `sppool` R-1"],
+                 v_items=["No AC"],
+             )
+             plan2 = self._create_plan(
+                 repo,
+                 "pln002",
+-                "spcpool",
+-                e_items=["Implements `spcpool` R-2"],
+-                v_items=["Validates `spcpool` AC-1"],
++                "sppool",
++                e_items=["Implements `sppool` R-2"],
++                v_items=["Validates `sppool` AC-1"],
+             )
+             findings = pc.spec_plan_trace(
+-                repo, "spcpool", [plan1, plan2], host="oc", run_id="run123"
++                repo, "sppool", [plan1, plan2], host="oc", run_id="run123"
+             )
+             self.assertEqual(findings, [])
+ 
+@@ -735,16 +755,16 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
+                 when="2026-10-01",
+                 status="approved",
+                 body="- R-1 Requirement one.\n- R-2 Requirement two.",
+-                raw_fields={"Id": "spcexec"},
++                raw_fields={"Id": "spexec"},
+                 text_only=True,
+             )
+-            self._create_spec(repo, "spcexec", spec_content)
++            self._create_spec(repo, "spexec", spec_content)
+             # Create an executed linked plan covering R-1
+             self._create_plan(
+                 repo,
+                 "px0001",
+-                "spcexec",
+-                e_items=["Implements `spcexec` R-1"],
++                "spexec",
++                e_items=["Implements `spexec` R-1"],
+                 v_items=["Validation"],
+                 bucket="executed",
+             )
+@@ -752,13 +772,13 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
+             new_plan = self._create_plan(
+                 repo,
+                 "pn0001",
+-                "spcexec",
+-                e_items=["Implements `spcexec` R-2"],
++                "spexec",
++                e_items=["Implements `spexec` R-2"],
+                 v_items=["Validation"],
+                 bucket="pending",
+             )
+             findings = pc.spec_plan_trace(
+-                repo, "spcexec", [new_plan], host="oc", run_id="run123"
++                repo, "spexec", [new_plan], host="oc", run_id="run123"
+             )
+             self.assertEqual(findings, [])
+ 
+@@ -812,24 +832,24 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
+                 text_only=True,
+             )
+             self._create_spec(repo, "spcsub", spec_content)
+-            plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+-            plans_dir.mkdir(parents=True, exist_ok=True)
+-            plan_path = plans_dir / "20261001-set-01-psub01-test.ipd.md"
+-            # Place citation in Expected outcome sub-field, not in the first line
+-            plan_path.write_text(
+-                RecordBuilder().plan(
+-                    title="Test Plan psub01",
+-                    when="2026-10-01",
+-                    plan_role="child",
+-                    scope_paths="README.md",
+-                    status="to-review",
+-                    from_spec="spcsub",
+-                    set="set01",
+-                    id6="psub01",
+-                    body="## Goal\nGoal\n\n## Detailed Implementation Checklist (TODO)\n### Task group 1\n- [ ] E-01 Perform implementation\n  - Depends on: none\n  - Expected outcome: Satisfies `spcsub` R-1 completely\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting done)\n- [ ] V-01 Validate\n  - Required evidence: check\n  - Observed evidence:\n  - Result: pending",
+-                    text_only=True,
+-                ),
+-                encoding="utf-8",
++            plan_path = RecordBuilder(repo).materialize(
++                "ipd",
++                id6="psub01",
++                fields={
++                    "status": "to-review",
++                    "plan_role": "child",
++                    "title": "Test Plan psub01",
++                    "author": "tester",
++                    "set": "set01",
++                    "order": 1,
++                    "priority": "medium",
++                    "work_kind": "chore",
++                    "scope_paths": "README.md",
++                    "from_spec": "spcsub",
++                    "created_day": "2026-10-01",
++                },
++                body="# IPD: Test Plan psub01\n\n## Goal\nGoal\n\n## Detailed Implementation Checklist (TODO)\n### Task group 1\n- [ ] E-01 Perform implementation\n  - Depends on: none\n  - Expected outcome: Satisfies `spcsub` R-1 completely\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting done)\n- [ ] V-01 Validate\n  - Required evidence: check\n  - Observed evidence:\n  - Result: pending\n",
++                destination="plans/pending/20261001-set-01-psub01-test.ipd.md",
+             )
+             findings = pc.spec_plan_trace(
+                 repo, "spcsub", [plan_path], host="oc", run_id="run123"
+@@ -855,25 +875,29 @@ class TestSpecDeferredImplementedGate(unittest.TestCase):
+             ["git", "config", "user.name", "Tester"], cwd=self.repo, check=True
+         )
+ 
++        _chain.write_metadata_schema(self.repo, 2)
++        (self.repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
++
+         # Create an executed IPD to cite as evidence
+-        exec_dir = self.repo / ".aw" / "records" / "plans" / "executed"
+-        exec_dir.mkdir(parents=True, exist_ok=True)
+-        self.evidence_path = exec_dir / "20261001-reqids-02-rtvdak-test.ipd.md"
+-        self.evidence_path.write_text(
+-            RecordBuilder().plan(status="executed", text_only=True), encoding="utf-8"
++        self.evidence_path = RecordBuilder(self.repo).plan(
++            id6="rtvdak",
++            set="reqids",
++            order=2,
++            when="2026-10-01",
++            status="executed",
++            disposition="executed",
++            slug="test",
+         )
++        assert isinstance(self.evidence_path, Path)
+ 
+         # Create an implementing spec declaring R-1, R-3 [Deferred], AC-1, and AC-2 [Deferred]
+-        self.spec_dir = self.repo / ".aw" / "records" / "specs" / "implementing"
+-        self.spec_dir.mkdir(parents=True, exist_ok=True)
+-        self.spec_path = (
+-            self.spec_dir / "20261001-tst001-01-tst001-deferred-gate.spec.md"
+-        )
+-        self.spec_content = RecordBuilder().spec(
++        self.spec_path = RecordBuilder(self.repo).spec(
+             id6="tst001",
+             title="Deferred Gate Test",
+             when="2026-10-01",
+             status="implementing",
++            disposition="implementing",
++            slug="deferred-gate",
+             history=["- 2026-10-01 implementing (tester): stage planned"],
+             body=(
+                 "## 1. Requirements\n"
+@@ -883,10 +907,10 @@ class TestSpecDeferredImplementedGate(unittest.TestCase):
+                 "- AC-1 Mandatory acceptance one.\n"
+                 "- AC-2 [Deferred] Deferred acceptance two."
+             ),
+-            raw_fields={"Slug": "deferred-gate", "Graduated-To": "reqids"},
+-            text_only=True,
++            graduated_to="reqids",
+         )
+-        self.spec_path.write_text(self.spec_content, encoding="utf-8")
++        assert isinstance(self.spec_path, Path)
++        self.spec_content = self.spec_path.read_text(encoding="utf-8")
+         subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True)
+         subprocess.run(
+             ["git", "commit", "-qm", "initial state"], cwd=self.repo, check=True
+@@ -1035,9 +1059,7 @@ class TestSpecDeferredImplementedGate(unittest.TestCase):
+             / self.spec_path.name
+         )
+         self.assertTrue(implemented_path.exists())
+-        self.assertIn(
+-            "- Status: implemented", implemented_path.read_text(encoding="utf-8")
+-        )
++        assert_field(implemented_path, "status", "implemented")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tests/test_production_correction_turn.py b/tests/test_production_correction_turn.py
+index 41dc4d5c2..3d4d2a613 100644
+--- a/tests/test_production_correction_turn.py
++++ b/tests/test_production_correction_turn.py
+@@ -23,9 +23,11 @@ from unittest import mock
+ 
+ from agent_workflows import (
+     agy_runipd,
++    artifact_meta as _meta,
+     oc_runipd,
+     runner_shared as rs,
+ )
++from agent_workflows.migrations import chain as _chain
+ from tests.record_builder import RecordBuilder, assert_field, assert_no_field
+ 
+ _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
+@@ -35,8 +37,9 @@ def _make_test_repo(path: Path) -> Path:
+     from tests.repo_template import copy_template_repo
+ 
+     copy_template_repo(path)
++    _chain.write_metadata_schema(path, 2)
+     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+-    subprocess.run(["git", "add", "README.md"], cwd=path, check=True)
++    subprocess.run(["git", "add", "-A"], cwd=path, check=True)
+     subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
+     return path
+ 
+@@ -103,7 +106,17 @@ Validation-state rule: inspect evidence.
+ ## Approval and execution gate
+ - None.
+ """
+-    content = RecordBuilder().plan(
++    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++    if meta_log.exists():
++        ctx = _meta.legacy_context(repo)
++        st = _meta.read(id6, project_context=ctx)
++        events: list[dict[str, Any]] = []
++        if st.status != status:
++            events.append({"op": "transition", "from": st.status, "to": status})
++        if events:
++            _meta.append(id6, events, project_context=ctx, actor={"tool": "test"})
++        return file_path
++    built = RecordBuilder(repo).plan(
+         id6=id6,
+         plan_role="child",
+         title=f"Test Child Plan {id6}",
+@@ -123,11 +136,9 @@ Validation-state rule: inspect evidence.
+         history=[f"- 2026-10-04 {status} (test): created."],
+         raw_fields={"Concern": "Test child concern.", "Scope": "Test child scope."},
+         body=body,
+-        text_only=True,
+     )
+-    assert isinstance(content, str)
+-    file_path.write_text(content, encoding="utf-8")
+-    return file_path
++    assert isinstance(built, Path)
++    return built
+ 
+ 
+ def _write_orchestrator_plan(
+@@ -217,7 +228,26 @@ def _write_orchestrator_plan(
+             "",
+         ]
+     )
+-    content = RecordBuilder().plan(
++    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++    if meta_log.exists():
++        ctx = _meta.legacy_context(repo)
++        st = _meta.read(id6, project_context=ctx)
++        events: list[dict[str, Any]] = []
++        if st.status != status:
++            events.append({"op": "transition", "from": st.status, "to": status})
++        if readiness is not None and st.fields.get("readiness") != readiness:
++            events.append(
++                {
++                    "op": "review",
++                    "review_kind": "gate",
++                    "round": 1,
++                    "readiness": readiness,
++                }
++            )
++        if events:
++            _meta.append(id6, events, project_context=ctx, actor={"tool": "test"})
++        return file_path
++    built = RecordBuilder(repo).plan(
+         id6=id6,
+         plan_role="orchestrator",
+         title=f"Test Orchestrator {id6}",
+@@ -241,11 +271,9 @@ def _write_orchestrator_plan(
+             "Scope": "Test orchestrator scope.",
+         },
+         body="\n".join(body_lines),
+-        text_only=True,
+     )
+-    assert isinstance(content, str)
+-    file_path.write_text(content, encoding="utf-8")
+-    return file_path
++    assert isinstance(built, Path)
++    return built
+ 
+ 
+ def _patch_host_agent(module: Any, agent_fn: Any) -> Any:
+@@ -460,9 +488,7 @@ class TestProductionCorrectionTurn(unittest.TestCase):
+                     )
+                     self.assertEqual(len(bkl_files), 1)
+                     self.assertIn("/graduated/", str(bkl_files[0]).replace("\\", "/"))
+-                    self.assertIn(
+-                        "- Status: graduated", bkl_files[0].read_text(encoding="utf-8")
+-                    )
++                    assert_field(bkl_files[0], "status", "graduated")
+ 
+                     # Assert correction recorded in attempts
+                     corrections = [
+@@ -586,9 +612,7 @@ class TestProductionCorrectionTurn(unittest.TestCase):
+                     )
+                     self.assertEqual(len(bkl_files), 1)
+                     self.assertIn("/open/", str(bkl_files[0]).replace("\\", "/"))
+-                    self.assertIn(
+-                        "- Status: open", bkl_files[0].read_text(encoding="utf-8")
+-                    )
++                    assert_field(bkl_files[0], "status", "open")
+ 
+                     # Refusal names turns spent
+                     refusal = item.get("refusal") or {}
+diff --git a/tests/test_production_fix_it.py b/tests/test_production_fix_it.py
+index 2301edffa..85cf47359 100644
+--- a/tests/test_production_fix_it.py
++++ b/tests/test_production_fix_it.py
+@@ -30,9 +30,11 @@ from typing import Any
+ from unittest import mock
+ 
+ from agent_workflows import (
++    artifact_meta as _meta,
+     runner_shared as rs,
+     runner_stop,
+ )
++from agent_workflows.migrations import chain as _chain
+ from tests.record_builder import RecordBuilder
+ from tests.test_production_correction_turn import (
+     _HOSTS,
+@@ -45,11 +47,16 @@ def _make_test_repo(path: Path) -> Path:
+     from tests.repo_template import copy_template_repo
+ 
+     copy_template_repo(path)
++    _chain.write_metadata_schema(path, 2)
+     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+     (path / ".gitignore").write_text(
+         ".aw/records/runs/\n.aw/worktrees/\n.aw/state/\n", encoding="utf-8"
+     )
+-    subprocess.run(["git", "add", "README.md", ".gitignore"], cwd=path, check=True)
++    subprocess.run(
++        ["git", "add", "README.md", ".gitignore", ".aw/config/project.json"],
++        cwd=path,
++        check=True,
++    )
+     subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
+     return path
+ 
+@@ -117,7 +124,19 @@ Validation-state rule: inspect evidence.
+ ## Approval and execution gate
+ - None.
+ """
+-    content = RecordBuilder().plan(
++    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++    if meta_log.exists():
++        ctx = _meta.legacy_context(repo)
++        st = _meta.read(id6, project_context=ctx)
++        if st.status != status:
++            _meta.append(
++                id6,
++                [{"op": "transition", "from": st.status, "to": status}],
++                project_context=ctx,
++                actor={"tool": "test"},
++            )
++        return file_path
++    built = RecordBuilder(repo).plan(
+         id6=id6,
+         plan_role="child",
+         title=f"Test Child Plan {id6}",
+@@ -137,11 +156,9 @@ Validation-state rule: inspect evidence.
+         history=[f"- 2026-10-04 {status} (test): created."],
+         raw_fields={"Concern": "Test child concern.", "Scope": "Test child scope."},
+         body=body,
+-        text_only=True,
+     )
+-    assert isinstance(content, str)
+-    file_path.write_text(content, encoding="utf-8")
+-    return file_path
++    assert isinstance(built, Path)
++    return built
+ 
+ 
+ def _write_orchestrator_plan(
+@@ -232,7 +249,26 @@ def _write_orchestrator_plan(
+             "",
+         ]
+     )
+-    content = RecordBuilder().plan(
++    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++    if meta_log.exists():
++        ctx = _meta.legacy_context(repo)
++        st = _meta.read(id6, project_context=ctx)
++        events: list[dict[str, Any]] = []
++        if st.status != status:
++            events.append({"op": "transition", "from": st.status, "to": status})
++        if readiness is not None and st.fields.get("readiness") != readiness:
++            events.append(
++                {
++                    "op": "review",
++                    "review_kind": "gate",
++                    "round": 1,
++                    "readiness": readiness,
++                }
++            )
++        if events:
++            _meta.append(id6, events, project_context=ctx, actor={"tool": "test"})
++        return file_path
++    built = RecordBuilder(repo).plan(
+         id6=id6,
+         plan_role="orchestrator",
+         title=f"Test Orchestrator {id6}",
+@@ -256,11 +292,9 @@ def _write_orchestrator_plan(
+             "Scope": "Test orchestrator scope.",
+         },
+         body="\n".join(body_lines),
+-        text_only=True,
+     )
+-    assert isinstance(content, str)
+-    file_path.write_text(content, encoding="utf-8")
+-    return file_path
++    assert isinstance(built, Path)
++    return built
+ 
+ 
+ class TestProductionFixIt(unittest.TestCase):
 diff --git a/tests/test_production_prompt_writing_standard.py b/tests/test_production_prompt_writing_standard.py
 index 3a303c4bd..7bffa356f 100644
 --- a/tests/test_production_prompt_writing_standard.py
@@ -83125,6 +85574,649 @@ index 3a303c4bd..7bffa356f 100644
              )
              prompt_bkl = runner_shared.build_backlog_production_prompt(
                  backlog_item, state, run_dir, backlog_path, repo
+diff --git a/tests/test_production_resume_handoff.py b/tests/test_production_resume_handoff.py
+index be1b86f17..5209f4c56 100644
+--- a/tests/test_production_resume_handoff.py
++++ b/tests/test_production_resume_handoff.py
+@@ -46,10 +46,12 @@ from unittest import mock
+ 
+ from agent_workflows import (
+     agy_runipd,
++    artifact_meta as _meta,
+     oc_runipd,
+     production_checks,
+     runner_shared as rs,
+ )
++from agent_workflows.migrations import chain as _chain
+ from tests.record_builder import RecordBuilder, assert_field
+ 
+ _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
+@@ -61,8 +63,16 @@ def _make_test_repo(path: Path) -> Path:
+         ["git", "config", "user.email", "test@example.com"], cwd=path, check=True
+     )
+     subprocess.run(["git", "config", "user.name", "Tester"], cwd=path, check=True)
++    _chain.write_metadata_schema(path, 2)
++    (path / ".gitignore").write_text(
++        ".aw/records/runs/\n.aw/worktrees/\n.aw/state/\n", encoding="utf-8"
++    )
+     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+-    subprocess.run(["git", "add", "README.md"], cwd=path, check=True)
++    subprocess.run(
++        ["git", "add", "README.md", ".gitignore", ".aw/config/project.json"],
++        cwd=path,
++        check=True,
++    )
+     subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
+     return path
+ 
+@@ -139,7 +149,26 @@ Validation-state rule: inspect evidence.
+ ## Approval and execution gate
+ - None.
+ """
+-    content = RecordBuilder().plan(
++    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++    if meta_log.exists():
++        ctx = _meta.legacy_context(repo)
++        st = _meta.read(id6, project_context=ctx)
++        events: list[dict[str, Any]] = []
++        if st.status != status:
++            events.append({"op": "transition", "from": st.status, "to": status})
++        if readiness is not None and st.fields.get("readiness") != readiness:
++            events.append(
++                {
++                    "op": "review",
++                    "review_kind": "gate",
++                    "round": 1,
++                    "readiness": readiness,
++                }
++            )
++        if events:
++            _meta.append(id6, events, project_context=ctx, actor={"tool": "test"})
++        return file_path
++    built = RecordBuilder(repo).plan(
+         id6=id6,
+         plan_role="child",
+         title=f"Test Child Plan {id6}",
+@@ -148,6 +177,7 @@ Validation-state rule: inspect evidence.
+         set_name=setid,
+         order=order,
+         status=status,
++        disposition=bucket,
+         approval=approval,
+         readiness=readiness,
+         scope_paths=scope_paths,
+@@ -161,11 +191,9 @@ Validation-state rule: inspect evidence.
+         history=history,
+         raw_fields={"Concern": "Test child concern.", "Scope": "Test child scope."},
+         body=body,
+-        text_only=True,
+     )
+-    assert isinstance(content, str)
+-    file_path.write_text(content, encoding="utf-8")
+-    return file_path
++    assert isinstance(built, Path)
++    return built
+ 
+ 
+ def _write_orchestrator_plan(
+@@ -269,7 +297,26 @@ def _write_orchestrator_plan(
+             "",
+         ]
+     )
+-    content = RecordBuilder().plan(
++    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++    if meta_log.exists():
++        ctx = _meta.legacy_context(repo)
++        st = _meta.read(id6, project_context=ctx)
++        events: list[dict[str, Any]] = []
++        if st.status != status:
++            events.append({"op": "transition", "from": st.status, "to": status})
++        if readiness is not None and st.fields.get("readiness") != readiness:
++            events.append(
++                {
++                    "op": "review",
++                    "review_kind": "gate",
++                    "round": 1,
++                    "readiness": readiness,
++                }
++            )
++        if events:
++            _meta.append(id6, events, project_context=ctx, actor={"tool": "test"})
++        return file_path
++    built = RecordBuilder(repo).plan(
+         id6=id6,
+         plan_role="orchestrator",
+         title=f"Test Orchestrator {id6}",
+@@ -278,6 +325,7 @@ def _write_orchestrator_plan(
+         set_name=setid,
+         order=0,
+         status=status,
++        disposition=bucket,
+         approval=approval,
+         readiness=readiness,
+         scope_paths="README.md",
+@@ -294,11 +342,9 @@ def _write_orchestrator_plan(
+             "Scope": "Test orchestrator scope.",
+         },
+         body="\n".join(body_lines),
+-        text_only=True,
+     )
+-    assert isinstance(content, str)
+-    file_path.write_text(content, encoding="utf-8")
+-    return file_path
++    assert isinstance(built, Path)
++    return built
+ 
+ 
+ def _patch_host_agent(module: Any, agent_fn: Any) -> Any:
+@@ -377,6 +423,7 @@ class TestProductionResumeHandoffUnit(unittest.TestCase):
+             self.assertIn("set001", f_second[0][2])
+             self.assertIn("set002", f_second[0][2])
+             p_second.unlink()
++            (repo / ".aw" / "records" / "meta" / "chd003.jsonl").unlink()
+ 
+             # 5. Pre-existing two-Set source plus a new plan in one of them -> PASS
+             # Make chd001 setA, chd002 setB in baseline, add chd004 in setA
+@@ -446,6 +493,7 @@ class TestProductionResumeHandoffUnit(unittest.TestCase):
+             self.assertIn("set001", f_second[0][2])
+             self.assertIn("set002", f_second[0][2])
+             p_second.unlink()
++            (repo / ".aw" / "records" / "meta" / "chd003.jsonl").unlink()
+ 
+             # 5. Pre-existing two-Set source plus a new plan in one of them -> PASS
+             _write_child_plan(
+@@ -667,7 +715,8 @@ class TestProductionResumeHandoffUnit(unittest.TestCase):
+             )
+             self.assertIsNotNone(commit_sha)
+             self.assertEqual(len(out_of_scope), 0)
+-            self.assertEqual(len(committed), 2)
++            plan_committed = [p for p in committed if p.endswith(".ipd.md")]
++            self.assertEqual(len(plan_committed), 2, committed)
+             committed_str = " ".join(committed)
+             self.assertIn("old001", committed_str)
+             self.assertIn("new001", committed_str)
+@@ -932,12 +981,17 @@ class TestProductionResumeHandoffIntegration(unittest.TestCase):
+                     )
+                     self.assertEqual(len(bkl_files), 1)
+                     self.assertIn("/graduated/", str(bkl_files[0]).replace("\\", "/"))
+-                    bkl_txt = bkl_files[0].read_text(encoding="utf-8")
+                     assert_field(bkl_files[0], "status", "graduated")
+ 
+                     # Transition message names existing and new ids
+-                    self.assertIn("chd401", bkl_txt)
+-                    self.assertIn("orc401", bkl_txt)
++                    bkl_hist = "\n".join(
++                        str(ev.get("message") or "")
++                        for ev in _meta.history(
++                            "bkl401", project_context=_meta.legacy_context(repo)
++                        )
++                    )
++                    self.assertIn("chd401", bkl_hist)
++                    self.assertIn("orc401", bkl_hist)
+ 
+                     # - Graduated-To: set401
+                     assert_field(bkl_files[0], "graduated_to", "set401")
+@@ -1150,10 +1204,15 @@ class TestProductionResumeHandoffIntegration(unittest.TestCase):
+                     self.assertIn(
+                         "/implementing/", str(spec_files[0]).replace("\\", "/")
+                     )
+-                    spec_txt = spec_files[0].read_text(encoding="utf-8")
+                     assert_field(spec_files[0], "status", "implementing")
+-                    self.assertIn("chd403", spec_txt)
+-                    self.assertIn("orc403", spec_txt)
++                    spec_hist = "\n".join(
++                        str(ev.get("message") or "")
++                        for ev in _meta.history(
++                            "spc403", project_context=_meta.legacy_context(repo)
++                        )
++                    )
++                    self.assertIn("chd403", spec_hist)
++                    self.assertIn("orc403", spec_hist)
+ 
+     def test_case_iv_commit_edits_to_existing_plan(self) -> None:
+         """Integration case (iv): agent edits existing plan and adds new plan -> driver commit
+diff --git a/tests/test_production_set_check.py b/tests/test_production_set_check.py
+index 94846e5a2..532ea90c6 100644
+--- a/tests/test_production_set_check.py
++++ b/tests/test_production_set_check.py
+@@ -27,10 +27,12 @@ from unittest import mock
+ 
+ from agent_workflows import (
+     agy_runipd,
++    artifact_meta as _meta,
+     oc_runipd,
+     production_checks,
+     runner_shared as rs,
+ )
++from agent_workflows.migrations import chain as _chain
+ from tests.record_builder import RecordBuilder, assert_field
+ 
+ _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
+@@ -42,8 +44,16 @@ def _make_test_repo(path: Path) -> Path:
+         ["git", "config", "user.email", "test@example.com"], cwd=path, check=True
+     )
+     subprocess.run(["git", "config", "user.name", "Tester"], cwd=path, check=True)
++    _chain.write_metadata_schema(path, 2)
++    (path / ".gitignore").write_text(
++        ".aw/records/runs/\n.aw/worktrees/\n.aw/state/\n", encoding="utf-8"
++    )
+     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+-    subprocess.run(["git", "add", "README.md"], cwd=path, check=True)
++    subprocess.run(
++        ["git", "add", "README.md", ".gitignore", ".aw/config/project.json"],
++        cwd=path,
++        check=True,
++    )
+     subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
+     return path
+ 
+@@ -106,10 +116,26 @@ Validation-state rule: inspect evidence.
+ ## Approval and execution gate
+ - None.
+ """
+-    p_dir = repo / ".aw" / "records" / "plans" / "pending"
+-    p_dir.mkdir(parents=True, exist_ok=True)
+-    file_path = p_dir / f"20261004-{setid}-{order:02d}-{id6}-test-child.ipd.md"
+-    content = RecordBuilder().plan(
++    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++    if meta_log.exists():
++        ctx = _meta.legacy_context(repo)
++        st = _meta.read(id6, project_context=ctx)
++        if st.status != status:
++            _meta.append(
++                id6,
++                [{"op": "transition", "from": st.status, "to": status}],
++                project_context=ctx,
++                actor={"tool": "test"},
++            )
++        return (
++            repo
++            / ".aw"
++            / "records"
++            / "plans"
++            / "pending"
++            / f"20261004-{setid}-{order:02d}-{id6}-test-child.ipd.md"
++        )
++    built = RecordBuilder(repo).plan(
+         id6=id6,
+         plan_role="child",
+         title=f"Test Child Plan {id6}",
+@@ -129,11 +155,9 @@ Validation-state rule: inspect evidence.
+         history=[f"- 2026-10-04 {status} (test): created."],
+         raw_fields={"Concern": "Test child concern.", "Scope": "Test child scope."},
+         body=body,
+-        text_only=True,
+     )
+-    assert isinstance(content, str)
+-    file_path.write_text(content, encoding="utf-8")
+-    return file_path
++    assert isinstance(built, Path)
++    return built
+ 
+ 
+ def _write_orchestrator_plan(
+@@ -225,10 +249,26 @@ def _write_orchestrator_plan(
+             "",
+         ]
+     )
+-    p_dir = repo / ".aw" / "records" / "plans" / "pending"
+-    p_dir.mkdir(parents=True, exist_ok=True)
+-    file_path = p_dir / f"20261004-{setid}-00-{id6}-test-orch.ipd.md"
+-    content = RecordBuilder().plan(
++    meta_log = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++    if meta_log.exists():
++        ctx = _meta.legacy_context(repo)
++        st = _meta.read(id6, project_context=ctx)
++        if st.status != status:
++            _meta.append(
++                id6,
++                [{"op": "transition", "from": st.status, "to": status}],
++                project_context=ctx,
++                actor={"tool": "test"},
++            )
++        return (
++            repo
++            / ".aw"
++            / "records"
++            / "plans"
++            / "pending"
++            / f"20261004-{setid}-00-{id6}-test-orch.ipd.md"
++        )
++    built = RecordBuilder(repo).plan(
+         id6=id6,
+         plan_role="orchestrator",
+         title=f"Test Orchestrator {id6}",
+@@ -251,11 +291,9 @@ def _write_orchestrator_plan(
+             "Scope": "Test orchestrator scope.",
+         },
+         body="\n".join(body_lines),
+-        text_only=True,
+     )
+-    assert isinstance(content, str)
+-    file_path.write_text(content, encoding="utf-8")
+-    return file_path
++    assert isinstance(built, Path)
++    return built
+ 
+ 
+ def _patch_host_agent(module: Any, agent_fn: Any) -> Any:
+@@ -446,10 +484,23 @@ class TestProductionSetCheckUnit(unittest.TestCase):
+             )
+             self.assertEqual(findings, [])
+ 
+-            orch_text = orch.read_text(encoding="utf-8")
+-            self.assertIn("- Coverage: pass", orch_text)
+-            self.assertIn("- Coverage-Fingerprint:", orch_text)
+-            self.assertIn("coverage pass (aw oc run)", orch_text)
++            assert_field(orch, "coverage", "pass")
++            orch_id6 = _meta.file_id6(orch)
++            assert orch_id6 is not None
++            st_orch = _meta.read(orch_id6, project_context=_meta.legacy_context(repo))
++            self.assertTrue(st_orch.fields.get("coverage_fingerprint"))
++            events_orch = _meta.history(
++                orch_id6, project_context=_meta.legacy_context(repo)
++            )
++            self.assertTrue(
++                any(
++                    (ev.get("actor") or {}).get("tool") == "aw oc run"
++                    and ev.get("op") == "coverage"
++                    and ev.get("coverage") == "pass"
++                    for ev in events_orch
++                ),
++                events_orch,
++            )
+ 
+     def test_backlog_graduate_set_no_orchestrator(self) -> None:
+         with tempfile.TemporaryDirectory() as td:
+@@ -629,10 +680,23 @@ class TestProductionSetCheckUnit(unittest.TestCase):
+             )
+             self.assertEqual(findings, [])
+ 
+-            orch_text = orch.read_text(encoding="utf-8")
+-            self.assertIn("- Coverage: pass", orch_text)
+-            self.assertIn("- Coverage-Fingerprint:", orch_text)
+-            self.assertIn("coverage pass (aw oc run)", orch_text)
++            assert_field(orch, "coverage", "pass")
++            orch_id6 = _meta.file_id6(orch)
++            assert orch_id6 is not None
++            st_orch = _meta.read(orch_id6, project_context=_meta.legacy_context(repo))
++            self.assertTrue(st_orch.fields.get("coverage_fingerprint"))
++            events_orch = _meta.history(
++                orch_id6, project_context=_meta.legacy_context(repo)
++            )
++            self.assertTrue(
++                any(
++                    (ev.get("actor") or {}).get("tool") == "aw oc run"
++                    and ev.get("op") == "coverage"
++                    and ev.get("coverage") == "pass"
++                    for ev in events_orch
++                ),
++                events_orch,
++            )
+ 
+     def test_spec_plan_set_no_orchestrator(self) -> None:
+         with tempfile.TemporaryDirectory() as td:
+@@ -883,8 +947,7 @@ class TestProductionSetCheckIntegration(unittest.TestCase):
+                     )
+                     self.assertEqual(len(orch_files), 1)
+                     orch_p = orch_files[0]
+-                    orch_txt = orch_p.read_text(encoding="utf-8")
+-                    self.assertIn("- Coverage: pass", orch_txt)
++                    assert_field(orch_p, "coverage", "pass")
+ 
+                     # git status --porcelain on orchestrator is empty
+                     rel_orch = str(orch_p.relative_to(repo)).replace("\\", "/")
+@@ -898,8 +961,9 @@ class TestProductionSetCheckIntegration(unittest.TestCase):
+                     self.assertEqual(st_proc.stdout.strip(), "")
+ 
+                     # git log lists coverage commit after production commit
++                    rel_meta = ".aw/records/meta/orc302.jsonl"
+                     log_proc = subprocess.run(
+-                        ["git", "log", "--format=%s", "--", rel_orch],
++                        ["git", "log", "--format=%s", "--", rel_orch, rel_meta],
+                         cwd=repo,
+                         capture_output=True,
+                         text=True,
+diff --git a/tests/test_prompts_attention.py b/tests/test_prompts_attention.py
+index a180ceb0e..a320ae0fd 100644
+--- a/tests/test_prompts_attention.py
++++ b/tests/test_prompts_attention.py
+@@ -16,6 +16,8 @@ from pathlib import Path
+ 
+ from agent_workflows import attention as att
+ from agent_workflows import attention_contract as A
++from agent_workflows.migrations import chain as _chain
++from tests.record_builder import RecordBuilder
+ 
+ 
+ class PromptsContractTests(unittest.TestCase):
+@@ -53,6 +55,7 @@ class PromptsScanTests(unittest.TestCase):
+     def setUp(self):
+         self.temp_dir = tempfile.TemporaryDirectory()
+         self.root = Path(self.temp_dir.name)
++        _chain.write_metadata_schema(self.root, 2)
+         self.prompts_dir = self.root / ".aw" / "records" / "prompts"
+ 
+         # Create bucket directories
+@@ -66,12 +69,17 @@ class PromptsScanTests(unittest.TestCase):
+         ):
+             (self.prompts_dir / bucket).mkdir(parents=True, exist_ok=True)
+ 
+-        # 1. Prompt WITH an Id: in aw-prompt comment
+-        (
+-            self.prompts_dir / "pending" / "20260920-set-01-abc123-with-id.prompt.md"
+-        ).write_text(
+-            "<!-- aw-prompt: Kind: research | Id: abc123 | Set: set | Order: 01 | Status: pending | Slug: with-id -->\n\nBody.\n",
+-            encoding="utf-8",
++        # 1. Prompt WITH an Id: in aw-managed-prompt mirror + companion log
++        RecordBuilder(self.root).prompt(
++            id6="abc123",
++            prompt_kind="research",
++            set="set",
++            order=1,
++            status="pending",
++            disposition="pending",
++            when="2026-09-20",
++            slug="with-id",
++            body="Body.\n",
+         )
+ 
+         # 2. Prompt with aw-prompt comment but WITHOUT Id:
+diff --git a/tests/test_prompts_index.py b/tests/test_prompts_index.py
+index d8feb7427..6f5866957 100644
+--- a/tests/test_prompts_index.py
++++ b/tests/test_prompts_index.py
+@@ -14,23 +14,31 @@ from pathlib import Path
+ 
+ from agent_workflows import artifact_core as _core
+ from agent_workflows import prompts_index
++from agent_workflows.migrations import chain as _chain
++from tests.record_builder import RecordBuilder
+ 
+ 
+ class _PromptsFixtureBase(unittest.TestCase):
+     def setUp(self):
+         self.temp_dir = tempfile.TemporaryDirectory()
+         self.root = Path(self.temp_dir.name)
++        _chain.write_metadata_schema(self.root, 2)
+         self.prompts_dir = self.root / ".aw" / "records" / "prompts"
+ 
+         for bucket in ("pending", "executed", "superseded", "untracked"):
+             (self.prompts_dir / bucket).mkdir(parents=True, exist_ok=True)
+ 
+-        # 1. Clustered prompt with metadata comment
+-        (
+-            self.prompts_dir / "pending" / "20260920-seta-01-abc123-slug-one.prompt.md"
+-        ).write_text(
+-            "<!-- aw-prompt: Kind: research | Id: abc123 | Set: seta | Order: 01 | Status: pending | Slug: slug-one -->\n\nPrompt one.\n",
+-            encoding="utf-8",
++        # 1. Clustered prompt with companion metadata log
++        RecordBuilder(self.root).prompt(
++            id6="abc123",
++            prompt_kind="research",
++            set="seta",
++            order=1,
++            status="pending",
++            disposition="pending",
++            when="2026-09-20",
++            slug="slug-one",
++            body="Prompt one.\n",
+         )
+ 
+         # 2. Legacy prompt with metadata comment (no Id:)
+@@ -94,12 +102,19 @@ class PromptsIndexTests(_PromptsFixtureBase):
+         self.assertEqual(drift_stale, [])
+ 
+     def test_check_drift_name_metadata_mismatch(self):
+-        # Create a prompt where filename id6 != comment Id
+-        (
+-            self.prompts_dir / "pending" / "20260920-setb-01-xyz789-mismatch.prompt.md"
+-        ).write_text(
+-            "<!-- aw-prompt: Kind: research | Id: dif123 | Set: setb | Order: 01 | Status: pending | Slug: mismatch -->\n\nPrompt.\n",
+-            encoding="utf-8",
++        # Create a prompt where filename id6 != companion metadata Id
++        RecordBuilder(self.root).materialize(
++            "prompt",
++            id6="dif123",
++            fields={
++                "status": "pending",
++                "prompt_kind": "research",
++                "set": "setb",
++                "order": 1,
++                "created_day": "2026-09-20",
++            },
++            body="Prompt.\n",
++            destination="prompts/pending/20260920-setb-01-xyz789-mismatch.prompt.md",
+         )
+         drift = prompts_index.check_drift(self.root, self.prompts_dir)
+         mismatch_drifts = [d for d in drift if d.rule == "name-metadata-mismatch"]
+@@ -111,6 +126,7 @@ class PromptsContentValidatorTests(unittest.TestCase):
+     def setUp(self):
+         self.temp_dir = tempfile.TemporaryDirectory()
+         self.root = Path(self.temp_dir.name)
++        _chain.write_metadata_schema(self.root, 2)
+         self.prompts_dir = self.root / ".aw" / "records" / "prompts"
+         for bucket in ("pending", "executed", "superseded", "not-executed", "reusable"):
+             (self.prompts_dir / bucket).mkdir(parents=True, exist_ok=True)
+diff --git a/tests/test_prompts_new.py b/tests/test_prompts_new.py
+index 7668634c7..ca05fbb2d 100644
+--- a/tests/test_prompts_new.py
++++ b/tests/test_prompts_new.py
+@@ -38,7 +38,8 @@ from unittest import mock
+ 
+ from agent_workflows import artifact_meta, cli
+ from agent_workflows import prompts as prompts_mod
+-from tests.record_builder import RecordBuilder
++from agent_workflows.migrations import chain as _chain
++from tests.record_builder import RecordBuilder, assert_field
+ 
+ #: The uniform clustered prompt name this verb must now emit.
+ _CLUSTERED_PROMPT_RE = re.compile(
+@@ -51,6 +52,7 @@ class _PromptsRepoTestCase(unittest.TestCase):
+     def setUp(self):
+         self.tmp = Path(tempfile.mkdtemp(prefix="aw_test_prompts_new_"))
+         self.addCleanup(lambda: shutil.rmtree(self.tmp, ignore_errors=True))
++        _chain.write_metadata_schema(self.tmp, 2)
+         self.prompts = self.tmp / ".aw" / "records" / "prompts"
+         self.pending = self.prompts / "pending"
+         self.pending.mkdir(parents=True, exist_ok=True)
+@@ -272,23 +274,26 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
+         lines = text.splitlines()
+         first = lines[0]
+         # Purity property: the comment IS the first line (nothing precedes it) and it is exactly one
+-        # line (it opens and closes on that line).
+-        self.assertTrue(first.startswith("<!-- aw-prompt: "), first)
++        # line (it opens and closes on that line), carrying the id/status mirror (spec 4sd62s 4.1 OQ-25).
++        self.assertTrue(first.startswith("<!-- aw-managed-prompt: "), first)
+         self.assertTrue(first.endswith("-->"), first)
+-        self.assertEqual(text.count("<!-- aw-prompt:"), 1, text)
++        self.assertEqual(text.count("<!-- aw-managed-prompt:"), 1, text)
+         self.assertEqual(text.count("-->"), 1, text)
+-        for field in (
+-            "Kind: research",
+-            # ubac5n E-02: the id6 and set are carried INSIDE this one comment.
+-            f"Id: {m.group('id6')}",
+-            "Set: token-compression",
+-            "Status: pending",
+-            "Created: 2026-08-30",
+-            "Author: opencode (provider/model)",
+-            "Targets: GPT-5.6",
+-            "Concerns: prompt staging is untooled",
+-        ):
+-            self.assertIn(field, first)
++        self.assertIn(f"id: {m.group('id6')}", first)
++        self.assertIn("status: pending", first)
++        self.assertIn(f".aw/records/meta/{m.group('id6')}.jsonl", first)
++        # All structured prompt fields live in the companion metadata log.
++        assert_field(path, "id", m.group("id6"))
++        assert_field(path, "status", "pending")
++        assert_field(path, "prompt_kind", "research")
++        assert_field(path, "set", "token-compression")
++        assert_field(path, "author", "opencode (provider/model)")
++        assert_field(path, "targets", "GPT-5.6")
++        assert_field(path, "concerns", "prompt staging is untooled")
++        st = artifact_meta.read(
++            m.group("id6"), project_context=artifact_meta.legacy_context(self.tmp)
++        )
++        self.assertEqual(st.created_day, "2026-08-30")
+         # No YAML front-matter, no `- Id:` BULLET (which would be visible text above the prompt body
+         # and an approved-spec violation), and no body boilerplate.
+         self.assertFalse(text.startswith("---"), text)
+@@ -374,18 +379,15 @@ class TestSetOrderSequence(_PromptsRepoTestCase):
+         )
+ 
+     def test_order_does_not_collide_with_a_set_member_in_executed(self):
+-        executed = self.prompts / "executed"
+-        executed.mkdir(parents=True, exist_ok=True)
+-        (executed / "20260830-shared-01-aaa111-already-run.prompt.md").write_text(
+-            RecordBuilder().prompt(
+-                prompt_kind="research",
+-                id6="aaa111",
+-                set="shared",
+-                status="executed",
+-                when="2026-08-30",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(self.tmp).prompt(
++            prompt_kind="research",
++            id6="aaa111",
++            set="shared",
++            order=1,
++            status="executed",
++            disposition="executed",
++            when="2026-08-30",
++            slug="already-run",
+         )
+         rc, out = self._run(
+             [
+@@ -431,17 +433,15 @@ class TestSetOrderSequence(_PromptsRepoTestCase):
+     def test_a_minted_id6_never_collides_with_one_already_in_the_tree(self):
+         """The mint consults the prompts tree's own ids (filename slot AND metadata comment)."""
+ 
+-        executed = self.prompts / "executed"
+-        executed.mkdir(parents=True, exist_ok=True)
+-        (executed / "20260830-other-01-ccc333-prior.prompt.md").write_text(
+-            RecordBuilder().prompt(
+-                prompt_kind="research",
+-                id6="ccc333",
+-                status="executed",
+-                when="2026-08-30",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        RecordBuilder(self.tmp).prompt(
++            prompt_kind="research",
++            id6="ccc333",
++            set="other",
++            order=1,
++            status="executed",
++            disposition="executed",
++            when="2026-08-30",
++            slug="prior",
+         )
+         self.assertIn("ccc333", prompts_mod._existing_id6s(self.prompts))
+         rc, out = self._run(
 diff --git a/tests/test_prompts_set_surface.py b/tests/test_prompts_set_surface.py
 index 29a938186..fa97ec769 100644
 --- a/tests/test_prompts_set_surface.py
@@ -83499,6 +86591,454 @@ index 309d4e833..7a03f348a 100644
              )
  
              ns = argparse.Namespace(
+diff --git a/tests/test_question_drain.py b/tests/test_question_drain.py
+index d625b52ed..4badf2d48 100644
+--- a/tests/test_question_drain.py
++++ b/tests/test_question_drain.py
+@@ -52,6 +52,7 @@ from agent_workflows import (
+     question_inbox,
+     runner_shared,
+ )
++from agent_workflows.migrations import chain as _chain
+ from tests import support
+ from tests.record_builder import RecordBuilder
+ from tests.support import coordinator_role
+@@ -68,6 +69,7 @@ def _create_test_repo(root: Path) -> Path:
+     )
+     subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True)
+ 
++    _chain.write_metadata_schema(repo, 2)
+     (repo / ".gitignore").write_text(
+         ".aw/state/\n.aw/worktrees/\n.aw/runs/\n.aw/records/runs/\n", encoding="utf-8"
+     )
+@@ -130,32 +132,32 @@ def _create_plan_file(
+                 f"- Owner: test author\n"
+                 f"{rat_line}"
+             )
+-    content = str(
+-        RecordBuilder().plan(
+-            title=f"Test Plan {id6}",
+-            when="2026-10-17",
+-            plan_role="child",
+-            status=status,
+-            set=setid,
+-            order=order,
+-            id6=id6,
+-            priority=priority,
+-            work_kind=work_kind,
+-            item_dependencies=dep_str,
+-            scope_paths="README.md",
+-            body=(
+-                "## Detailed Implementation Checklist (TODO)\n"
+-                "- [ ] E-01 Perform task\n"
+-                "- [ ] V-01 Verify task"
+-            ),
+-            open_questions="\n\n".join(oq_blocks) if oq_blocks else None,
+-            text_only=True,
+-        )
++    plan_path = RecordBuilder(repo).plan(
++        title=f"Test Plan {id6}",
++        when="2026-10-17",
++        plan_role="child",
++        status=status,
++        set=setid,
++        order=order,
++        id6=id6,
++        slug="plan",
++        priority=priority,
++        work_kind=work_kind,
++        item_dependencies=dep_str,
++        scope_paths="README.md",
++        body=(
++            "## Detailed Implementation Checklist (TODO)\n"
++            "- [ ] E-01 Perform task\n"
++            "- [ ] V-01 Verify task"
++        ),
++        open_questions="\n\n".join(oq_blocks) if oq_blocks else None,
+     )
+-
+-    plan_path.write_text(content, encoding="utf-8")
++    assert isinstance(plan_path, Path)
+     if commit:
+-        subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
++        meta_path = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++        subprocess.run(
++            ["git", "add", str(plan_path), str(meta_path)], cwd=repo, check=True
++        )
+         subprocess.run(
+             ["git", "commit", "-qm", f"add plan {id6}"], cwd=repo, check=True
+         )
+diff --git a/tests/test_question_parking.py b/tests/test_question_parking.py
+index eee7e9bdf..79f36028d 100644
+--- a/tests/test_question_parking.py
++++ b/tests/test_question_parking.py
+@@ -53,6 +53,7 @@ from agent_workflows import (
+     runner_shared,
+     runner_shutdown,
+ )
++from agent_workflows.migrations import chain as _chain
+ from tests import support
+ from tests.record_builder import RecordBuilder, assert_no_field
+ from tests.support import coordinator_role
+@@ -69,6 +70,7 @@ def _create_test_repo(root: Path) -> Path:
+     )
+     subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True)
+ 
++    _chain.write_metadata_schema(repo, 2)
+     (repo / ".gitignore").write_text(
+         ".aw/state/\n.aw/worktrees/\n.aw/runs/\n.aw/records/runs/\n", encoding="utf-8"
+     )
+@@ -110,27 +112,28 @@ def _create_plan_file(
+     plan_path = plans_dir / f"20261017-{setid}-{order:02d}-{id6}-plan.ipd.md"
+ 
+     dep_str = ", ".join(dependencies) if dependencies else "none"
+-    content = str(
+-        RecordBuilder().plan(
+-            title=f"Test Plan {id6}",
+-            when="2026-10-17",
+-            plan_role="child",
+-            scope_paths="README.md",
+-            status=status,
+-            set=setid,
+-            order=order,
+-            author="test",
+-            priority=priority,
+-            work_kind=work_kind,
+-            id6=id6,
+-            item_dependencies=dep_str,
+-            history=[f"- 2026-10-17 {status} (test): created."],
+-            text_only=True,
+-        )
++    plan_path = RecordBuilder(repo).plan(
++        title=f"Test Plan {id6}",
++        when="2026-10-17",
++        plan_role="child",
++        scope_paths="README.md",
++        status=status,
++        set=setid,
++        order=order,
++        slug="plan",
++        author="test",
++        priority=priority,
++        work_kind=work_kind,
++        id6=id6,
++        item_dependencies=dep_str,
++        history=[f"- 2026-10-17 {status} (test): created."],
+     )
+-    plan_path.write_text(content, encoding="utf-8")
++    assert isinstance(plan_path, Path)
+     if commit:
+-        subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
++        meta_path = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++        subprocess.run(
++            ["git", "add", str(plan_path), str(meta_path)], cwd=repo, check=True
++        )
+         subprocess.run(
+             ["git", "commit", "-qm", f"add plan {id6}"], cwd=repo, check=True
+         )
+@@ -263,36 +266,68 @@ try:
+             if not pf.is_absolute():
+                 pf = Path.cwd() / pf
+             if pf.is_file():
+-                t = pf.read_text(encoding="utf-8")
+-                t = t.replace("- Status: to-review", "- Status: reviewed\n- Readiness: go-pending-approval")
+-                if "## Workflow history\n" in t:
+-                    t = t.replace(
+-                        "## Workflow history\n",
+-                        f"## Workflow history\n- 2026-10-17 /plan-review (test): {data.get('verdict')}; no defects.\n",
+-                        1,
+-                    )
+-                else:
+-                    t += f"\n## Workflow history\n- 2026-10-17 /plan-review (test): {data.get('verdict')}; no defects.\n"
+-                pf.write_text(t, encoding="utf-8")
++                meta_file = Path(".aw/records/meta") / f"{id6}.jsonl"
+                 rev_dir = Path(".aw/records/reviews")
+                 rev_dir.mkdir(parents=True, exist_ok=True)
+                 rev_file = rev_dir / f"20261017-revq-{pos:02d}-{id6}-plan.review.md"
+-                rev_file.write_text(
+-                    f"# Review findings: ipd {id6}\n\n"
+-                    f"- Subject-Id: {id6}\n"
+-                    f"- Subject-Type: ipd\n"
+-                    f"- Reviewed-At: 2026-10-17\n"
+-                    f"- Reviewer: test-reviewer\n"
+-                    f"- Verdict: {data.get('verdict')}\n\n"
+-                    "## Round 1\n\n"
+-                    "### Findings\n\n"
+-                    "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+-                    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
+-                    encoding="utf-8",
+-                )
+-                if item_cfg and isinstance(item_cfg, dict) and item_cfg.get("commit_plan_edit"):
+-                    subprocess.run(["git", "add", str(pf), str(rev_file)], check=True)
+-                    subprocess.run(["git", "commit", "-qm", f"review {id6} update plan"], check=True)
++                if meta_file.is_file():
++                    from agent_workflows import artifact_meta as _am
++                    _ctx = _am.legacy_context(Path.cwd())
++                    _st = _am.read(id6, project_context=_ctx)
++                    _evs = []
++                    if _st.status != "reviewed":
++                        _evs.append({"op": "transition", "from": _st.status, "to": "reviewed"})
++                    _evs.append({
++                        "op": "review",
++                        "review_kind": "gate",
++                        "round": 1,
++                        "readiness": "go-pending-approval",
++                        "verdict": data.get("verdict"),
++                        "reviewer": "test-reviewer",
++                        "review_ref": rev_file.as_posix(),
++                    })
++                    _am.append(id6, _evs, project_context=_ctx, actor={"tool": "test-reviewer"})
++                    _mirror = _am.render_review_mirror(id6, "ipd")
++                    rev_file.write_text(
++                        _mirror
++                        + f"# Review findings: ipd {id6}\n\n"
++                        "## Round 1\n\n"
++                        "### Findings\n\n"
++                        "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
++                        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
++                        encoding="utf-8",
++                    )
++                    if item_cfg and isinstance(item_cfg, dict) and item_cfg.get("commit_plan_edit"):
++                        subprocess.run(["git", "add", str(pf), str(meta_file), str(rev_file)], check=True)
++                        subprocess.run(["git", "commit", "-qm", f"review {id6} update plan"], check=True)
++                else:
++                    t = pf.read_text(encoding="utf-8")
++                    t = t.replace("- Status: to-review", "- Status: reviewed\n- Readiness: go-pending-approval")
++                    if "## Workflow history\n" in t:
++                        t = t.replace(
++                            "## Workflow history\n",
++                            f"## Workflow history\n- 2026-10-17 /plan-review (test): {data.get('verdict')}; no defects.\n",
++                            1,
++                        )
++                    else:
++                        t += f"\n## Workflow history\n- 2026-10-17 /plan-review (test): {data.get('verdict')}; no defects.\n"
++                    pf.write_text(t, encoding="utf-8")
++                    rev_file.write_text(
++                        f"# Review findings: ipd {id6}\n\n"
++                        f"- Subject-Id: {id6}\n"
++                        f"- Subject-Type: ipd\n"
++                        f"- Reviewed-At: 2026-10-17\n"
++                        f"- Reviewer: test-reviewer\n"
++                        f"- Verdict: {data.get('verdict')}\n\n"
++                        "## Round 1\n\n"
++                        "### Findings\n\n"
++                        "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
++                        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n",
++                        encoding="utf-8",
++                    )
++                    if item_cfg and isinstance(item_cfg, dict) and item_cfg.get("commit_plan_edit"):
++                        subprocess.run(["git", "add", str(pf), str(rev_file)], check=True)
++                        subprocess.run(["git", "commit", "-qm", f"review {id6} update plan"], check=True)
+ except Exception:
+     pass
+ 
+diff --git a/tests/test_question_preflight.py b/tests/test_question_preflight.py
+index b7ec84a13..0ae2b3f4f 100644
+--- a/tests/test_question_preflight.py
++++ b/tests/test_question_preflight.py
+@@ -56,6 +56,7 @@ from agent_workflows import (
+     question_inbox,
+     runner_shared,
+ )
++from agent_workflows.migrations import chain as _chain
+ from tests.record_builder import RecordBuilder
+ 
+ 
+@@ -70,6 +71,7 @@ def _create_test_repo(root: Path) -> Path:
+     )
+     subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True)
+ 
++    _chain.write_metadata_schema(repo, 2)
+     (repo / ".gitignore").write_text(
+         ".aw/state/\n.aw/worktrees/\n.aw/runs/\n.aw/records/runs/\n", encoding="utf-8"
+     )
+@@ -122,24 +124,27 @@ def _create_plan_with_oqs(
+             f"{rat_line}"
+         )
+ 
+-    oq_section = "## Open questions\n\n" + "\n\n".join(oq_blocks) if oq_blocks else ""
+-
+-    content = RecordBuilder().plan(
++    plan_path = RecordBuilder(repo).plan(
+         title=f"Test Plan {id6}",
++        when="2026-10-17",
+         plan_role="child",
+         status=status,
+         set=setid,
+         order=order,
+         id6=id6,
++        slug="plan",
+         priority="medium",
+         work_kind="feature",
+         scope_paths="README.md",
+-        body=f"## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Perform task\n- [ ] V-01 Verify task\n\n{oq_section}",
+-        text_only=True,
++        body="## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Perform task\n- [ ] V-01 Verify task",
++        open_questions="\n\n".join(oq_blocks) if oq_blocks else None,
+     )
+-    plan_path.write_text(content, encoding="utf-8")
++    assert isinstance(plan_path, Path)
+     if commit:
+-        subprocess.run(["git", "add", str(plan_path)], cwd=repo, check=True)
++        meta_path = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
++        subprocess.run(
++            ["git", "add", str(plan_path), str(meta_path)], cwd=repo, check=True
++        )
+         subprocess.run(
+             ["git", "commit", "-qm", f"add plan {id6}"], cwd=repo, check=True
+         )
+diff --git a/tests/test_question_visibility.py b/tests/test_question_visibility.py
+index 9987acfc6..854bf7257 100644
+--- a/tests/test_question_visibility.py
++++ b/tests/test_question_visibility.py
+@@ -388,10 +388,7 @@ class TestAttentionQuestionVisibility(unittest.TestCase):
+     def setUp(self) -> None:
+         self.tmp_dir = tempfile.TemporaryDirectory()
+         self.repo_root = init_repo(Path(self.tmp_dir.name))
+-        self.plan_dir = self.repo_root / ".aw" / "records" / "plans" / "pending"
+-        self.plan_dir.mkdir(parents=True, exist_ok=True)
+-        self.plan_file = self.plan_dir / "20261017-qchan-01-y1vjzp-test.ipd.md"
+-        self.initial_plan_content = RecordBuilder().plan(
++        self.plan_file = RecordBuilder(self.repo_root).plan(
+             title="test plan",
+             when="2026-10-17",
+             plan_role="child",
+@@ -402,10 +399,11 @@ class TestAttentionQuestionVisibility(unittest.TestCase):
+             set="qchan",
+             order=1,
+             id6="y1vjzp",
++            slug="test",
+             body="## Body\nTest",
+-            text_only=True,
+         )
+-        self.plan_file.write_text(self.initial_plan_content, encoding="utf-8")
++        assert isinstance(self.plan_file, Path)
++        self.initial_plan_content = self.plan_file.read_text(encoding="utf-8")
+ 
+         self.runs_dir = self.repo_root / ".aw" / "records" / "runs"
+         self.run_id = "run-20261017T220000Z-100"
+diff --git a/tests/test_read_verb_zero_match_refusal.py b/tests/test_read_verb_zero_match_refusal.py
+index 5532791d6..2f745c858 100644
+--- a/tests/test_read_verb_zero_match_refusal.py
++++ b/tests/test_read_verb_zero_match_refusal.py
+@@ -24,71 +24,67 @@ class ReadVerbZeroMatchRefusalTests(unittest.TestCase):
+     def setUp(self) -> None:
+         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_zero_match_")
+         self.repo_root = Path(self.temp_dir)
++        builder = RecordBuilder(self.repo_root)
+ 
+         # Plans
+-        plans_dir = self.repo_root / ".aw" / "records" / "plans" / "pending"
+-        plans_dir.mkdir(parents=True, exist_ok=True)
+-        self.p1_path = plans_dir / "20261012-test-01-p10001-plan-one.ipd.md"
+-        self.p1_content = RecordBuilder().plan(
++        self.p1_path = builder.plan(
+             title="Plan One",
+             id6="p10001",
++            when="2026-10-12",
+             status="to-review",
+             readiness="no-go",
+             set="test",
+             order=1,
++            slug="plan-one",
+             from_backlog="b10001",
+             open_questions="None",
+-            text_only=True,
+         )
+-        self.p1_path.write_text(self.p1_content, encoding="utf-8")
++        assert isinstance(self.p1_path, Path)
++        self.p1_content = self.p1_path.read_text(encoding="utf-8")
+ 
+-        self.p2_path = plans_dir / "20261012-test-02-p20002-plan-two.ipd.md"
+-        self.p2_content = RecordBuilder().plan(
++        self.p2_path = builder.plan(
+             title="Plan Two",
+             id6="p20002",
++            when="2026-10-12",
+             status="to-review",
+             set="test",
+             order=2,
++            slug="plan-two",
+             open_questions="None",
+-            text_only=True,
+         )
+-        self.p2_path.write_text(self.p2_content, encoding="utf-8")
++        assert isinstance(self.p2_path, Path)
++        self.p2_content = self.p2_path.read_text(encoding="utf-8")
+ 
+         # Backlog
+-        backlog_dir = self.repo_root / ".aw" / "records" / "backlog" / "open"
+-        backlog_dir.mkdir(parents=True, exist_ok=True)
+-        (backlog_dir / "20261012-test-01-b10001-item.backlog.md").write_text(
+-            RecordBuilder().backlog(
+-                id6="b10001",
+-                status="open",
+-                set="test",
+-                order=1,
+-                summary="Item One",
+-                body="Content.\n",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        builder.backlog(
++            id6="b10001",
++            when="2026-10-12",
++            status="open",
++            set="test",
++            order=1,
++            slug="item",
++            summary="Item One",
++            body="Content.\n",
+         )
+-        (backlog_dir / "20261012-test-02-b20002-item.backlog.md").write_text(
+-            RecordBuilder().backlog(
+-                id6="b20002",
+-                status="open",
+-                set="test",
+-                order=2,
+-                summary="Item Two",
+-                body="Non-plan.\n",
+-                text_only=True,
+-            ),
+-            encoding="utf-8",
++        builder.backlog(
++            id6="b20002",
++            when="2026-10-12",
++            status="open",
++            set="test",
++            order=2,
++            slug="item",
++            summary="Item Two",
++            body="Non-plan.\n",
+         )
+ 
+         # Reviews
+-        reviews_dir = self.repo_root / ".aw" / "records" / "reviews"
+-        reviews_dir.mkdir(parents=True, exist_ok=True)
+-        self.r1_path = reviews_dir / "20261012-test-01-p10001-plan-one.review.md"
+-        self.r1_content = RecordBuilder().review(
++        self.r1_path = builder.review(
+             "p10001",
+             subject_type="ipd",
++            when="2026-10-12",
++            set="test",
++            order=1,
++            slug="plan-one",
+             reviewed_at="2026-10-12",
+             reviewer="test-agent",
+             verdict="APPROVE",
+@@ -115,9 +111,9 @@ class ReadVerbZeroMatchRefusalTests(unittest.TestCase):
+                     ],
+                 }
+             ],
+-            text_only=True,
+         )
+-        self.r1_path.write_text(self.r1_content, encoding="utf-8")
++        assert isinstance(self.r1_path, Path)
++        self.r1_content = self.r1_path.read_text(encoding="utf-8")
+ 
+         # History sidecar
+         history_file = self.repo_root / ".aw" / "records" / "history.jsonl"
 diff --git a/tests/test_readers_attention.py b/tests/test_readers_attention.py
 index 96c2f735e..89d0811be 100644
 --- a/tests/test_readers_attention.py
@@ -91067,6 +94607,236 @@ index 0f02a3ff0..31df2b10a 100644
 -    assert rc_sel == 0
 -    assert multi_rel in out_sel.splitlines()
 -    assert selectors._read_status(multi_text) == "executed"
+diff --git a/tests/test_readiness_absence_invariant.py b/tests/test_readiness_absence_invariant.py
+index 17a353928..24dad8094 100644
+--- a/tests/test_readiness_absence_invariant.py
++++ b/tests/test_readiness_absence_invariant.py
+@@ -24,6 +24,7 @@ from typing import List, Optional
+ 
+ import pytest
+ 
++from agent_workflows import artifact_meta as _meta
+ from agent_workflows import ipd_lint, plan_readiness
+ from tests.record_builder import RecordBuilder
+ 
+@@ -170,28 +171,126 @@ def test_corpus_partition_pre_review_plans_lack_readiness_field():
+     )
+ 
+ 
+-def test_linter_refuses_backfilled_readiness_field_with_m107():
+-    """Property 2: lint_text yields a blocking IPD-M107 diagnostic upon simulated backfill."""
+-    subject_name, orig_text = get_field_absent_pending_plan_fixture()
+-    res_orig = ipd_lint.lint_text(orig_text, checkpoint="author", directory="pending")
++def _build_field_absent_plan_on_disk(
++    repo: Path,
++    *,
++    id6: str = "abc123",
++    status: str = "to-review",
++    readiness: Optional[str] = None,
++    history: Optional[List[str]] = None,
++    raw_fields: Optional[dict] = None,
++) -> Path:
++    eff_raw = {"Concern": "sample.", "Scope": "sample."}
++    if raw_fields:
++        eff_raw.update(raw_fields)
++    built = RecordBuilder(repo).plan(
++        title="sample (Set x, Order 1)",
++        when="2026-08-03",
++        plan_role="child",
++        status=status,
++        readiness=readiness,
++        work_kind="chore",
++        priority="medium",
++        set="x",
++        order=1,
++        slug="sample",
++        highest_e_allocated="01",
++        author="tester",
++        id6=id6,
++        history=history
++        if history is not None
++        else ["- 2026-08-03 to-review (tester): created."],
++        open_questions=(
++            "### OQ-01: a question\n\n"
++            "- Blocking: no\n"
++            "- Status: open\n"
++            "- Owner: none\n"
++            "- Resolution or deferral rationale: n/a"
++        ),
++        body="""## Goal
++
++Sample goal.
++
++## Detailed Implementation Checklist (TODO)
++
++Execution-state rule: mark performed only after doing it.
++
++### Task group 1: t
++
++- [ ] E-01 do a thing.
++  - Depends on: none
++  - Expected outcome: the thing exists.
++  - Execution state: pending
++
++## Project conventions discovered (Step 0)
++
++- x
++
++## Findings
++
++- x
++
++## Proposed changes (ordered, validatable)
++
++- x
++
++## Deferred / out of scope (with reason)
++
++- x
++
++## Scope check
++
++- x
++
++## Required tests / validation
++
++- x
++
++## Spec / documentation sync
++
++- x
++
++## Open questions
++
++## Validation and cross-check (verify before reporting done)
++
++Validation-state rule: inspect evidence separately.
++
++- [ ] V-01 validates E-01
++  - Required evidence: the thing is present at path X.
++  - Observed evidence:
++  - Result: pending
++
++## Approval and execution gate
++
++- Size assessment: standard
++- Cohesion rationale: not required
++
++Gate prose.""",
++        raw_fields=eff_raw,
++    )
++    assert isinstance(built, Path)
++    return built
++
++
++def test_linter_refuses_backfilled_readiness_field_with_m107(tmp_path: Path):
++    """Property 2: lint_file yields a blocking IPD-M107 diagnostic upon simulated backfill."""
++    p_orig = _build_field_absent_plan_on_disk(tmp_path / "orig", id6="abc123")
++    res_orig = ipd_lint.lint_file(p_orig, checkpoint="author")
+     assert res_orig.disposition == "conforming", (
+-        f"Expected unmodified subject {subject_name} to be conforming, got {res_orig.disposition}: "
++        f"Expected unmodified subject {p_orig.name} to be conforming, got {res_orig.disposition}: "
+         f"{[d.code for d in res_orig.diagnostics]}"
+     )
+     assert not any(
+         d.code == ipd_lint.C_READINESS_UNATTESTED for d in res_orig.diagnostics
+     )
+ 
+-    backfilled_text = re.sub(
+-        r"(^-\s*Status:\s*.*$)",
+-        r"\1\n- Readiness: go-pending-approval",
+-        orig_text,
+-        count=1,
+-        flags=re.MULTILINE,
+-    )
+-    res_backfilled = ipd_lint.lint_text(
+-        backfilled_text, checkpoint="author", directory="pending"
++    p_backfilled = _build_field_absent_plan_on_disk(
++        tmp_path / "backfilled",
++        id6="abc124",
++        raw_fields={"Readiness": "go-pending-approval"},
+     )
++    res_backfilled = ipd_lint.lint_file(p_backfilled, checkpoint="author")
+     assert (
+         res_backfilled.disposition == "error"
+     ), f"Expected backfilled text to produce error disposition, got {res_backfilled.disposition}"
+@@ -208,35 +307,35 @@ def test_linter_refuses_backfilled_readiness_field_with_m107():
+ 
+ def test_auto_approve_predicate_refuses_backfill_and_exercises_fallback(tmp_path: Path):
+     """Property 3: is_plan_review_approved returns False before/after backfill, and True with approving review history."""
+-    # tmp_path is required because is_plan_review_approved takes a Path rather than text.
+-    _subject_name, orig_text = get_field_absent_pending_plan_fixture()
+-
+     # 1. Unmodified field-absent plan -> False
+-    f_orig = tmp_path / "orig.ipd.md"
+-    f_orig.write_text(orig_text, encoding="utf-8")
++    f_orig = _build_field_absent_plan_on_disk(tmp_path / "orig", id6="abc123")
+     assert plan_readiness.is_plan_review_approved(f_orig) is False
+ 
+     # 2. Simulated backfill without review record in history -> False
+-    backfilled_text = re.sub(
+-        r"(^-\s*Status:\s*.*$)",
+-        r"\1\n- Readiness: go-pending-approval",
+-        orig_text,
+-        count=1,
+-        flags=re.MULTILINE,
++    f_backfill = _build_field_absent_plan_on_disk(
++        tmp_path / "backfill",
++        id6="abc124",
++        raw_fields={"Readiness": "go-pending-approval"},
+     )
+-    f_backfill = tmp_path / "backfill.ipd.md"
+-    f_backfill.write_text(backfilled_text, encoding="utf-8")
+     assert plan_readiness.is_plan_review_approved(f_backfill) is False
+ 
+     # 3. Field-absent plan with approving review record in history -> True (fallback arm)
+-    history_approved_text = re.sub(
+-        r"(## Workflow history\s*\n)",
+-        r"\1- 2026-09-29 reviewed (reviewer): /plan-review: APPROVE WITH REVISIONS APPLIED\n",
+-        orig_text,
+-        count=1,
++    repo_hist = tmp_path / "hist"
++    f_history = _build_field_absent_plan_on_disk(repo_hist, id6="abc125")
++    _meta.append(
++        "abc125",
++        [
++            {
++                "op": "review",
++                "review_kind": "gate",
++                "round": 1,
++                "verdict": "APPROVE WITH REVISIONS APPLIED",
++                "reviewer": "reviewer",
++            }
++        ],
++        project_context=_meta.legacy_context(repo_hist),
++        actor={"tool": "reviewer"},
+     )
+-    f_history = tmp_path / "history_approved.ipd.md"
+-    f_history.write_text(history_approved_text, encoding="utf-8")
+     assert plan_readiness.is_plan_review_approved(f_history) is True
+ 
+ 
+@@ -308,18 +407,15 @@ def test_fallback_arm_forgery_shapes_and_surviving_fallback(
+     expected: bool,
+ ):
+     """Pin the four forgery shapes as False and genuine review shapes as True under is_plan_review_approved."""
+-    plan_text = RecordBuilder().plan(
++    plan_file = RecordBuilder(tmp_path).plan(
+         id6="tst001",
+         title="Test Plan",
+         status="reviewed",
+         readiness=readiness_field,
+         history=history_records,
+         body="## Goal\n\nTest goal.",
+-        text_only=True,
+     )
+-    assert isinstance(plan_text, str)
+-    plan_file = tmp_path / "plan.ipd.md"
+-    plan_file.write_text(plan_text, encoding="utf-8")
++    assert isinstance(plan_file, Path)
+     actual = plan_readiness.is_plan_review_approved(plan_file)
+     assert actual is expected, f"Shape '{shape_name}' expected {expected}, got {actual}"
+ 
 diff --git a/tests/test_record_builder.py b/tests/test_record_builder.py
 index 174108522..62ffdd90a 100644
 --- a/tests/test_record_builder.py
