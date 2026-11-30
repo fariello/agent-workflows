@@ -226,7 +226,7 @@ index f3e75abc5..68c3b0666 100644
  
      THE MARKDOWN HARD-LINE-BREAK TRADEOFF IS DELIBERATE AND OWNED HERE. A per-line rstrip destroys
 diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
-index 0a9f6e65f..9e9df7ecc 100644
+index 0a9f6e65f..a507e15cf 100644
 --- a/agent_workflows/artifact_meta.py
 +++ b/agent_workflows/artifact_meta.py
 @@ -26,12 +26,10 @@ import subprocess
@@ -2085,12 +2085,15 @@ index 0a9f6e65f..9e9df7ecc 100644
  @dataclasses.dataclass
  class WritePreview:
      """What a write WOULD do: the rendered text, its destination and whether anything changes."""
-@@ -7200,25 +6378,9 @@ class WritePreview:
+@@ -7200,29 +6378,13 @@ class WritePreview:
      source: Path
      changed: bool
      events: List[Dict[str, Any]]
--
--
++    #: The replayed post-write :class:`State` of a dry run (fields included), for judges that read
++    #: field values: after the cutover the file carries only the in-file mirror.
++    state: Any = None
+ 
+ 
 -@dataclasses.dataclass(frozen=True)
 -class LegacyTarget:
 -    """A path-keyed write target (2xwb9b OQ-03): the record's file, its type and optional id6.
@@ -2108,13 +2111,21 @@ index 0a9f6e65f..9e9df7ecc 100644
 -        if self.id6:
 -            return self.id6
 -        return "path-" + hashlib.sha256(str(self.path).encode("utf-8")).hexdigest()[:12]
-+    #: The replayed post-write :class:`State` of a dry run (fields included), for judges that read
-+    #: field values: after the cutover the file carries only the in-file mirror.
-+    state: Any = None
- 
- 
- #: `status_set` plural record types -> registry types (walkthroughs/roadmaps/other have no registry
-@@ -7235,86 +6397,10 @@ _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
+-
+-
+-#: `status_set` plural record types -> registry types (walkthroughs/roadmaps/other have no registry
+-#: entry; they are written without field validation, exactly as the setter wrote them before).
++#: `status_set` plural record types -> registry types (only unmapped `other` has no registry
++#: entry; it is written without field validation, exactly as the setter wrote it before).
+ _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
+     "plans": "ipd",
+     "specs": "spec",
+@@ -7231,90 +6393,15 @@ _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
+     "releases": "release",
+     "prompts": "prompt",
+     "walkthroughs": "walkthrough",
++    "roadmaps": "roadmap",
+ }
  
  _TYPE_TO_PLURAL: Dict[str, str] = {v: k for k, v in _LEGACY_PLURAL_TO_TYPE.items()}
  
@@ -2201,7 +2212,15 @@ index 0a9f6e65f..9e9df7ecc 100644
  def metadata_region(text: str) -> str:
      """Return the leading METADATA REGION of a record: where it DECLARES its own identity."""
  
-@@ -7375,20 +6461,6 @@ def _normalize_legacy_types(
+@@ -7364,6 +6451,7 @@ def _normalize_legacy_types(
+             (".release.md", "releases"),
+             (".prompt.md", "prompts"),
+             (".walkthrough.md", "walkthroughs"),
++            (".roadmap.md", "roadmaps"),
+         )
+         for suf, plural in suffix_map:
+             if name.endswith(suf):
+@@ -7375,20 +6463,6 @@ def _normalize_legacy_types(
      return "ipd", "plans"
  
  
@@ -2222,7 +2241,7 @@ index 0a9f6e65f..9e9df7ecc 100644
  def legacy_context(repo_root: Union[str, Path]) -> Any:
      """The `project_context` a phase-B setter passes for ``repo_root``: the records root every record
      verb reads (`project_context.project_records_dir`) and the repository's own `.aw/state`.
-@@ -7444,10 +6516,6 @@ def _storage_format(records_root: Path, target: Any) -> str:
+@@ -7444,10 +6518,6 @@ def _storage_format(records_root: Path, target: Any) -> str:
      return "legacy"
  
  
@@ -2233,7 +2252,7 @@ index 0a9f6e65f..9e9df7ecc 100644
  def _check_owned_fields(
      record_type: str, events: List[Dict[str, Any]], from_status: Optional[str]
  ) -> None:
-@@ -7522,504 +6590,6 @@ def _check_owned_fields(
+@@ -7522,504 +6592,6 @@ def _check_owned_fields(
          )
  
  
@@ -2738,7 +2757,7 @@ index 0a9f6e65f..9e9df7ecc 100644
  def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]]:
      """Return `(prefix, fields_part, trailer_part, suffix)` for an `<!-- aw-prompt: ... -->` line."""
      m = re.match(r"^(<!--\s*aw-prompt:\s*)(.*?)(\s*-->)\s*$", first_line)
-@@ -8041,871 +6611,6 @@ def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]
+@@ -8041,871 +6613,6 @@ def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]
      return prefix, inner, "", suffix
  
  
@@ -3610,7 +3629,7 @@ index 0a9f6e65f..9e9df7ecc 100644
  def validate_actor_string(
      field_name: str,
      value: str,
-@@ -8921,143 +6626,6 @@ def validate_actor_string(
+@@ -8921,143 +6628,6 @@ def validate_actor_string(
      return resolved_ruleset
  
  
@@ -3754,7 +3773,7 @@ index 0a9f6e65f..9e9df7ecc 100644
  def _git_target_root(path: Path, repo_root: Path) -> Path:
      """The git root a move is staged in: the companion records repository when it owns the record."""
      owner = _proj_ctx.record_owner_root(path)
-@@ -9071,202 +6639,28 @@ def _git_target_root(path: Path, repo_root: Path) -> Path:
+@@ -9071,202 +6641,28 @@ def _git_target_root(path: Path, repo_root: Path) -> Path:
      return repo_root
  
  
@@ -3974,7 +3993,7 @@ index 0a9f6e65f..9e9df7ecc 100644
      events: List[Dict[str, Any]],
      *,
      expect_seq: Optional[int] = None,
-@@ -9278,64 +6672,14 @@ def append(
+@@ -9278,64 +6674,14 @@ def append(
      overrides: Optional[List[str]] = None,
      migration_import: bool = False,
      _from_create: bool = False,
@@ -4047,7 +4066,7 @@ index 0a9f6e65f..9e9df7ecc 100644
      validate_id6(id6)
      ctx = project_context or _proj_ctx.resolve_project_context()
      records_root = Path(ctx.logical_roots["records"])
-@@ -9363,6 +6707,11 @@ def append(
+@@ -9363,6 +6709,11 @@ def append(
              if existing_lines:
                  last_ev = decode_line(existing_lines[-1])
                  current_seq = last_ev["seq"]
@@ -4059,7 +4078,7 @@ index 0a9f6e65f..9e9df7ecc 100644
  
          if expect_seq is not None and current_seq != expect_seq:
              raise ValueError(
-@@ -9419,10 +6768,46 @@ def append(
+@@ -9419,10 +6770,46 @@ def append(
              records_root=records_root,
              migration_import=migration_import,
          )
@@ -4107,7 +4126,7 @@ index 0a9f6e65f..9e9df7ecc 100644
  
          # Step 1: Write log via temp file, fsync, os.replace (THE COMMIT POINT)
          log_content = "".join(all_lines)
-@@ -9433,17 +6818,30 @@ def append(
+@@ -9433,17 +6820,30 @@ def append(
  
          # After step 1: Change is recorded. Subsequent steps are best effort/recovery
          try:
@@ -4148,7 +4167,7 @@ index 0a9f6e65f..9e9df7ecc 100644
  
              # Step 4: Cache update
              conn = open_cache(records_root, state_root)
-@@ -9464,7 +6862,12 @@ def append(
+@@ -9464,7 +6864,12 @@ def append(
              finally:
                  conn.close()
  
@@ -4162,7 +4181,7 @@ index 0a9f6e65f..9e9df7ecc 100644
  
          except Exception as step_exc:
              return {
-@@ -9483,70 +6886,17 @@ def create(
+@@ -9483,70 +6888,17 @@ def create(
      dry_run: bool = False,
      project_context: Any = None,
      actor: Optional[Dict[str, Any]] = None,
@@ -4242,7 +4261,7 @@ index 0a9f6e65f..9e9df7ecc 100644
      ctx = project_context or _proj_ctx.resolve_project_context()
      records_root = Path(ctx.logical_roots["records"])
      state_root = Path(ctx.logical_roots["state"])
-@@ -9564,6 +6914,35 @@ def create(
+@@ -9564,6 +6916,35 @@ def create(
              )
          except (OSError, ValueError):
              pass
@@ -4278,7 +4297,7 @@ index 0a9f6e65f..9e9df7ecc 100644
  
      # Retain operation journal before step 1
      j_dir = _journal_dir(state_root)
-@@ -9578,35 +6957,29 @@ def create(
+@@ -9578,35 +6959,29 @@ def create(
      j_file.write_text(json.dumps(journal_data, indent=2), encoding="utf-8")
  
      try:
