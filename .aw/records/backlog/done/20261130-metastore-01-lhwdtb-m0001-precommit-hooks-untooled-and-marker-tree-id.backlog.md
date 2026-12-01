@@ -1,5 +1,5 @@
 - Id: lhwdtb
-- Status: graduated
+- Status: done
 - Graduated-To: metastore
 - Set: metastore
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-01 done (aw backlog): closed by aw agy run: IPD 3xpxrk executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261130-metastore-345-3xpxrk-honor-m0001-marker-in-status-untooled-gate-preserve-file-mod.ipd.md); evidence .aw/records/plans/executed/20261130-metastore-345-3xpxrk-honor-m0001-marker-in-status-untooled-gate-preserve-file-mod.ipd.md
 - 2026-12-01 graduated (aw set): Graduated to metastore Order 345 (3xpxrk)
 - 2026-12-01 created (aw backlog): Make ipd-status-untooled-gate honor m0001 terminal_commit_marker, format metastore-code.cutover.patch so mutating hooks do not invalidate tree_id, and preserve file modes on rollback
 
