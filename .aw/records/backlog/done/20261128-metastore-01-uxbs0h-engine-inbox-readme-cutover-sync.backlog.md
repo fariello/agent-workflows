@@ -1,7 +1,6 @@
 - Id: uxbs0h
-- Status: blocked
-- Gate-Kind: artifact
-- Gate-Ref: m5z8h9
+- Status: done
+- Close-Evidence: .aw/records/plans/executed/20261128-metastore-330-m5z8h9-fix-cutover-cli-check-json-error-path-engine-inbox-readme-sy.ipd.md
 - Set: metastore
 - Work-Kind: bug
 - Priority: high
@@ -12,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-01 done (aw set): Resolved and verified by executed plan m5z8h9 (Order 330)
 - 2026-11-28 blocked (aw set): Fixed by Order 330 (m5z8h9) authored in goesob E-05 (research 6wh98r)
 - 2026-11-28 created (aw backlog): Sync agent_workflows/engine.py embedded inbox README with metastore-docs.cutover.patch .aw/inbox/README.md
 

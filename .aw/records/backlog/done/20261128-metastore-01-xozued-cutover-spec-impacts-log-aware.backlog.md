@@ -1,7 +1,6 @@
 - Id: xozued
-- Status: blocked
-- Gate-Kind: artifact
-- Gate-Ref: 0lt393
+- Status: done
+- Close-Evidence: .aw/records/plans/executed/20261128-metastore-325-0lt393-fix-cutover-code-patch-defects-in-artifact-meta-runner-share.ipd.md
 - Set: metastore
 - Work-Kind: bug
 - Priority: high
@@ -12,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-01 done (aw set): Resolved and verified by executed plan 0lt393 (Order 325)
 - 2026-11-28 blocked (aw set): Covered by Order 325 child plan 0lt393 (single-valued From-Backlog carries ysg51c).
 - 2026-11-28 created (aw backlog): Make agent_workflows/runner_shared.py::spec_impacts_for_queue read scope_paths from artifact_meta logs in the metastore cutover code patch
 
