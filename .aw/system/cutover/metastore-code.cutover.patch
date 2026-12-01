@@ -226,7 +226,7 @@ index f3e75abc5..68c3b0666 100644
  
      THE MARKDOWN HARD-LINE-BREAK TRADEOFF IS DELIBERATE AND OWNED HERE. A per-line rstrip destroys
 diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
-index 0a9f6e65f..6de1f7021 100644
+index 0a9f6e65f..89abb36a4 100644
 --- a/agent_workflows/artifact_meta.py
 +++ b/agent_workflows/artifact_meta.py
 @@ -26,12 +26,10 @@ import subprocess
@@ -339,7 +339,107 @@ index 0a9f6e65f..6de1f7021 100644
  
      # graduation_targets
      grad_to = parse_graduated_to(current_fields.get("graduated_to"))
-@@ -2116,9 +2140,12 @@ def parse_walkthrough_mirror(text: str) -> Dict[str, Any]:
+@@ -2007,6 +2031,49 @@ def render_review_mirror(
+     return "\n".join(fm_lines) + "\n" + banner
+ 
+ 
++_META_BULLET_LINE_RE = re.compile(r"^- [A-Za-z][A-Za-z0-9 _/-]*:(?:\s.*)?$")
++_HEADING_H2_PLUS_RE = re.compile(r"^#{2,}\s")
++DEFAULT_META_LOG_DIRS: Tuple[str, ...] = (".aw/records/meta", ".agents/meta")
++
++
++def meta_log_id6_from_path(
++    rel_path: str, *, extra_meta_dirs: Sequence[str] = ()
++) -> Optional[str]:
++    """Return the ``<id6>`` stem when ``rel_path`` is a direct child ``*.jsonl`` of a metadata log directory.
++
++    Recognizes ``.aw/records/meta`` and ``.agents/meta`` plus any caller-supplied
++    ``extra_meta_dirs`` (such as a custom ``project_records_dir`` layout), and rejects
++    nested subpaths.
++    """
++    norm = (rel_path or "").replace("\\", "/").removeprefix("./").rstrip("/")
++    if not norm.endswith(".jsonl"):
++        return None
++    if "/" in norm:
++        parent, filename = norm.rsplit("/", 1)
++    else:
++        parent, filename = "", norm
++    stem = filename[: -len(".jsonl")]
++    if not stem or "/" in stem:
++        return None
++    allowed = set(DEFAULT_META_LOG_DIRS)
++    for d in extra_meta_dirs:
++        d_norm = (d or "").replace("\\", "/").removeprefix("./").rstrip("/")
++        if d_norm == ".":
++            d_norm = ""
++        if d_norm:
++            allowed.add(d_norm)
++    if parent in allowed:
++        return stem
++    return None
++
++
++def is_meta_log_path(
++    rel_path: str, *, extra_meta_dirs: Sequence[str] = ()
++) -> bool:
++    """Return True when ``rel_path`` is a direct child ``*.jsonl`` of a metadata log directory."""
++    return meta_log_id6_from_path(rel_path, extra_meta_dirs=extra_meta_dirs) is not None
++
++
+ def _strip_leading_yaml_mirror(text: str) -> str:
+     """Strip a leading ``---`` front-matter block and any immediately following ``aw-managed`` banner."""
+     rest = text
+@@ -2020,6 +2087,49 @@ def _strip_leading_yaml_mirror(text: str) -> str:
+     return rest
+ 
+ 
++def strip_legacy_metadata_for_create(text: str, registry_type: str) -> str:
++    """Strip legacy metadata bullets or leading prompt comment so ``body`` holds clean prose."""
++    clean = (text or "").lstrip("\ufeff")
++    if registry_type == "prompt":
++        return _LEADING_PROMPT_COMMENT_LINE_RE.sub("", clean, count=1)
++    clean = _strip_leading_yaml_mirror(clean)
++    lines = clean.splitlines(keepends=True)
++    pre: List[str] = []
++    rest: List[str] = []
++    in_stripped_bullet = False
++    hit_h2 = False
++    for line in lines:
++        if hit_h2:
++            rest.append(line)
++            continue
++        stripped = line.rstrip("\r\n")
++        if _HEADING_H2_PLUS_RE.match(stripped):
++            hit_h2 = True
++            rest.append(line)
++            continue
++        if _META_BULLET_LINE_RE.match(stripped):
++            in_stripped_bullet = True
++            continue
++        if (
++            in_stripped_bullet
++            and (line.startswith(" ") or line.startswith("\t"))
++            and stripped.strip()
++        ):
++            continue
++        in_stripped_bullet = False
++        pre.append(line)
++    # Collapse excess blank lines left behind where the bullet block was removed.
++    collapsed: List[str] = []
++    prev_blank = False
++    for line in pre:
++        is_blank = not line.strip()
++        if is_blank and (not collapsed or prev_blank):
++            continue
++        collapsed.append(line)
++        prev_blank = is_blank
++    return "".join(collapsed + rest)
++
++
+ def apply_in_file_mirror(
+     text: str,
+     id6: str,
+@@ -2116,9 +2226,12 @@ def parse_walkthrough_mirror(text: str) -> Dict[str, Any]:
      return {"id": id_val, "status": None}
  
  
@@ -353,7 +453,7 @@ index 0a9f6e65f..6de1f7021 100644
      if not lines or lines[0].strip() != "---":
          raise ValueError("review must start with '---' front matter")
      closing_idx = -1
-@@ -2141,7 +2168,16 @@ def parse_review_mirror(text: str) -> Dict[str, Any]:
+@@ -2141,7 +2254,16 @@ def parse_review_mirror(text: str) -> Dict[str, Any]:
              raise ValueError(
                  f"mirror parse error: invalid review front matter line: {line!r}"
              )
@@ -371,7 +471,7 @@ index 0a9f6e65f..6de1f7021 100644
  
      if "subject" not in data or "subject_type" not in data:
          raise ValueError("review front matter requires 'subject' and 'subject_type'")
-@@ -2154,7 +2190,7 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
+@@ -2154,7 +2276,7 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
  
      <!-- aw-managed-prompt: id: <id> | status: <status> ... -->
      """
@@ -380,7 +480,7 @@ index 0a9f6e65f..6de1f7021 100644
      if not lines:
          raise ValueError("empty prompt file")
      m = _MANAGED_PROMPT_COMMENT_RE.match(lines[0].strip())
-@@ -2169,9 +2205,9 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
+@@ -2169,9 +2291,9 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
          if ":" in part:
              k, v = part.split(":", 1)
              k = k.strip()
@@ -393,7 +493,7 @@ index 0a9f6e65f..6de1f7021 100644
      if "id" not in result or "status" not in result:
          raise ValueError(f"managed prompt comment missing id or status: {lines[0]!r}")
      validate_id6(result["id"])
-@@ -2219,24 +2255,11 @@ def read_mirror_id6(text: str) -> Optional[str]:
+@@ -2219,24 +2341,11 @@ def read_mirror_id6(text: str) -> Optional[str]:
  
  LAYOUT_VERSION = "layout_v1"
  
@@ -423,7 +523,7 @@ index 0a9f6e65f..6de1f7021 100644
  
  # The 4.5a Table Set as listed in E-08: exactly 26 tables
  CACHE_TABLES_4_5A: Tuple[str, ...] = (
-@@ -2284,7 +2307,7 @@ def compute_schema_hash(
+@@ -2284,7 +2393,7 @@ def compute_schema_hash(
              field_items.append((f, fdef.value_type, fdef.ownership, vals))
          items.append((t, field_items))
      canon_bytes = json.dumps(
@@ -432,7 +532,7 @@ index 0a9f6e65f..6de1f7021 100644
          sort_keys=True,
      ).encode("utf-8")
      return hashlib.sha256(canon_bytes).hexdigest()
-@@ -2816,11 +2839,23 @@ PROMPT_METADATA_TRAILER: str = (
+@@ -2816,11 +2925,23 @@ PROMPT_METADATA_TRAILER: str = (
  _AW_PROMPT_OPEN_RE = re.compile(r"\A<!--\s*aw-prompt:")
  
  
@@ -458,7 +558,7 @@ index 0a9f6e65f..6de1f7021 100644
  
  
  def inject_prompt_metadata_id6(
-@@ -2829,10 +2864,10 @@ def inject_prompt_metadata_id6(
+@@ -2829,10 +2950,10 @@ def inject_prompt_metadata_id6(
      """Return ``text`` with ``Id:`` (and optionally ``Set:``) written into its metadata comment.
  
      Idempotent: a comment that already declares a valid ``Id:`` is returned unchanged.
@@ -472,7 +572,7 @@ index 0a9f6e65f..6de1f7021 100644
          return text
      lines = text.split("\n")
      first = lines[0]
-@@ -2867,10 +2902,10 @@ def update_prompt_metadata_status(text: str, status: str) -> str:
+@@ -2867,10 +2988,10 @@ def update_prompt_metadata_status(text: str, status: str) -> str:
      """Return ``text`` with ``Status: <status>`` updated or inserted in its metadata comment.
  
      Idempotent: if the comment already declares ``status``, returns ``text`` unchanged.
@@ -486,7 +586,7 @@ index 0a9f6e65f..6de1f7021 100644
          return text
      lines = text.split("\n")
      first = lines[0]
-@@ -2924,21 +2959,38 @@ def _parse_metadata_comment(first_line: str) -> Dict[str, str]:
+@@ -2924,21 +3045,38 @@ def _parse_metadata_comment(first_line: str) -> Dict[str, str]:
      """Key/value pairs of a prompt's leading ``<!-- aw-managed-prompt: ... -->`` or
      ``<!-- aw-prompt: ... -->`` metadata comment, or ``{}`` when ``first_line`` carries neither.
  
@@ -531,7 +631,7 @@ index 0a9f6e65f..6de1f7021 100644
      if split_aw is not None and split_aw[2]:
          inner = split_aw[1]
      else:
-@@ -3606,11 +3658,6 @@ def _parse_yaml_front_matter(text: str) -> Tuple[Dict[str, str], Optional[str]]:
+@@ -3606,11 +3744,6 @@ def _parse_yaml_front_matter(text: str) -> Tuple[Dict[str, str], Optional[str]]:
      return data, title
  
  
@@ -543,7 +643,7 @@ index 0a9f6e65f..6de1f7021 100644
  def stored_path(
      abs_path: Union[str, Path],
      records_root: Union[str, Path],
-@@ -3677,128 +3724,14 @@ def _scan_repo_root(ctx: Any, records_root: Path) -> Optional[Path]:
+@@ -3677,128 +3810,14 @@ def _scan_repo_root(ctx: Any, records_root: Path) -> Optional[Path]:
      return _proj_ctx.record_git_root(records_root)
  
  
@@ -674,7 +774,7 @@ index 0a9f6e65f..6de1f7021 100644
      if text is None:
          text = path.read_text(encoding="utf-8")
  
-@@ -3809,448 +3742,59 @@ def load_legacy_artifact(
+@@ -3809,448 +3828,59 @@ def load_legacy_artifact(
          else _scan_repo_root(None, records_root)
      )
      rel_path = stored_path(path, records_root, scan_repo)
@@ -1157,7 +1257,7 @@ index 0a9f6e65f..6de1f7021 100644
  
      review_file_row = {
          "path": rel_path,
-@@ -4260,6 +3804,13 @@ def load_legacy_review(
+@@ -4260,6 +3890,13 @@ def load_legacy_review(
          "parse_ok": parse_ok,
      }
  
@@ -1171,7 +1271,7 @@ index 0a9f6e65f..6de1f7021 100644
      # One row per round. Verdict, Reviewer, Reviewed-At on LAST round only (K5a)
      reviews_list: List[Dict[str, Any]] = []
      verdict_raw = bullets.get("Verdict")
-@@ -4322,109 +3873,7 @@ def _delete_artifact_projection(conn: sqlite3.Connection, id6: str) -> None:
+@@ -4322,109 +3959,7 @@ def _delete_artifact_projection(conn: sqlite3.Connection, id6: str) -> None:
      conn.execute("DELETE FROM gates WHERE id6 = ?", (id6,))
      conn.execute("DELETE FROM events WHERE id6 = ?", (id6,))
      conn.execute("DELETE FROM field_changes WHERE id6 = ?", (id6,))
@@ -1282,7 +1382,7 @@ index 0a9f6e65f..6de1f7021 100644
  
  
  def _load_sources(
-@@ -4454,54 +3903,6 @@ def _load_sources(
+@@ -4454,54 +3989,6 @@ def _load_sources(
          dig_i = hashlib.sha256(raw_b).hexdigest()
          pre_reads[p_s] = (st_i, dig_i, raw_b)
  
@@ -1337,7 +1437,7 @@ index 0a9f6e65f..6de1f7021 100644
      # Track (id6 <-> path) in memory across this batch so legacy loading does not run an
      # O(N^2) `SELECT id6 FROM artifacts WHERE path != ?` full table scan on every file.
      _art_id_by_path: Dict[str, str] = {}
-@@ -4602,10 +4003,19 @@ def _load_sources(
+@@ -4602,10 +4089,19 @@ def _load_sources(
                          (path_str,),
                      ).fetchone()
                      if rf is not None:
@@ -1360,7 +1460,7 @@ index 0a9f6e65f..6de1f7021 100644
                      conn.execute("DELETE FROM review_files WHERE path = ?", (path_str,))
                  continue
  
-@@ -4808,6 +4218,28 @@ def _load_sources(
+@@ -4808,6 +4304,28 @@ def _load_sources(
                                  fc["unset"],
                              ),
                          )
@@ -1389,7 +1489,7 @@ index 0a9f6e65f..6de1f7021 100644
  
                      conn.execute(
                          """INSERT OR REPLACE INTO files (
-@@ -4851,51 +4283,68 @@ def _load_sources(
+@@ -4851,51 +4369,68 @@ def _load_sources(
  
              elif role == "review":
                  try:
@@ -1486,7 +1586,7 @@ index 0a9f6e65f..6de1f7021 100644
                      conn.execute(
                          """INSERT OR REPLACE INTO files (
                              path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
-@@ -4929,124 +4378,45 @@ def _load_sources(
+@@ -4929,124 +4464,45 @@ def _load_sources(
                      )
  
              elif role in ("artifact", "walkthrough"):
@@ -1499,44 +1599,7 @@ index 0a9f6e65f..6de1f7021 100644
 -                        text=pre_bytes.decode("utf-8"),
 -                        repo_root=scan_repo,
 -                        extra_taken=other_ids,
-+                # Post-cutover (spec 4.3, 4.6): the `.md` file carries only the in-file mirror; its
-+                # `meta/<id6>.jsonl` log owns the projection. A file without a log is an orphan
-+                # error, recorded as an invalid row so `aw check meta` reports it.
-+                text_s = pre_bytes.decode("utf-8", errors="replace")
-+                file_id6 = read_mirror_id6(text_s) or id6
-+                load_error: Optional[str] = None
-+                if not file_id6:
-+                    load_error = "orphan: no in-file id mirror and no metadata log"
-+                elif not (records_root / "meta" / f"{file_id6}.jsonl").exists():
-+                    load_error = f"orphan: no metadata log meta/{file_id6}.jsonl"
-+                conn.execute(
-+                    """INSERT OR REPLACE INTO files (
-+                        path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
-+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-+                    (
-+                        path_str,
-+                        role,
-+                        file_id6,
-+                        st.st_size,
-+                        st.st_mtime_ns,
-+                        digest,
-+                        now_str,
-+                        load_error,
-+                    ),
-+                )
-+                if load_error is not None and file_id6:
-+                    conn.execute(
-+                        """INSERT OR IGNORE INTO artifacts (
-+                            id6, type, path, valid, defect, id_derived
-+                        ) VALUES (?, ?, ?, ?, ?, 0)""",
-+                        (
-+                            file_id6,
-+                            item.get("type") or "unknown",
-+                            path_str,
-+                            0,
-+                            load_error,
-+                        ),
-                     )
+-                    )
 -                    loaded_id6 = art_row["id6"]
 -                    loaded_derived = bool(art_row.get("id_derived"))
 -                    if not loaded_derived:
@@ -1623,12 +1686,43 @@ index 0a9f6e65f..6de1f7021 100644
 -                    )
 -                    _track_put(loaded_id6, path_str)
 -                except Exception as exc:
--                    conn.execute(
++                # Post-cutover (spec 4.3, 4.6): the `.md` file carries only the in-file mirror; its
++                # `meta/<id6>.jsonl` log owns the projection. A file without a log is an orphan
++                # error, recorded as an invalid row so `aw check meta` reports it.
++                text_s = pre_bytes.decode("utf-8", errors="replace")
++                file_id6 = read_mirror_id6(text_s) or id6
++                load_error: Optional[str] = None
++                if not file_id6:
++                    load_error = "orphan: no in-file id mirror and no metadata log"
++                elif not (records_root / "meta" / f"{file_id6}.jsonl").exists():
++                    load_error = f"orphan: no metadata log meta/{file_id6}.jsonl"
++                conn.execute(
++                    """INSERT OR REPLACE INTO files (
++                        path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
++                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
++                    (
++                        path_str,
++                        role,
++                        file_id6,
++                        st.st_size,
++                        st.st_mtime_ns,
++                        digest,
++                        now_str,
++                        load_error,
++                    ),
++                )
++                if load_error is not None and file_id6:
+                     conn.execute(
 -                        """INSERT OR REPLACE INTO files (
 -                            path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
 -                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
--                        (
--                            path_str,
++                        """INSERT OR IGNORE INTO artifacts (
++                            id6, type, path, valid, defect, id_derived
++                        ) VALUES (?, ?, ?, ?, ?, 0)""",
+                         (
++                            file_id6,
++                            item.get("type") or "unknown",
+                             path_str,
 -                            role,
 -                            id6,
 -                            st.st_size,
@@ -1636,8 +1730,10 @@ index 0a9f6e65f..6de1f7021 100644
 -                            digest,
 -                            now_str,
 -                            str(exc),
--                        ),
--                    )
++                            0,
++                            load_error,
+                         ),
+                     )
 -                    if id6:
 -                        conn.execute(
 -                            """INSERT OR REPLACE INTO artifacts (
@@ -1649,7 +1745,7 @@ index 0a9f6e65f..6de1f7021 100644
  
  
  def _require_schema(project_context: Any, records_root: Path) -> None:
-@@ -5072,6 +4442,8 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
+@@ -5072,6 +4528,8 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
      config_project = (
          physical.get("config_project") if isinstance(physical, dict) else None
      )
@@ -1658,7 +1754,7 @@ index 0a9f6e65f..6de1f7021 100644
      _chain.require_current_schema(
          repo,
          config_project=config_project,
-@@ -5082,8 +4454,14 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
+@@ -5082,8 +4540,14 @@ def _require_schema(project_context: Any, records_root: Path) -> None:
  def _detect_file_role(
      fname: str, *, is_meta: bool = False
  ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
@@ -1675,7 +1771,7 @@ index 0a9f6e65f..6de1f7021 100644
      if fname.endswith(".review.md"):
          return "review", None, None
      if fname.endswith(".walkthrough.md"):
-@@ -5102,7 +4480,7 @@ def _detect_file_role(
+@@ -5102,7 +4566,7 @@ def _detect_file_role(
  
  _FRESHNESS_EXCLUDED_DIRS: FrozenSet[str] = frozenset(
      _layout.TRAVERSAL_EXCLUSIONS
@@ -1684,7 +1780,7 @@ index 0a9f6e65f..6de1f7021 100644
  
  
  _RACY_MTIME_WINDOW_NS = 2_000_000_000
-@@ -5238,11 +4616,7 @@ def check_freshness(
+@@ -5238,11 +4702,7 @@ def check_freshness(
                      ):
                          subdirs.append((entry.path, f"{rel_prefix}{fname}"))
                      continue
@@ -1697,7 +1793,7 @@ index 0a9f6e65f..6de1f7021 100644
                      continue
                  rel_f = f"{rel_prefix}{fname}"
                  current_files_set.add(rel_f)
-@@ -5305,12 +4679,7 @@ def check_freshness(
+@@ -5305,12 +4765,7 @@ def check_freshness(
                      dirty_dirs.append((dir_stored, current_mtime))
  
                  for fname in files:
@@ -1711,7 +1807,7 @@ index 0a9f6e65f..6de1f7021 100644
                          continue
                      fpath = root_p / fname
                      try:
-@@ -5475,6 +4844,9 @@ _SCAN_ONCE_CONNS: contextvars.ContextVar[
+@@ -5475,6 +4930,9 @@ _SCAN_ONCE_CONNS: contextvars.ContextVar[
  _EPHEMERAL_IF_ABSENT: contextvars.ContextVar[bool] = contextvars.ContextVar(
      "_EPHEMERAL_IF_ABSENT", default=False
  )
@@ -1721,7 +1817,7 @@ index 0a9f6e65f..6de1f7021 100644
  
  
  @contextlib.contextmanager
-@@ -5487,6 +4859,16 @@ def ephemeral_if_uninitialized() -> Any:
+@@ -5487,6 +4945,16 @@ def ephemeral_if_uninitialized() -> Any:
          _EPHEMERAL_IF_ABSENT.reset(token)
  
  
@@ -1738,7 +1834,7 @@ index 0a9f6e65f..6de1f7021 100644
  @contextlib.contextmanager
  def scan_once() -> Any:
      """Coalesce repeated freshness scans across `read`/`query`/`resolve` within a call."""
-@@ -5522,7 +4904,9 @@ def _open_for_read(
+@@ -5522,7 +4990,9 @@ def _open_for_read(
      conns_map = _SCAN_ONCE_CONNS.get()
      if conns_map is not None and key in conns_map:
          return conns_map[key], False
@@ -1749,7 +1845,7 @@ index 0a9f6e65f..6de1f7021 100644
      conn = open_cache(records_root, state_root, in_memory=use_mem)
      if conns_map is not None:
          conns_map[key] = conn
-@@ -5572,6 +4956,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
+@@ -5572,6 +5042,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
      if not text:
          return State(id6="", type=art_type)
  
@@ -1757,7 +1853,7 @@ index 0a9f6e65f..6de1f7021 100644
      lines = text.splitlines()
      _yaml_probe: Dict[str, str] = {}
      yaml_title: Optional[str] = None
-@@ -5843,9 +5228,17 @@ def read_multiline_bullets(text: str, keys: Sequence[str]) -> List[str]:
+@@ -5843,9 +5314,17 @@ def read_multiline_bullets(text: str, keys: Sequence[str]) -> List[str]:
  
  
  def read_review_subject_id(text: str) -> Optional[str]:
@@ -1776,7 +1872,7 @@ index 0a9f6e65f..6de1f7021 100644
      raw = str(read_text(metadata_region(text)).fields.get("subject_id") or "").strip()
      return raw if _core.ID6_RE.fullmatch(raw) else None
  
-@@ -6020,24 +5413,17 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
+@@ -6020,24 +5499,17 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
                      )
              return res
  
@@ -1804,7 +1900,7 @@ index 0a9f6e65f..6de1f7021 100644
          # (4.1a), appended after the history lines in file order, with no inferred ordering.
          for rv in conn.execute(
              """SELECT r.seq, r.round, r.review_kind, r.verdict, r.legacy_verdict, r.observed_day,
-@@ -6558,65 +5944,35 @@ def resolve_id_at(
+@@ -6558,65 +6030,35 @@ def resolve_id_at(
      return declared
  
  
@@ -1890,7 +1986,7 @@ index 0a9f6e65f..6de1f7021 100644
  
  
  def read_path_at(
-@@ -6650,27 +6006,18 @@ def read_path_at(
+@@ -6650,27 +6092,18 @@ def read_path_at(
                  kind="invalid-revision", error=f"invalid revision {rev!r}"
              )
  
@@ -1924,7 +2020,7 @@ index 0a9f6e65f..6de1f7021 100644
  
  
  def read_at(
-@@ -6772,121 +6119,8 @@ def read_at(
+@@ -6772,121 +6205,8 @@ def read_at(
              except Exception as exc:
                  return ReadAtResult(kind="corrupt", error=str(exc))
  
@@ -2048,7 +2144,7 @@ index 0a9f6e65f..6de1f7021 100644
          return ReadAtResult(
              kind="absent", error=f"record {id6} not found in revision {rev}"
          )
-@@ -7139,58 +6373,6 @@ def _journal_dir(state_root: Path) -> Path:
+@@ -7139,58 +6459,6 @@ def _journal_dir(state_root: Path) -> Path:
      return d
  
  
@@ -2107,7 +2203,7 @@ index 0a9f6e65f..6de1f7021 100644
  @dataclasses.dataclass
  class WritePreview:
      """What a write WOULD do: the rendered text, its destination and whether anything changes."""
-@@ -7200,29 +6382,13 @@ class WritePreview:
+@@ -7200,29 +6468,13 @@ class WritePreview:
      source: Path
      changed: bool
      events: List[Dict[str, Any]]
@@ -2142,7 +2238,7 @@ index 0a9f6e65f..6de1f7021 100644
  _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
      "plans": "ipd",
      "specs": "spec",
-@@ -7231,90 +6397,15 @@ _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
+@@ -7231,90 +6483,15 @@ _LEGACY_PLURAL_TO_TYPE: Dict[str, str] = {
      "releases": "release",
      "prompts": "prompt",
      "walkthroughs": "walkthrough",
@@ -2234,7 +2330,7 @@ index 0a9f6e65f..6de1f7021 100644
  def metadata_region(text: str) -> str:
      """Return the leading METADATA REGION of a record: where it DECLARES its own identity."""
  
-@@ -7364,6 +6455,7 @@ def _normalize_legacy_types(
+@@ -7364,6 +6541,7 @@ def _normalize_legacy_types(
              (".release.md", "releases"),
              (".prompt.md", "prompts"),
              (".walkthrough.md", "walkthroughs"),
@@ -2242,7 +2338,7 @@ index 0a9f6e65f..6de1f7021 100644
          )
          for suf, plural in suffix_map:
              if name.endswith(suf):
-@@ -7375,20 +6467,6 @@ def _normalize_legacy_types(
+@@ -7375,20 +6553,6 @@ def _normalize_legacy_types(
      return "ipd", "plans"
  
  
@@ -2263,7 +2359,7 @@ index 0a9f6e65f..6de1f7021 100644
  def legacy_context(repo_root: Union[str, Path]) -> Any:
      """The `project_context` a phase-B setter passes for ``repo_root``: the records root every record
      verb reads (`project_context.project_records_dir`) and the repository's own `.aw/state`.
-@@ -7444,10 +6522,6 @@ def _storage_format(records_root: Path, target: Any) -> str:
+@@ -7444,10 +6608,6 @@ def _storage_format(records_root: Path, target: Any) -> str:
      return "legacy"
  
  
@@ -2274,7 +2370,7 @@ index 0a9f6e65f..6de1f7021 100644
  def _check_owned_fields(
      record_type: str, events: List[Dict[str, Any]], from_status: Optional[str]
  ) -> None:
-@@ -7522,504 +6596,6 @@ def _check_owned_fields(
+@@ -7522,1835 +6682,111 @@ def _check_owned_fields(
          )
  
  
@@ -2316,7 +2412,24 @@ index 0a9f6e65f..6de1f7021 100644
 -        am = re.search(
 -            r"(?m)^-\s*" + re.escape(anchor_label) + r":[^\n]*(?:\n|$)",
 -            region,
--        )
++def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]]:
++    """Return `(prefix, fields_part, trailer_part, suffix)` for an `<!-- aw-prompt: ... -->` line."""
++    m = re.match(r"^(<!--\s*aw-prompt:\s*)(.*?)(\s*-->)\s*$", first_line)
++    if not m:
++        return None
++    prefix, inner, suffix = m.group(1), m.group(2), m.group(3)
++    trailer_marker = f" . {PROMPT_METADATA_TRAILER}"
++    if trailer_marker in inner:
++        fields_part, tail = inner.split(trailer_marker, 1)
++        return prefix, fields_part, trailer_marker + tail, suffix
++    m_tr = re.search(r"(\s*\.\s*This HTML comment is pipeline metadata only.*)$", inner)
++    if m_tr:
++        return (
++            prefix,
++            inner[: m_tr.start()],
++            m_tr.group(1),
++            suffix,
+         )
 -        if am:
 -            if pos == "before":
 -                return region[: am.start()] + new_line + region[am.start() :] + rest
@@ -2329,17 +2442,30 @@ index 0a9f6e65f..6de1f7021 100644
 -# Private copies of the `releases` value writers (metastore 6bxlzb, `k6jd6l` E-08 copy step).
 -# They keep the exact behavior of the `releases` originals so callers can be retargeted onto
 -# `artifact_meta` (Orders 281 to 283) before Order 284 (`zs7a45`) deletes the originals.
--
--
++    return prefix, inner, "", suffix
+ 
+ 
 -def _legacy_in_metadata_region(
 -    text: str,
 -    label: str,
 -    value: Optional[str],
--    *,
++def validate_actor_string(
++    field_name: str,
++    value: str,
+     *,
 -    anchors: Tuple[Tuple[str, str], ...] = (("Status", "after"), ("Id", "after")),
 -) -> str:
 -    """Bounded bullet surgery inside ``artifact_meta.metadata_region`` for the value writers below.
--
++    repo_root: Path,
++    ruleset: Optional["_leak.Ruleset"] = None,
++) -> "_leak.Ruleset":
++    """Validate a raw actor or display attribution string against safety, path, and leak rules."""
++    _check_string_safety(field_name, value, prose=False, migration_import=False)
++    _check_no_absolute_paths_in_text(field_name, value)
++    resolved_ruleset = ruleset if ruleset is not None else _writer_ruleset(repo_root)
++    _check_leak_sanitizer(value, field_name, resolved_ruleset)
++    return resolved_ruleset
+ 
 -    Copy of ``releases._set_bullet_via_meta``, which replaced ``releases._in_metadata_region`` in
 -    ``3466h8``: bounding edits to the metadata region stops a QUOTED field bullet in a record's body
 -    from being deleted during stripping or matched as an insertion anchor (b92m14 E-07, 7afjyu).
@@ -2409,8 +2535,19 @@ index 0a9f6e65f..6de1f7021 100644
 -        value,
 -        anchors=(("Scope-Paths", "after"), ("Status", "before"), ("Id", "after")),
 -    )
--
--
+ 
++def _git_target_root(path: Path, repo_root: Path) -> Path:
++    """The git root a move is staged in: the companion records repository when it owns the record."""
++    owner = _proj_ctx.record_owner_root(path)
++    if owner is not None:
++        with contextlib.suppress(Exception):
++            c = _proj_ctx.resolve_project_context(target_repo=str(owner))
++            if c.records_backend == _proj_ctx.RecordsBackend.COMPANION.value:
++                gr = _proj_ctx.record_git_root(path)
++                if gr is not None:
++                    return gr
++    return repo_root
+ 
 -def _legacy_set_graduated_to_line(text: str, value: Optional[str]) -> str:
 -    """Return `text` with the `- Graduated-To:` metadata line set to `value`, or removed when `value`
 -    is '-' or None. Idempotent: replaces an existing line or inserts one after `- Status:` (falling
@@ -2418,8 +2555,8 @@ index 0a9f6e65f..6de1f7021 100644
 -    and clearing semantics. The value (a comma-separated setid list) is written VERBATIM; the shape
 -    check lives in the setter and in `aw check`. Copy of ``releases.set_graduated_to_line``."""
 -    return _legacy_in_metadata_region(text, "Graduated-To", value)
--
--
+ 
+ 
 -_LEGACY_RELEASE_EXEMPT_KIND_LINE_RE = re.compile(
 -    r"(?m)^- Release-Exempt-Kind:[ \t]*[^\n]*$\n?"
 -)
@@ -2427,8 +2564,25 @@ index 0a9f6e65f..6de1f7021 100644
 -    r"(?m)^- Release-Exempt-Ref:[ \t]*[^\n]*$\n?"
 -)
 -_LEGACY_CLOSE_EVIDENCE_LINE_RE = re.compile(r"(?m)^- Close-Evidence:[ \t]*[^\n]*$\n?")
--
--
++def file_id6(path: Union[str, Path], declared: Optional[str] = None) -> str:
++    """The id6 that keys the log of the record at ``path``: ``declared`` when given, else the id its
++    in-file mirror declares. Raises ``ValueError`` for a file with neither, which after the cutover
++    is an unmigrated or orphan record (spec 4.6)."""
++    if declared and _core.ID6_RE.fullmatch(str(declared)):
++        return str(declared)
++    try:
++        text = Path(path).read_text(encoding="utf-8")
++    except OSError as exc:
++        raise ValueError(f"cannot read record {path}: {exc}") from exc
++    found = read_mirror_id6(text)
++    if found:
++        return found
++    raise ValueError(
++        f"{path}: the record declares no id in its in-file mirror; "
++        "run `aw migrate metadata` to convert it"
++    )
+ 
+ 
 -def _legacy_insert_after_status_or_id(text: str, new_line: str) -> str:
 -    """Insert ``new_line`` after the first `- Status:` line, else after `- Id:`, else leave unchanged."""
 -    for anchor in (r"(?m)^- Status:[^\n]*\n", r"(?m)^- Id:[^\n]*\n"):
@@ -2448,8 +2602,32 @@ index 0a9f6e65f..6de1f7021 100644
 -    if value in (None, "-"):
 -        return text
 -    return _legacy_insert_after_status_or_id(text, f"- Release-Exempt-Kind: {value}\n")
--
--
++def append(
++    id6: str,
++    events: List[Dict[str, Any]],
++    *,
++    expect_seq: Optional[int] = None,
++    dry_run: bool = False,
++    project_context: Any = None,
++    actor: Optional[Dict[str, Any]] = None,
++    message: Optional[str] = None,
++    by_human: bool = False,
++    overrides: Optional[List[str]] = None,
++    migration_import: bool = False,
++    _from_create: bool = False,
++) -> Dict[str, Any]:
++    """Append events to an artifact's ``meta/<id6>.jsonl`` log under its lock.
+ 
++    Write order is spec 4.3: (1) the log, via temp file, fsync and ``os.replace`` (the commit
++    point); (2) the in-file mirror of the artifact's file; (3) the disposition move, when the
++    append carries a ``path`` that differs from the file's current path; (4) the cache. A dry run
++    validates and replays the append and returns the prepared events and the mirror-applied text
++    of the file without writing anything."""
++    validate_id6(id6)
++    ctx = project_context or _proj_ctx.resolve_project_context()
++    records_root = Path(ctx.logical_roots["records"])
++    state_root = Path(ctx.logical_roots["state"])
+ 
 -def _legacy_set_release_exempt_ref_line(text: str, value: Optional[str]) -> str:
 -    """Return `text` with the `- Release-Exempt-Ref:` metadata line set to `value`, or removed when
 -    `value` is '-' or None. Idempotent: replaces an existing line or inserts one after `- Status:`
@@ -2459,7 +2637,10 @@ index 0a9f6e65f..6de1f7021 100644
 -    if value in (None, "-"):
 -        return text
 -    return _legacy_insert_after_status_or_id(text, f"- Release-Exempt-Ref: {value}\n")
--
++    log_path = records_root / "meta" / f"{id6}.jsonl"
++    lock_path = state_root / "locks" / f"meta-{id6}.lock"
++    lock_path.parent.mkdir(parents=True, exist_ok=True)
+ 
 -
 -def _legacy_set_close_evidence_line(
 -    text: str,
@@ -2776,13 +2957,27 @@ index 0a9f6e65f..6de1f7021 100644
 -    return "".join(lines)
 -
 -
- def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]]:
-     """Return `(prefix, fields_part, trailer_part, suffix)` for an `<!-- aw-prompt: ... -->` line."""
-     m = re.match(r"^(<!--\s*aw-prompt:\s*)(.*?)(\s*-->)\s*$", first_line)
-@@ -8041,871 +6617,6 @@ def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]
-     return prefix, inner, "", suffix
- 
- 
+-def _split_prompt_comment(first_line: str) -> Optional[Tuple[str, str, str, str]]:
+-    """Return `(prefix, fields_part, trailer_part, suffix)` for an `<!-- aw-prompt: ... -->` line."""
+-    m = re.match(r"^(<!--\s*aw-prompt:\s*)(.*?)(\s*-->)\s*$", first_line)
+-    if not m:
+-        return None
+-    prefix, inner, suffix = m.group(1), m.group(2), m.group(3)
+-    trailer_marker = f" . {PROMPT_METADATA_TRAILER}"
+-    if trailer_marker in inner:
+-        fields_part, tail = inner.split(trailer_marker, 1)
+-        return prefix, fields_part, trailer_marker + tail, suffix
+-    m_tr = re.search(r"(\s*\.\s*This HTML comment is pipeline metadata only.*)$", inner)
+-    if m_tr:
+-        return (
+-            prefix,
+-            inner[: m_tr.start()],
+-            m_tr.group(1),
+-            suffix,
+-        )
+-    return prefix, inner, "", suffix
+-
+-
 -def _render_prompt_field(text: str, key_label: str, value: Optional[Any]) -> str:
 -    """Edit, insert, or remove one key in a leading `<!-- aw-prompt: ... -->` comment.
 -
@@ -3648,13 +3843,21 @@ index 0a9f6e65f..6de1f7021 100644
 -    return prepared
 -
 -
- def validate_actor_string(
-     field_name: str,
-     value: str,
-@@ -8921,143 +6632,6 @@ def validate_actor_string(
-     return resolved_ruleset
- 
- 
+-def validate_actor_string(
+-    field_name: str,
+-    value: str,
+-    *,
+-    repo_root: Path,
+-    ruleset: Optional["_leak.Ruleset"] = None,
+-) -> "_leak.Ruleset":
+-    """Validate a raw actor or display attribution string against safety, path, and leak rules."""
+-    _check_string_safety(field_name, value, prose=False, migration_import=False)
+-    _check_no_absolute_paths_in_text(field_name, value)
+-    resolved_ruleset = ruleset if ruleset is not None else _writer_ruleset(repo_root)
+-    _check_leak_sanitizer(value, field_name, resolved_ruleset)
+-    return resolved_ruleset
+-
+-
 -def _validate_legacy_render(render: LegacyRender, *, repo_root: Path) -> None:
 -    """Validate LegacyRender actor attribution fields before rendering or writing."""
 -    ruleset: Optional["_leak.Ruleset"] = None
@@ -3792,13 +3995,19 @@ index 0a9f6e65f..6de1f7021 100644
 -    return result
 -
 -
- def _git_target_root(path: Path, repo_root: Path) -> Path:
-     """The git root a move is staged in: the companion records repository when it owns the record."""
-     owner = _proj_ctx.record_owner_root(path)
-@@ -9071,202 +6645,28 @@ def _git_target_root(path: Path, repo_root: Path) -> Path:
-     return repo_root
- 
- 
+-def _git_target_root(path: Path, repo_root: Path) -> Path:
+-    """The git root a move is staged in: the companion records repository when it owns the record."""
+-    owner = _proj_ctx.record_owner_root(path)
+-    if owner is not None:
+-        with contextlib.suppress(Exception):
+-            c = _proj_ctx.resolve_project_context(target_repo=str(owner))
+-            if c.records_backend == _proj_ctx.RecordsBackend.COMPANION.value:
+-                gr = _proj_ctx.record_git_root(path)
+-                if gr is not None:
+-                    return gr
+-    return repo_root
+-
+-
 -def write_legacy(
 -    target: Union[Path, str, LegacyTarget],
 -    events: List[Dict[str, Any]],
@@ -3863,7 +4072,7 @@ index 0a9f6e65f..6de1f7021 100644
 -        migration_import=migration_import,
 -    )
 -    _check_owned_fields(reg_type or plural, prepared, from_status)
- 
+-
 -    src = Path(ltarget.path)
 -    if ltarget.source_digest is not None:
 -        if src.is_file():
@@ -3990,35 +4199,22 @@ index 0a9f6e65f..6de1f7021 100644
 -        quiet=quiet,
 -        from_status=from_status,
 -        notes_out=notes_out,
-+def file_id6(path: Union[str, Path], declared: Optional[str] = None) -> str:
-+    """The id6 that keys the log of the record at ``path``: ``declared`` when given, else the id its
-+    in-file mirror declares. Raises ``ValueError`` for a file with neither, which after the cutover
-+    is an unmigrated or orphan record (spec 4.6)."""
-+    if declared and _core.ID6_RE.fullmatch(str(declared)):
-+        return str(declared)
-+    try:
-+        text = Path(path).read_text(encoding="utf-8")
-+    except OSError as exc:
-+        raise ValueError(f"cannot read record {path}: {exc}") from exc
-+    found = read_mirror_id6(text)
-+    if found:
-+        return found
-+    raise ValueError(
-+        f"{path}: the record declares no id in its in-file mirror; "
-+        "run `aw migrate metadata` to convert it"
-     )
- 
- 
- def append(
+-    )
+-
+-
+-def append(
 -    id6: Union[str, "LegacyTarget"],
-+    id6: str,
-     events: List[Dict[str, Any]],
-     *,
-     expect_seq: Optional[int] = None,
-@@ -9278,64 +6678,14 @@ def append(
-     overrides: Optional[List[str]] = None,
-     migration_import: bool = False,
-     _from_create: bool = False,
+-    events: List[Dict[str, Any]],
+-    *,
+-    expect_seq: Optional[int] = None,
+-    dry_run: bool = False,
+-    project_context: Any = None,
+-    actor: Optional[Dict[str, Any]] = None,
+-    message: Optional[str] = None,
+-    by_human: bool = False,
+-    overrides: Optional[List[str]] = None,
+-    migration_import: bool = False,
+-    _from_create: bool = False,
 -    legacy_render: Optional[LegacyRender] = None,
 -    **legacy_kwargs: Any,
 -) -> Any:
@@ -4077,18 +4273,31 @@ index 0a9f6e65f..6de1f7021 100644
 -            )
 -        id6 = (target.id6 or "") if isinstance(target, LegacyTarget) else str(target)
 -    assert isinstance(id6, str)
-+) -> Dict[str, Any]:
-+    """Append events to an artifact's ``meta/<id6>.jsonl`` log under its lock.
-+
-+    Write order is spec 4.3: (1) the log, via temp file, fsync and ``os.replace`` (the commit
-+    point); (2) the in-file mirror of the artifact's file; (3) the disposition move, when the
-+    append carries a ``path`` that differs from the file's current path; (4) the cache. A dry run
-+    validates and replays the append and returns the prepared events and the mirror-applied text
-+    of the file without writing anything."""
-     validate_id6(id6)
-     ctx = project_context or _proj_ctx.resolve_project_context()
-     records_root = Path(ctx.logical_roots["records"])
-@@ -9363,6 +6713,11 @@ def append(
+-    validate_id6(id6)
+-    ctx = project_context or _proj_ctx.resolve_project_context()
+-    records_root = Path(ctx.logical_roots["records"])
+-    state_root = Path(ctx.logical_roots["state"])
+-
+-    log_path = records_root / "meta" / f"{id6}.jsonl"
+-    lock_path = state_root / "locks" / f"meta-{id6}.lock"
+-    lock_path.parent.mkdir(parents=True, exist_ok=True)
+-
+-    # Check for pending repair/recovery before mutation
+-    j_file = _journal_dir(state_root) / f"{id6}.json"
+-    if j_file.exists() and not _from_create:
+-        raise RuntimeError(
+-            f"cannot mutate artifact {id6}: recovery is pending; run repair first"
+-        )
++    # Check for pending repair/recovery before mutation
++    j_file = _journal_dir(state_root) / f"{id6}.json"
++    if j_file.exists() and not _from_create:
++        raise RuntimeError(
++            f"cannot mutate artifact {id6}: recovery is pending; run repair first"
++        )
+ 
+     # Hold artifact lock
+     with _lock.held(lock_path):
+@@ -9363,6 +6799,11 @@ def append(
              if existing_lines:
                  last_ev = decode_line(existing_lines[-1])
                  current_seq = last_ev["seq"]
@@ -4100,7 +4309,7 @@ index 0a9f6e65f..6de1f7021 100644
  
          if expect_seq is not None and current_seq != expect_seq:
              raise ValueError(
-@@ -9419,10 +6774,46 @@ def append(
+@@ -9419,10 +6860,46 @@ def append(
              records_root=records_root,
              migration_import=migration_import,
          )
@@ -4148,7 +4357,7 @@ index 0a9f6e65f..6de1f7021 100644
  
          # Step 1: Write log via temp file, fsync, os.replace (THE COMMIT POINT)
          log_content = "".join(all_lines)
-@@ -9433,17 +6824,30 @@ def append(
+@@ -9433,17 +6910,30 @@ def append(
  
          # After step 1: Change is recorded. Subsequent steps are best effort/recovery
          try:
@@ -4189,7 +4398,7 @@ index 0a9f6e65f..6de1f7021 100644
  
              # Step 4: Cache update
              conn = open_cache(records_root, state_root)
-@@ -9464,7 +6868,12 @@ def append(
+@@ -9464,7 +6954,12 @@ def append(
              finally:
                  conn.close()
  
@@ -4203,7 +4412,7 @@ index 0a9f6e65f..6de1f7021 100644
  
          except Exception as step_exc:
              return {
-@@ -9483,70 +6892,17 @@ def create(
+@@ -9483,70 +6978,17 @@ def create(
      dry_run: bool = False,
      project_context: Any = None,
      actor: Optional[Dict[str, Any]] = None,
@@ -4283,7 +4492,7 @@ index 0a9f6e65f..6de1f7021 100644
      ctx = project_context or _proj_ctx.resolve_project_context()
      records_root = Path(ctx.logical_roots["records"])
      state_root = Path(ctx.logical_roots["state"])
-@@ -9564,6 +6920,35 @@ def create(
+@@ -9564,6 +7006,35 @@ def create(
              )
          except (OSError, ValueError):
              pass
@@ -4319,7 +4528,7 @@ index 0a9f6e65f..6de1f7021 100644
  
      # Retain operation journal before step 1
      j_dir = _journal_dir(state_root)
-@@ -9578,35 +6963,29 @@ def create(
+@@ -9578,35 +7049,29 @@ def create(
      j_file.write_text(json.dumps(journal_data, indent=2), encoding="utf-8")
  
      try:
@@ -4720,7 +4929,7 @@ index 5a1fcbc7b..1d4d5eeb5 100644
 +                res.append(rel)
      return res
 diff --git a/agent_workflows/artifact_rename.py b/agent_workflows/artifact_rename.py
-index 5624badf2..66ba05b26 100644
+index 5624badf2..f82def07a 100644
 --- a/agent_workflows/artifact_rename.py
 +++ b/agent_workflows/artifact_rename.py
 @@ -22,7 +22,6 @@ from agent_workflows.plans_refs import (
@@ -4798,7 +5007,7 @@ index 5624badf2..66ba05b26 100644
      """
      ids: set = set()
      try:
-@@ -597,14 +607,171 @@ def _existing_type_id6s(repo_root: Path, artifact_type: str) -> set:
+@@ -597,14 +607,128 @@ def _existing_type_id6s(repo_root: Path, artifact_type: str) -> set:
              m_name = _UNIFORM_RE.match(p.name)
              if m_name:
                  ids.add(m_name.group("id6"))
@@ -4825,55 +5034,12 @@ index 5624badf2..66ba05b26 100644
      return ids
  
  
-+_META_BULLET_LINE_RE = re.compile(r"^- [A-Za-z][A-Za-z0-9 _/-]*:(?:\s.*)?$")
-+_HEADING_H2_PLUS_RE = re.compile(r"^#{2,}\s")
-+
-+
 +def _has_to_id6_metadata(text: str, artifact_type: str, plural: str) -> bool:
 +    """True when an unlogged file carries metadata bullets or a prompt metadata comment."""
 +    if artifact_type == "prompts" or plural == "prompts":
 +        return _meta.has_prompt_metadata_comment(text)
 +    bullets = _metadata_bullets(text)
 +    return bool(bullets.get("Status") or bullets.get("Date"))
-+
-+
-+def _strip_legacy_metadata_for_create(text: str, registry_type: str) -> str:
-+    """Strip legacy metadata bullets or leading prompt comment so ``body`` holds clean prose."""
-+    clean = (text or "").lstrip("\ufeff")
-+    if registry_type == "prompt":
-+        return _meta._LEADING_PROMPT_COMMENT_LINE_RE.sub("", clean, count=1)
-+    clean = _meta._strip_leading_yaml_mirror(clean)
-+    lines = clean.splitlines(keepends=True)
-+    pre: List[str] = []
-+    rest: List[str] = []
-+    in_stripped_bullet = False
-+    hit_h2 = False
-+    for line in lines:
-+        if hit_h2:
-+            rest.append(line)
-+            continue
-+        stripped = line.rstrip("\r\n")
-+        if _HEADING_H2_PLUS_RE.match(stripped):
-+            hit_h2 = True
-+            rest.append(line)
-+            continue
-+        if _META_BULLET_LINE_RE.match(stripped):
-+            in_stripped_bullet = True
-+            continue
-+        if in_stripped_bullet and (line.startswith(" ") or line.startswith("\t")) and stripped.strip():
-+            continue
-+        in_stripped_bullet = False
-+        pre.append(line)
-+    # Collapse excess blank lines left behind where the bullet block was removed.
-+    collapsed: List[str] = []
-+    prev_blank = False
-+    for line in pre:
-+        is_blank = not line.strip()
-+        if is_blank and (not collapsed or prev_blank):
-+            continue
-+        collapsed.append(line)
-+        prev_blank = is_blank
-+    return "".join(collapsed + rest)
 +
 +
 +def _fields_for_to_id6_create(
@@ -4973,7 +5139,7 @@ index 5624badf2..66ba05b26 100644
  def _group_set_fields(set_id: str, order: Optional[int]) -> dict:
      """The `op: "set"` fields a regroup writes: the Set, plus the Order when one was resolved."""
      fields: dict = {"set": str(set_id)}
-@@ -613,16 +780,6 @@ def _group_set_fields(set_id: str, order: Optional[int]) -> dict:
+@@ -613,16 +737,6 @@ def _group_set_fields(set_id: str, order: Optional[int]) -> dict:
      return fields
  
  
@@ -4990,7 +5156,7 @@ index 5624badf2..66ba05b26 100644
  def _mutation_ref_edits(repo_root: Path, edits: List[RefEdit]) -> Tuple:
      return tuple(
          MutationRefEdit(
-@@ -1085,29 +1242,21 @@ def run_rename_generic(
+@@ -1085,29 +1199,21 @@ def run_rename_generic(
  
      # Apply changes
      touched: List[str] = []
@@ -5028,7 +5194,7 @@ index 5624badf2..66ba05b26 100644
          try:
              dst_text: Optional[str] = dst.read_text(encoding="utf-8")
          except OSError:
-@@ -1116,33 +1265,89 @@ def run_rename_generic(
+@@ -1116,33 +1222,89 @@ def run_rename_generic(
              m_rroot, m_ctx, m_type, m_target, m_rel = _meta_target_for_file(
                  dst, artifact_type, repo_root=repo_root, fallback_id6=inject_id6
              )
@@ -5058,7 +5224,7 @@ index 5624badf2..66ba05b26 100644
 +                records_root = Path(m_ctx.logical_roots["records"])
 +                registry_type, plural = _meta._normalize_legacy_types(
 +                    artifact_type, dst, records_root
-                 )
++                )
 +                if registry_type == "roadmaps":
 +                    registry_type = "roadmap"
 +                if _has_to_id6_metadata(dst_text, artifact_type, plural):
@@ -5079,7 +5245,7 @@ index 5624badf2..66ba05b26 100644
 +                        new_set=new_set,
 +                        new_order=new_order,
 +                    )
-+                    clean_body = _strip_legacy_metadata_for_create(
++                    clean_body = _meta.strip_legacy_metadata_for_create(
 +                        dst_text, registry_type
 +                    )
 +                    try:
@@ -5123,7 +5289,7 @@ index 5624badf2..66ba05b26 100644
 +                    set_id=_core.kebab(new_set) if new_set else None,
 +                    order=new_order,
 +                    id6=inject_id6,
-+                )
+                 )
 +                if m_events:
 +                    _meta.append(
 +                        _meta.file_id6(dst, m_target),
@@ -5142,7 +5308,7 @@ index 5624badf2..66ba05b26 100644
              msg = _id6_write_message(
                  artifact_type, inject_id6, dst.name, preview=False, src=dst
              )
-@@ -1150,6 +1355,8 @@ def run_rename_generic(
+@@ -1150,6 +1312,8 @@ def run_rename_generic(
                  print(msg)
              applied_notes.append(msg)
          touched.append(_rel_to_repo(dst, repo_root))
@@ -5151,7 +5317,7 @@ index 5624badf2..66ba05b26 100644
  
      for w in warnings:
          if emit_human:
-@@ -1457,18 +1664,17 @@ def run_group_generic(
+@@ -1457,18 +1621,17 @@ def run_group_generic(
              notes=tuple(group_notes),
          )
  
@@ -5173,7 +5339,7 @@ index 5624badf2..66ba05b26 100644
                  dry_run=True,
              )
          except ValueError as exc:
-@@ -1536,15 +1742,6 @@ def run_group_generic(
+@@ -1536,15 +1699,6 @@ def run_group_generic(
              _core.git_mv(repo_root, src_rel, dst_rel)
              if emit_human:
                  print(f"renamed {src_rel} -> {dst_rel}")
@@ -5189,7 +5355,7 @@ index 5624badf2..66ba05b26 100644
              touched.append(src_rel)
              touched.append(dst_rel)
              applied_targets.append(
-@@ -1560,11 +1757,10 @@ def run_group_generic(
+@@ -1560,11 +1714,10 @@ def run_group_generic(
              dst, artifact_type, repo_root=repo_root
          )
          _meta.append(
@@ -6132,7 +6298,7 @@ index 5395ccb00..45f5668e5 100644
      ctx = select_output(args)
      # rolswj/akhwp7: ONE count expression read by the human AND machine branches.
 diff --git a/agent_workflows/check_engine.py b/agent_workflows/check_engine.py
-index 9b09c151c..ecce9afcb 100644
+index 9b09c151c..b4a83b8f8 100644
 --- a/agent_workflows/check_engine.py
 +++ b/agent_workflows/check_engine.py
 @@ -1610,23 +1610,27 @@ def check_content(
@@ -6758,12 +6924,11 @@ index 9b09c151c..ecce9afcb 100644
              )
              if d is not None:
                  drift.append(d)
-@@ -4134,24 +4300,107 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
+@@ -4134,24 +4300,102 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
              "--",
              ".aw/records/backlog",
              ".agents/backlog",
-+            ".aw/records/meta",
-+            ".agents/meta",
++            *_meta.DEFAULT_META_LOG_DIRS,
          ],
      )
      if rc != 0 or not out.strip():
@@ -6778,12 +6943,11 @@ index 9b09c151c..ecce9afcb 100644
 +    )
 +
 +    def _is_meta_log_path(rel_path: str) -> bool:
-+        norm = rel_path.replace("\\", "/")
-+        return (
-+            Path(norm).parent.as_posix() in (".aw/records/meta", ".agents/meta")
-+            and norm.endswith(".jsonl")
-+        )
-+
++        return _meta.is_meta_log_path(rel_path)
+ 
+-    def _record_at(
+-        target: Dict[str, Tuple[str, str | None]], rev: str, rel_path: str
+-    ) -> None:
 +    def _parse_illegal_backlog_transition(
 +        error: Optional[str],
 +    ) -> Optional[Tuple[str, str]]:
@@ -6793,10 +6957,7 @@ index 9b09c151c..ecce9afcb 100644
 +        if not m:
 +            return None
 +        import ast
- 
--    def _record_at(
--        target: Dict[str, Tuple[str, str | None]], rev: str, rel_path: str
--    ) -> None:
++
 +        try:
 +            frm = ast.literal_eval(m.group("frm").strip())
 +            to = ast.literal_eval(m.group("to").strip())
@@ -6873,7 +7034,7 @@ index 9b09c151c..ecce9afcb 100644
  
      with _meta.ephemeral_if_uninitialized():
          for line in out.splitlines():
-@@ -4161,19 +4410,19 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
+@@ -4161,19 +4405,19 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
              code = parts[0].strip()
              if code.startswith("D"):
                  if len(parts) >= 2:
@@ -6899,13 +7060,15 @@ index 9b09c151c..ecce9afcb 100644
  
      from agent_workflows import attention_contract as _ac
      from agent_workflows import backlog as _backlog
-@@ -4186,23 +4435,55 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
+@@ -4186,23 +4430,55 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
  
      for item_id in common_ids:
          old_path, head_status = head_items[item_id]
 -        new_path, staged_status = staged_items[item_id]
 +        new_path, staged_status, corrupt_edge = staged_items[item_id]
-+
+ 
+-        # (5) Skip when - Status: is unreadable or absent on either side.
+-        if head_status is None or staged_status is None:
 +        # (5) Skip when - Status: is unreadable or absent on HEAD.
 +        if head_status is None:
 +            continue
@@ -6940,9 +7103,7 @@ index 9b09c151c..ecce9afcb 100644
 +                    )
 +                )
 +            continue
- 
--        # (5) Skip when - Status: is unreadable or absent on either side.
--        if head_status is None or staged_status is None:
++
 +        # (5) Skip when staged status is unreadable or absent.
 +        if staged_status is None:
              continue
@@ -6963,7 +7124,7 @@ index 9b09c151c..ecce9afcb 100644
              continue
  
          # Consult the authoritative transition table; cc2m29 owns the table definition.
-@@ -4245,7 +4526,7 @@ def check_ipd_draft_ready(
+@@ -4245,7 +4521,7 @@ def check_ipd_draft_ready(
      from agent_workflows import ipd_authoring as _authoring
  
      drift: List[_core.Drift] = []
@@ -6972,7 +7133,7 @@ index 9b09c151c..ecce9afcb 100644
      for p in _iter_type_files(repo_root, "plans", include_untracked=include_untracked):
          # Only nudge a plan that is actually in a pending lane (not executed/superseded/etc.).
          if "pending" not in p.parts:
-@@ -4261,7 +4542,7 @@ def check_ipd_draft_ready(
+@@ -4261,7 +4537,7 @@ def check_ipd_draft_ready(
                  text = p.read_text(encoding="utf-8")
              except OSError:
                  continue
@@ -6981,7 +7142,7 @@ index 9b09c151c..ecce9afcb 100644
              continue  # still a stub: stay silent
          id6 = _meta_declared_id6(st_obj) or p.stem
          recovery = f"aw ipd set to-review {id6}"
-@@ -4794,7 +5075,7 @@ def check_scope_drift(
+@@ -4794,7 +5070,7 @@ def check_scope_drift(
      from agent_workflows import worktree_lease as _lease
  
      drift: List[_core.Drift] = []
@@ -6990,7 +7151,7 @@ index 9b09c151c..ecce9afcb 100644
      for p in _iter_type_files(repo_root, "plans", include_untracked=include_untracked):
          st_obj, text = _meta_state_for_cached_path(p, state_map)
          if st_obj is None:
-@@ -4815,7 +5096,7 @@ def check_scope_drift(
+@@ -4815,7 +5091,7 @@ def check_scope_drift(
                  text = p.read_text(encoding="utf-8")
              except OSError:
                  continue
@@ -6999,7 +7160,7 @@ index 9b09c151c..ecce9afcb 100644
          if not scope_paths:
              continue  # grandfathered/absent allowlist: advisory-satisfied, not hard-flagged
          try:
-@@ -5661,6 +5942,27 @@ def _meta_from_backlog(st: Any) -> Optional[str]:
+@@ -5661,6 +5937,27 @@ def _meta_from_backlog(st: Any) -> Optional[str]:
      return cls.id6 if cls.verdict == _S.SOURCE_LINK_USABLE else None
  
  
@@ -7027,7 +7188,7 @@ index 9b09c151c..ecce9afcb 100644
  def _meta_records_with_fields(
      repo_root: Path,
      meta_type: str,
-@@ -5670,10 +5972,9 @@ def _meta_records_with_fields(
+@@ -5670,10 +5967,9 @@ def _meta_records_with_fields(
  ) -> List[Tuple[Path, Any]]:
      """Query `artifact_meta` for `meta_type` records and load each record's typed fields."""
      from agent_workflows import artifact_meta as _meta
@@ -7039,7 +7200,7 @@ index 9b09c151c..ecce9afcb 100644
      records_root = Path(ctx.logical_roots["records"])
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
-@@ -5755,7 +6056,43 @@ def _meta_records_with_fields(
+@@ -5755,7 +6051,43 @@ def _meta_records_with_fields(
                          rel_rec = sp.resolve().relative_to(staged_root_res).as_posix()
                      except (OSError, ValueError):
                          continue
@@ -7084,7 +7245,7 @@ index 9b09c151c..ecce9afcb 100644
                      staged_rels.add(rel_rec)
                      if st.id6 and not getattr(st, "id_derived", False):
                          staged_ids.add(str(st.id6).lower())
-@@ -5794,15 +6131,36 @@ def _meta_state_for_path(
+@@ -5794,15 +6126,36 @@ def _meta_state_for_path(
  ) -> Optional[Any]:
      """Return `artifact_meta.read` State for an on-disk record path, or None if uncached."""
      from agent_workflows import artifact_meta as _meta
@@ -7123,7 +7284,7 @@ index 9b09c151c..ecce9afcb 100644
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
          scan_repo is not None
-@@ -5852,7 +6210,6 @@ def _meta_state_map(
+@@ -5852,7 +6205,6 @@ def _meta_state_map(
  ) -> Dict[Path, Any]:
      """Return resolved-path -> `artifact_meta` State map for `meta_type` in one cache scan."""
      from agent_workflows import artifact_meta as _meta
@@ -7131,7 +7292,7 @@ index 9b09c151c..ecce9afcb 100644
      from agent_workflows import selectors as _selectors
  
      repo_root = Path(repo_root)
-@@ -5871,7 +6228,7 @@ def _meta_state_map(
+@@ -5871,7 +6223,7 @@ def _meta_state_map(
          except OSError:
              cache_key = None
  
@@ -7140,7 +7301,7 @@ index 9b09c151c..ecce9afcb 100644
      records_root = Path(ctx.logical_roots["records"])
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
-@@ -5916,6 +6273,40 @@ def _meta_state_map(
+@@ -5916,6 +6268,40 @@ def _meta_state_map(
              except Exception:
                  continue
              out[resolved_p] = st
@@ -7181,7 +7342,7 @@ index 9b09c151c..ecce9afcb 100644
      if scan_cache is not None and cache_key is not None:
          scan_cache[cache_key] = out
      return out
-@@ -5944,6 +6335,33 @@ def _meta_state_for_cached_path(
+@@ -5944,6 +6330,33 @@ def _meta_state_for_cached_path(
      return _meta.read_text(text, record_type=record_type), text
  
  
@@ -7215,7 +7376,7 @@ index 9b09c151c..ecce9afcb 100644
  def _from_backlog_value(text: str) -> Optional[str]:
      """Return the captured `- From-Backlog:` value, or None if absent, sentinel, or malformed (plan okp2o4)."""
      from agent_workflows import artifact_meta as _meta
-@@ -6416,10 +6834,9 @@ def build_graduation_reverse_index(
+@@ -6416,10 +6829,9 @@ def build_graduation_reverse_index(
      rather than order.
      """
      from agent_workflows import artifact_meta as _meta
@@ -7227,7 +7388,7 @@ index 9b09c151c..ecce9afcb 100644
      records_root = Path(ctx.logical_roots["records"])
      scan_repo = _meta._scan_repo_root(ctx, records_root)
      has_tree = records_root.is_dir() or (
-@@ -6552,7 +6969,7 @@ def build_plan_setid_index(
+@@ -6552,7 +6964,7 @@ def build_plan_setid_index(
              or _core.is_ignored_path(path, repo_root, ignored_dirs)
          ):
              continue
@@ -7236,7 +7397,7 @@ index 9b09c151c..ecce9afcb 100644
          if not setid:
              continue
          declared_id = _meta_declared_id6(st_obj) or ""
-@@ -6605,6 +7022,18 @@ def read_source_graduated_to(
+@@ -6605,6 +7017,18 @@ def read_source_graduated_to(
      for t in types:
          res = _selectors.resolve(repo_root, t, source_id6)
          if res.kind == "id6" and res.paths:
@@ -7255,7 +7416,7 @@ index 9b09c151c..ecce9afcb 100644
              try:
                  text = res.paths[0].read_text(encoding="utf-8")
              except OSError:
-@@ -7308,11 +7737,11 @@ def _item_close_date(
+@@ -7308,11 +7732,11 @@ def _item_close_date(
      """
      if repo_root is not None and item_id6 is not None:
          from agent_workflows import artifact_meta as _meta
@@ -7270,7 +7431,7 @@ index 9b09c151c..ecce9afcb 100644
          except Exception:
              events = []
          dates: List[str] = []
-@@ -7629,14 +8058,15 @@ def _item_graduated_date(
+@@ -7629,14 +8053,15 @@ def _item_graduated_date(
      """
      if repo_root is not None and item_id6 is not None:
          from agent_workflows import artifact_meta as _meta
@@ -7289,7 +7450,7 @@ index 9b09c151c..ecce9afcb 100644
          for ev in events:
              line = ev.get("line")
              if line is not None:
-@@ -7656,7 +8086,22 @@ def _item_graduated_date(
+@@ -7656,7 +8081,22 @@ def _item_graduated_date(
                      compact = str(day).replace("-", "").strip()
                      if len(compact) >= 8 and compact[:8].isdigit():
                          dates.append(compact[:8])
@@ -7313,7 +7474,7 @@ index 9b09c151c..ecce9afcb 100644
  
      if not item_text:
          return None
-@@ -7691,14 +8136,15 @@ def _spec_implementing_date(
+@@ -7691,14 +8131,15 @@ def _spec_implementing_date(
      """
      if repo_root is not None and spec_id6 is not None:
          from agent_workflows import artifact_meta as _meta
@@ -7332,7 +7493,7 @@ index 9b09c151c..ecce9afcb 100644
          for ev in events:
              line = ev.get("line")
              if line is not None:
-@@ -7718,7 +8164,22 @@ def _spec_implementing_date(
+@@ -7718,7 +8159,22 @@ def _spec_implementing_date(
                      compact = str(day).replace("-", "").strip()
                      if len(compact) >= 8 and compact[:8].isdigit():
                          dates.append(compact[:8])
@@ -7356,7 +7517,7 @@ index 9b09c151c..ecce9afcb 100644
  
      if not spec_text:
          return None
-@@ -8681,6 +9142,19 @@ def evaluate_ipd_dependencies(
+@@ -8681,6 +9137,19 @@ def evaluate_ipd_dependencies(
          )
  
  
@@ -7376,7 +7537,7 @@ index 9b09c151c..ecce9afcb 100644
  def _evaluate_ipd_dependencies_impl(
      repo_root: Path,
      *,
-@@ -8767,8 +9241,7 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8767,8 +9236,7 @@ def _evaluate_ipd_dependencies_impl(
              mid_declared = _meta_declared_id6(st_obj)
              if mid_declared:
                  own_id[ps] = mid_declared
@@ -7386,7 +7547,7 @@ index 9b09c151c..ecce9afcb 100644
  
          # Build the IPD->IPD edge graph (by owner id6) from ALL plans for cycle detection.
          edges_by_plan: Dict[str, List[str]] = {}
-@@ -8812,32 +9285,56 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8812,32 +9280,56 @@ def _evaluate_ipd_dependencies_impl(
              else [pt for pt in all_plans if not is_retired(pt[0])]
          )
      )
@@ -7458,7 +7619,7 @@ index 9b09c151c..ecce9afcb 100644
                  drift.append(
                      _core.Drift(
                          ps,
-@@ -8924,7 +9421,6 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8924,7 +9416,6 @@ def _evaluate_ipd_dependencies_impl(
                          )
  
      # (6) cycles - report once per cycle, located at the (sorted-first) member's path if known.
@@ -7466,7 +7627,7 @@ index 9b09c151c..ecce9afcb 100644
      for cyc in cycles:
          # When evaluating a subset (lint of one plan), only report a cycle that involves a target.
          if plans is not None and not (set(cyc) & target_ids):
-@@ -8945,16 +9441,26 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8945,16 +9436,26 @@ def _evaluate_ipd_dependencies_impl(
  
  
  def _is_grandfathered_plan(
@@ -7495,7 +7656,7 @@ index 9b09c151c..ecce9afcb 100644
      if not pdate:
          return True
      return pdate < cutover_date
-@@ -9168,7 +9674,7 @@ def check_plan_priority_required(
+@@ -9168,7 +9669,7 @@ def check_plan_priority_required(
      from agent_workflows import ipd_schema as _schema
  
      drift: List[_core.Drift] = []
@@ -7504,7 +7665,7 @@ index 9b09c151c..ecce9afcb 100644
      for p in _iter_type_files(
          repo_root,
          "plans",
-@@ -9180,19 +9686,25 @@ def check_plan_priority_required(
+@@ -9180,19 +9681,25 @@ def check_plan_priority_required(
          except OSError:
              continue
          try:
@@ -7537,7 +7698,7 @@ index 9b09c151c..ecce9afcb 100644
          id6 = _meta_declared_id6(st_obj) or p.stem
          for b in blocking_prio:
              drift.append(
-@@ -9305,11 +9817,23 @@ def check_review_dangling(repo_root: Path) -> List[_core.Drift]:
+@@ -9305,11 +9812,23 @@ def check_review_dangling(repo_root: Path) -> List[_core.Drift]:
              text = path.read_text(encoding="utf-8")
          except OSError:
              continue
@@ -7564,7 +7725,7 @@ index 9b09c151c..ecce9afcb 100644
          subject_type = raw_stype.lower() if raw_stype else ""
          known = known_by_type.get(subject_type)
          if known is None:
-@@ -9923,13 +10447,74 @@ _PLAN_SPEC_LINK_MISSING_RULE = "check.plan-spec-link-missing"
+@@ -9923,13 +10442,74 @@ _PLAN_SPEC_LINK_MISSING_RULE = "check.plan-spec-link-missing"
  PLAN_SPEC_LINK_NO_SOURCE_SENTINELS: FrozenSet[str] = frozenset({"-", "none"})
  
  
@@ -7645,7 +7806,7 @@ index 9b09c151c..ecce9afcb 100644
      Filters candidate 6-character [0-9a-z]{6} tokens on word boundaries against `known_spec_ids`.
      """
      known = set(known_spec_ids)
-@@ -9938,9 +10523,18 @@ def parse_cited_spec_ids(plan_text: str, known_spec_ids: Iterable[str]) -> List[
+@@ -9938,9 +10518,18 @@ def parse_cited_spec_ids(plan_text: str, known_spec_ids: Iterable[str]) -> List[
  
      from agent_workflows import artifact_meta as _meta
  
@@ -7665,7 +7826,7 @@ index 9b09c151c..ecce9afcb 100644
      cited: List[str] = []
      for m in _CITED_SPEC_TOKEN_RE.finditer(joined):
          tok = m.group(1)
-@@ -9954,10 +10548,11 @@ def check_plan_spec_link_missing(
+@@ -9954,10 +10543,11 @@ def check_plan_spec_link_missing(
  ) -> List[_core.Drift]:
      """Pending-scoped advisory rule flagging a pending plan citing a known spec without From-Spec.
  
@@ -7681,7 +7842,7 @@ index 9b09c151c..ecce9afcb 100644
      Pending-scoping ensures historical records (executed/superseded) are never examined, while keeping
      the advisory nudge visible on `aw check plans` throughout the plan's authoring/review lifecycle.
      """
-@@ -9972,7 +10567,9 @@ def check_plan_spec_link_missing(
+@@ -9972,7 +10562,9 @@ def check_plan_spec_link_missing(
  
      spec_files_by_id6: Dict[str, Set[str]] = {}
      resolved_root = repo_root.resolve()
@@ -7692,7 +7853,7 @@ index 9b09c151c..ecce9afcb 100644
          sid = _meta_declared_id6(st)
          if sid:
              try:
-@@ -10006,14 +10603,26 @@ def check_plan_spec_link_missing(
+@@ -10006,14 +10598,26 @@ def check_plan_spec_link_missing(
              except OSError:
                  continue
  
@@ -7722,7 +7883,7 @@ index 9b09c151c..ecce9afcb 100644
              if parsed_paths:
                  scope_set = set(parsed_paths)
                  cited = [
-@@ -10318,7 +10927,9 @@ class StaleScopePath(NamedTuple):
+@@ -10318,7 +10922,9 @@ class StaleScopePath(NamedTuple):
      resolved: Tuple[str, ...] = ()
  
  
@@ -7733,7 +7894,7 @@ index 9b09c151c..ecce9afcb 100644
      """Flag missing literal Scope-Paths under .aw/records/ classified moved-terminal/moved/vanished.
  
      Pure-ish predicate (reads filesystem, no subprocess, no git).
-@@ -10328,8 +10939,13 @@ def stale_record_scope_paths(repo_root: Path, plan_text: str) -> List[StaleScope
+@@ -10328,8 +10934,13 @@ def stale_record_scope_paths(repo_root: Path, plan_text: str) -> List[StaleScope
      from agent_workflows import status_set as _status_set
  
      repo_root = Path(repo_root)
@@ -7748,7 +7909,7 @@ index 9b09c151c..ecce9afcb 100644
      except Exception:
          return []
      sp_value = doc.meta_fields.get("Scope-Paths")
-@@ -10433,10 +11049,15 @@ def check_scope_path_target_stale(repo_root: Path) -> List[_core.Drift]:
+@@ -10433,10 +11044,15 @@ def check_scope_path_target_stale(repo_root: Path) -> List[_core.Drift]:
      """
      repo_root = Path(repo_root)
      drift: List[_core.Drift] = []
@@ -7765,7 +7926,7 @@ index 9b09c151c..ecce9afcb 100644
              if stale.resolved:
                  resolved_str = ", ".join(stale.resolved)
                  detail = (
-@@ -10814,7 +11435,9 @@ def evaluate_review_finding_escalation(
+@@ -10814,7 +11430,9 @@ def evaluate_review_finding_escalation(
      if str(thr).strip().lower() in ("off", ""):
          return drift
  
@@ -7776,7 +7937,7 @@ index 9b09c151c..ecce9afcb 100644
      if plan_id6 is None:
          return drift  # no `- Id:` to join on; the metadata linter owns that complaint
  
-@@ -11010,7 +11633,9 @@ def evaluate_review_decision_escalation(
+@@ -11010,7 +11628,9 @@ def evaluate_review_decision_escalation(
      except Exception:
          return drift
  
@@ -7787,7 +7948,7 @@ index 9b09c151c..ecce9afcb 100644
      if plan_id6 is None:
          return drift  # no `- Id:` to join on; the metadata linter owns that complaint
  
-@@ -11308,15 +11933,10 @@ class CarriedObligation(NamedTuple):
+@@ -11308,15 +11928,10 @@ class CarriedObligation(NamedTuple):
      row_text: str
  
  
@@ -7805,7 +7966,7 @@ index 9b09c151c..ecce9afcb 100644
      if (
          len(parts) == 3
          and len(parts[0]) == 4
-@@ -11328,16 +11948,53 @@ def _plan_date_compact(text: str) -> Optional[str]:
+@@ -11328,16 +11943,53 @@ def _plan_date_compact(text: str) -> Optional[str]:
      return None
  
  
@@ -7862,7 +8023,7 @@ index 9b09c151c..ecce9afcb 100644
      if date is None:
          return _CARRIER_LEGACY_SEVERITY
      cutover = None
-@@ -11587,7 +12244,8 @@ def find_obligations_carried_by(
+@@ -11587,7 +12239,8 @@ def find_obligations_carried_by(
                  from agent_workflows import artifact_meta as _meta
  
                  plan_id6 = (
@@ -7872,7 +8033,7 @@ index 9b09c151c..ecce9afcb 100644
                      or p.name[:6]
                  )
  
-@@ -12008,7 +12666,9 @@ def evaluate_durable_carrier(
+@@ -12008,7 +12661,9 @@ def evaluate_durable_carrier(
                  )
              )
          else:
@@ -7883,7 +8044,7 @@ index 9b09c151c..ecce9afcb 100644
              drift.append(
                  enrich_drift(
                      _core.Drift(str(plan_path), rule, detail, severity=severity),
-@@ -12072,6 +12732,7 @@ def evaluate_carrier_ungated(
+@@ -12072,6 +12727,7 @@ def evaluate_carrier_ungated(
      plan_path: Path,
      plan_text: str,
      open_questions=None,
@@ -7891,7 +8052,7 @@ index 9b09c151c..ecce9afcb 100644
  ) -> List[_core.Drift]:
      """The pure per-plan evaluator for `check.ipd-carrier-ungated` (carriergate rpw4sb E-02).
  
-@@ -12087,16 +12748,21 @@ def evaluate_carrier_ungated(
+@@ -12087,16 +12743,21 @@ def evaluate_carrier_ungated(
          from agent_workflows import ipd_lint as _lint
          from agent_workflows import ipd_schema as _ipd_schema
  
@@ -7915,7 +8076,7 @@ index 9b09c151c..ecce9afcb 100644
  
          meta_fields = getattr(parsed, "meta_fields", None) or {}
          raw_deps = (meta_fields.get(_ipd_schema.META_ITEM_DEPENDENCIES) or "").strip()
-@@ -12173,6 +12839,7 @@ def check_carrier_ungated(
+@@ -12173,6 +12834,7 @@ def check_carrier_ungated(
      drift: List[_core.Drift] = []
      try:
          repo_root = Path(repo_root)
@@ -7923,7 +8084,7 @@ index 9b09c151c..ecce9afcb 100644
          for p in _iter_type_files(
              repo_root, "plans", include_untracked=include_untracked
          ):
-@@ -12182,11 +12849,16 @@ def check_carrier_ungated(
+@@ -12182,11 +12844,16 @@ def check_carrier_ungated(
                  text = p.read_text(encoding="utf-8")
              except OSError:
                  continue
@@ -7940,7 +8101,7 @@ index 9b09c151c..ecce9afcb 100644
                  )
              )
      except Exception:
-@@ -12379,8 +13051,7 @@ def check_ipd_lint_reach(
+@@ -12379,8 +13046,7 @@ def check_ipd_lint_reach(
              except OSError:
                  st_cached = None
          if st_cached is not None:
@@ -7950,7 +8111,7 @@ index 9b09c151c..ecce9afcb 100644
              if cached_date is not None:
                  if not _lint._m105_terminal_date_applies(cached_date):
                      continue
-@@ -12396,12 +13067,15 @@ def check_ipd_lint_reach(
+@@ -12396,12 +13062,15 @@ def check_ipd_lint_reach(
              continue
  
          st_date = _meta.read_text(text, record_type="ipd")
@@ -7970,7 +8131,7 @@ index 9b09c151c..ecce9afcb 100644
              continue
  
 diff --git a/agent_workflows/cli.py b/agent_workflows/cli.py
-index 308d77cfa..480f596a4 100644
+index 308d77cfa..849c74b7e 100644
 --- a/agent_workflows/cli.py
 +++ b/agent_workflows/cli.py
 @@ -397,7 +397,7 @@ _DESCRIPTIONS = {
@@ -8386,6 +8547,17 @@ index 308d77cfa..480f596a4 100644
                  )
                  return get_renderer(ctx).emit(result, ctx)
              res_code = fn(_nv_backend_args(args, norm))
+@@ -22605,8 +22673,8 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
+                 mr = rr.run_mv(args, emit_human=emit_human)
+                 _verb = "mv"
+                 _sel = str(getattr(args, "id", None) or "records")
+-            # The regenerated research INDEX.json/INDEX.md are deliberately absent from this
+-            # path-set: still refreshed on disk, never committed (idxuntrack `4r0qp1` E-03).
++            # Static research index manifests are retired (replaced by the SQLite metadata cache)
++            # and are never included in this commit path-set.
+             if mr.touched_paths:
+                 repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
+                 _offer_records_commit(
 diff --git a/agent_workflows/command_surface.py b/agent_workflows/command_surface.py
 index bb076d735..51e7726c3 100644
 --- a/agent_workflows/command_surface.py
@@ -8796,10 +8968,29 @@ index 9f69cef67..39bebc51f 100644
              capture_output=True,
              text=True,
 diff --git a/agent_workflows/doctor.py b/agent_workflows/doctor.py
-index c11857360..a26567616 100644
+index c11857360..c5256dd9a 100644
 --- a/agent_workflows/doctor.py
 +++ b/agent_workflows/doctor.py
-@@ -806,6 +806,7 @@ def _map_aw_to_legacy(tok: str) -> Optional[str]:
+@@ -760,9 +760,6 @@ def probe_sanitizer(repo_root: Path) -> SanitizerProbeResult:
+ _KNOWN_ROOTS = (".aw/", ".agents/", ".opencode/", ".claude/")
+ _KNOWN_EXTENSIONS = (".md", ".py", ".toml", ".json", ".yaml", ".yml")
+ _DANGLING_REF_ALLOWLIST = {
+-    # Generated index files created on demand by aw index / aw research index
+-    "INDEX.json",
+-    "INDEX.md",
+     # Generated metadata cache created on demand by aw index rebuild (spec 4sd62s 4.5)
+     ".aw/state/index.db",
+     # Deprecated work surface cited in AGENTS.md as an explicitly untracked surface
+@@ -771,8 +768,6 @@ _DANGLING_REF_ALLOWLIST = {
+     "CONTRIBUTING.md",
+     # Lazily created research models configuration referenced in research README
+     ".aw/config/research-models.toml",
+-    # Subdir relative index reference in research README
+-    "records/plans/INDEX.json",
+     # Gitignored external drop zone used by aw adopt
+     ".aw/inbox/",
+ }
+@@ -806,6 +801,7 @@ def _map_aw_to_legacy(tok: str) -> Optional[str]:
          ".aw/system/workflows/": ".agents/workflows/",
          ".aw/records/plans/": ".agents/plans/",
          ".aw/records/prompts/": ".agents/prompts/",
@@ -8972,7 +9163,7 @@ index df1ac3710..59de6c0ab 100644
      # EMPTY means not-a-merge, in which case behavior is byte-identical to before integpath 29wvmj.
      incoming_commits = _merge_incoming_commits(root)
 diff --git a/agent_workflows/hooks/ipd_dependency_statement_gate.py b/agent_workflows/hooks/ipd_dependency_statement_gate.py
-index 7bb430f8b..0bf3c24ed 100644
+index 7bb430f8b..f276fec9e 100644
 --- a/agent_workflows/hooks/ipd_dependency_statement_gate.py
 +++ b/agent_workflows/hooks/ipd_dependency_statement_gate.py
 @@ -26,7 +26,7 @@ Honest limits (never oversold): git hooks are LOCAL, not cloned by default, and
@@ -8984,7 +9175,7 @@ index 7bb430f8b..0bf3c24ed 100644
  
  # Staged `- Status:` values at/after which an `unresolved` statement should block (advancing to a
  # blocking phase). A plain `draft` staying draft is left committable.
-@@ -38,36 +38,148 @@ _HARD_REFUSE_RULES = (
+@@ -38,36 +38,150 @@ _HARD_REFUSE_RULES = (
  )
  
  
@@ -9070,7 +9261,7 @@ index 7bb430f8b..0bf3c24ed 100644
 -        return overlay_states, statuses
 +        return overlay_states, statuses, []
 +
-+    meta_dirs = {".aw/records/meta", ".agents/meta"}
++    extra_meta_dirs: List[str] = []
 +    plans_prefixes = (".aw/records/plans/", ".agents/plans/")
 +    try:
 +        from agent_workflows.project_context import project_records_dir
@@ -9081,7 +9272,9 @@ index 7bb430f8b..0bf3c24ed 100644
 +            .relative_to(repo_root.resolve())
 +            .as_posix()
 +        )
-+        meta_dirs.add(f"{rec_rel}/meta" if rec_rel and rec_rel != "." else "meta")
++        extra_meta_dirs.append(
++            f"{rec_rel}/meta" if rec_rel and rec_rel != "." else "meta"
++        )
 +        rec_plans = f"{rec_rel}/plans/" if rec_rel and rec_rel != "." else "plans/"
 +        if rec_plans not in plans_prefixes:
 +            plans_prefixes = (*plans_prefixes, rec_plans)
@@ -9103,11 +9296,11 @@ index 7bb430f8b..0bf3c24ed 100644
 +            if any(norm_new.startswith(pref) for pref in plans_prefixes):
 +                staged_ipd_paths.append(new_path)
 +            continue
-+        if norm_new.endswith(".jsonl"):
-+            parent_posix = Path(norm_new).parent.as_posix()
-+            stem = Path(norm_new).stem
-+            if parent_posix in meta_dirs and _core.is_valid_id6(stem):
-+                staged_meta_paths.append((new_path, stem))
++        meta_id = _meta.meta_log_id6_from_path(
++            norm_new, extra_meta_dirs=extra_meta_dirs
++        )
++        if meta_id and _core.is_valid_id6(meta_id):
++            staged_meta_paths.append((new_path, meta_id))
 +
 +    if not staged_ipd_paths and not staged_meta_paths:
 +        return overlay_states, statuses, []
@@ -9150,7 +9343,7 @@ index 7bb430f8b..0bf3c24ed 100644
              plan_id = _meta.resolve_id_at(new_path, ":0:", project_context=ctx)
              if plan_id:
                  res = _meta.read_at(
-@@ -75,6 +187,14 @@ def _staged_ipd_overlay(repo_root: Path) -> Tuple[Dict[str, object], Dict[str, s
+@@ -75,6 +189,14 @@ def _staged_ipd_overlay(repo_root: Path) -> Tuple[Dict[str, object], Dict[str, s
                  )
              else:
                  res = _meta.read_path_at(new_path, ":0:", project_context=ctx)
@@ -9165,7 +9358,7 @@ index 7bb430f8b..0bf3c24ed 100644
              if res.kind != "ok" or res.state is None:
                  continue
              abs_ps = str((repo_root / new_path).resolve())
-@@ -82,7 +202,50 @@ def _staged_ipd_overlay(repo_root: Path) -> Tuple[Dict[str, object], Dict[str, s
+@@ -82,7 +204,50 @@ def _staged_ipd_overlay(repo_root: Path) -> Tuple[Dict[str, object], Dict[str, s
              st_val = _ce._plan_status_from_state(res.state)
              if st_val is not None:
                  statuses[abs_ps] = st_val
@@ -9217,7 +9410,7 @@ index 7bb430f8b..0bf3c24ed 100644
  
  
  def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
-@@ -96,45 +259,46 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
+@@ -96,45 +261,46 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
      from agent_workflows import ipd_schema as _S
  
      root = Path(repo_root).resolve() if repo_root is not None else Path(".").resolve()
@@ -9791,7 +9984,7 @@ index 6b02552f7..c85fddfc6 100644
          if ctx.is_agent or ctx.is_json:
              res_cmd = CommandResult(
 diff --git a/agent_workflows/ipd_lifecycle.py b/agent_workflows/ipd_lifecycle.py
-index 1b3bbf323..72b8a4808 100644
+index 1b3bbf323..9735c4452 100644
 --- a/agent_workflows/ipd_lifecycle.py
 +++ b/agent_workflows/ipd_lifecycle.py
 @@ -156,17 +156,153 @@ def worker_role_active(env: "Mapping[str, str]") -> bool:
@@ -10321,6 +10514,38 @@ index 1b3bbf323..72b8a4808 100644
          if not widening_is_acceptable(cmp_result):
              # `FINDING_RECEIPT_STALE` IS this shipped string (see the constant), so naming it here
              # changes no emitted byte while giving a caller the third id to branch on.
+@@ -4028,7 +4214,7 @@ def _pre_commit_phase_leaves_manifests_untouched() -> str:
+ 
+     Stated as one named, testable claim rather than left implicit in a comment, because the whole
+     correctness of plan `4xt6u4`'s fix rests on it and a future change could silently break it. If the
+-    pre-commit phase ever starts writing the shared `INDEX.json`/`INDEX.md` again, this claim becomes
++    pre-commit phase ever starts writing the shared static index manifests again, this claim becomes
+     false and a rollback would once more have real damage to repair - at which point the journal
+     snapshot that `4xt6u4` OQ-01 considered (`index_json_before`/`index_md_before`) becomes the right
+     mechanism after all. The test that pins this is what should fail first in that future.
+@@ -4049,7 +4235,7 @@ def _pre_commit_phase_leaves_manifests_untouched() -> str:
+     return (
+         "the pre-commit phase performs its mutations in a coordinator worktree and the plans "
+         "manifests are gitignored, and no phase of finalize regenerates them, so the SHARED "
+-        "INDEX.json/INDEX.md are never written; a rollback therefore restores them by not writing them."
++        "static index manifests are never written; a rollback therefore restores them by not writing them."
+     )
+ 
+ 
+@@ -4763,11 +4949,11 @@ def _rollback_precommit(
+ 
+     IT DELIBERATELY DOES NOT TOUCH THE PLANS MANIFESTS, AND THAT IS WHAT MAKES A FAILED TRANSITION
+     LEAVE NO TRACE (plan `4xt6u4`). It used to "regenerate the plans index from the CURRENT corpus"
+-    as its last step, which WROTE `INDEX.json`/`INDEX.md` rather than restoring whatever state they
++    as its last step, which WROTE the retired static index manifests rather than restoring whatever state they
+     were in. MEASURED at HEAD `daa48f42` with `fault_injection="after_move"` against a tree that had
+     no manifests: the plan was correctly restored to `pending/`, the `executed/` copy was removed and
+     HEAD was unmoved, yet `git status --porcelain` went from `''` to
+-    `?? .aw/records/plans/INDEX.json` + `?? .aw/records/plans/INDEX.md`. A rollback whose documented
++    untracked plans index manifest files. A rollback whose documented
+     job is to restore the tree it started from was itself the only thing changing it.
+ 
+     WHY NOT WRITING IS THE COMPLETE FIX, rather than snapshotting the manifests in the journal and
 @@ -4911,6 +5097,57 @@ def _rollback_precommit(
          except OSError as exc:
              return (False, f"rollback could not restore {orig_rel}: {exc}")
@@ -10379,6 +10604,19 @@ index 1b3bbf323..72b8a4808 100644
      # 3. Restore the exact prior Git-index entries for lifecycle-owned paths (no disjoint work).
      #    Since mutations moved into a coordinator-owned worktree (plan `u23gbn`), the shared index
      #    is normally untouched, so the common case is a no-op that writes nothing (F-5). When an
+@@ -4954,10 +5191,10 @@ def _rollback_precommit(
+                 pass
+ 
+     # 4. The plans manifests are DELIBERATELY NOT TOUCHED. See this function's docstring for the
+-    #    measurement: nothing in the pre-commit phase writes the shared `INDEX.json`/`INDEX.md`, so
++    #    measurement: nothing in the pre-commit phase writes the shared static index manifests, so
+     #    they are already in their pre-attempt state by the time we get here, and regenerating them
+     #    (which is what this step used to do) is the ONLY thing that made a failed transition leave
+-    #    `?? INDEX.json` / `?? INDEX.md` behind in a tree that had none. Do not "helpfully" restore
++    #    untracked index manifest files behind in a tree that had none. Do not "helpfully" restore
+     #    the refresh here: a rollback that writes a generated view cannot leave the tree as it found
+     #    it, and on the ABSENT path it cannot even tell created-and-ignored from never-existed.
+     #    The success path's fail-loud refresh is the one that matters and is untouched.
 @@ -4990,13 +5227,19 @@ def _early_recovery_result(
      A PRE-COMMIT phase deliberately returns None: the plan is still in its origin directory, and the
      transaction's own resume-rollback (in `_finalize_transaction`) handles it.
@@ -10400,6 +10638,15 @@ index 1b3bbf323..72b8a4808 100644
      if not early_id:
          return None
      journal = read_finalize_journal(repo_root, early_id)
+@@ -5116,7 +5359,7 @@ ROLLUP_SHARED_GATES: Tuple[str, ...] = (
+     # COORDINATOR-OWNED WORKTREE since plan `u23gbn`, not in the shared checkout, so the shared tree is
+     # never mid-move; the shared tree is then brought into line by the refusing fast-forward below.
+     "plan-move",
+-    # NO PLANS-INDEX REFRESH (plan `lywgzs`). Neither path regenerates `INDEX.json`/`INDEX.md` any
++    # NO PLANS-INDEX REFRESH (plan `lywgzs`). Neither path regenerates static index manifests any
+     # more: spec `4sd62s` 4.5 replaces the INDEX files with the SQLite metadata cache, and AC-26 makes
+     # finalize rely on that cache's freshness rule instead, so there is no index gate to share.
+     # The single PATH-SCOPED lifecycle commit over exactly `owned_paths` (never `git add -A`), produced
 @@ -5260,33 +5503,56 @@ def rollup_history_message(
  
  
@@ -10576,14 +10823,16 @@ index 1b3bbf323..72b8a4808 100644
              _write_finalize_journal(repo_root, journal)
              _fault("after_move")
          except _InjectedFault as exc:
-@@ -6155,6 +6462,7 @@ def _finalize_transaction(
+@@ -6155,7 +6462,8 @@ def _finalize_transaction(
          .relative_to(tx_git_root.resolve())
          .as_posix()
      )
+-    # The generated plans manifests (INDEX.json/INDEX.md) are deliberately ABSENT here. Finalize no
 +    meta_rel = _companion_meta_log_rel(tx_git_root, plans_dir, plan_id)
-     # The generated plans manifests (INDEX.json/INDEX.md) are deliberately ABSENT here. Finalize no
++    # The retired static plans manifests are deliberately ABSENT here. Finalize no
      # longer writes them at all (plan `lywgzs`, spec `4sd62s` 4.5: the SQLite metadata cache replaces
      # them), and they are generated output that no `aw` verb commits, so naming
+     # them here would (a) put a gitignored path in the `git add` set, which exits 1 and stages
 @@ -6163,7 +6471,7 @@ def _finalize_transaction(
      # `git restore --staged -- <p>` emit a spurious "pathspec did not match" error for an untracked
      # path, precisely when something has already gone wrong. `aw index plans --check` byte-compares
@@ -10593,6 +10842,15 @@ index 1b3bbf323..72b8a4808 100644
  
      # --- PREPARED: snapshot everything needed to roll back, atomically, before any mutation. ---
      rc, pre_head, _err = _git(tx_git_root, ["rev-parse", "HEAD"])
+@@ -6175,7 +6483,7 @@ def _finalize_transaction(
+     # rollback and nothing read them, because rollback regenerated the manifests from the corpus
+     # instead; they were dead weight describing a restore that never happened, and they were removed
+     # in `674f2c68`. `4xt6u4` then measured that the REGENERATION was itself the bug: it left
+-    # `?? INDEX.json` / `?? INDEX.md` in a tree that had none, so a failed transition did not leave
++    # untracked index manifest files in a tree that had none, so a failed transition did not leave
+     # the tree as it found it. The fix removed the regeneration rather than adding a restore, because
+     # NOTHING in the pre-commit phase writes the shared manifests (they are gitignored and the
+     # mutations happen in a coordinator worktree - see
 @@ -6325,7 +6633,13 @@ def _finalize_transaction(
              # old path from disk, and `git add` on a vanished path exits 128 ("pathspec did not match
              # any files"), which would abort the whole transaction. The rename is already in this
@@ -10608,6 +10866,15 @@ index 1b3bbf323..72b8a4808 100644
              stage = list(owned_paths)
              add_paths = [p for p in owned_paths if (coord.path / p).exists()]
              if add_paths:
+@@ -6473,7 +6787,7 @@ def _finalize_transaction(
+     journal["lifecycle_commit"] = lifecycle_commit
+     _write_finalize_journal(repo_root, journal)
+ 
+-    # NO PLANS-INDEX REFRESH HERE (plan `lywgzs`). Finalize used to regenerate `INDEX.json`/`INDEX.md`
++    # NO PLANS-INDEX REFRESH HERE (plan `lywgzs`). Finalize used to regenerate static index manifests
+     # at this point and fail the transaction when they did not converge. Spec `4sd62s` 4.5 replaces the
+     # INDEX files with the SQLite metadata cache, and AC-26 makes finalize rely on that cache's
+     # freshness rule instead, so a landed lifecycle commit goes straight to post-transition lint.
 diff --git a/agent_workflows/ipd_lint.py b/agent_workflows/ipd_lint.py
 index 533fb76bf..0fb600dd9 100644
 --- a/agent_workflows/ipd_lint.py
@@ -11450,7 +11717,7 @@ index 0050efae9..3f7fcdbeb 100644
              errors.append(
                  MetaError(
 diff --git a/agent_workflows/lane_containment.py b/agent_workflows/lane_containment.py
-index cf7c12910..7b17066f8 100644
+index cf7c12910..7b3cafad9 100644
 --- a/agent_workflows/lane_containment.py
 +++ b/agent_workflows/lane_containment.py
 @@ -704,6 +704,46 @@ def stage_companion_lane_artifact(
@@ -11500,7 +11767,25 @@ index cf7c12910..7b17066f8 100644
      write_companion_staged_baseline(lane_root_res, baseline)
  
      return lane_root_path / ".aw" / "records" / rel
-@@ -4026,6 +4066,10 @@ def inventory_lane(
+@@ -3975,13 +4015,12 @@ def inventory_lane(
+         if _is_within(path, accounted) or runner_shared.generated_manifest_paths(
+             [path]
+         ):
+-            # THE GENERATED INDEX MANIFESTS (`INDEX.json`/`INDEX.md`) are driver-written too, and this
++            # RETIRED GENERATED INDEX MANIFESTS were driver-written prior to spec `4sd62s` 4.5, and this
+             # was MEASURED rather than anticipated: `aw ipd finalize` - which the DRIVER runs, inside
+             # the lane - used to regenerate them on every success, so EVERY successfully finalized lane
+-            # held them. Finalize no longer writes them (plan `lywgzs`, spec `4sd62s` 4.5), but other
+-            # `aw` verbs a lane may run can still regenerate them, and a lane can inherit stale copies.
+-            # Without this clause the gate preserved every such lane forever, which is the "refusing
+-            # always" failure that would make the whole rule useless.
++            # held them. Finalize no longer writes them (plan `lywgzs`, spec `4sd62s` 4.5), and
++            # `generated_manifest_paths` now returns an empty list while keeping the shared predicate
++            # call site intact.
+             #
+             # THE PREDICATE IS THE EXISTING SHARED ONE (`generated_manifest_paths`, spec R6.1), not a
+             # second name list: the repository already has ONE definition of "this file is a generated
+@@ -4026,6 +4065,10 @@ def inventory_lane(
              # SCOPED NARROWLY AND ON PURPOSE: exactly this one relative path, taken from
              # `record_history.SIDECAR_RELPATH` rather than pattern-matched, so no other `.jsonl` and no
              # other file under the records tree is swept in by accident.
@@ -13819,10 +14104,20 @@ index 814a91e57..05989d887 100644
      return records
  
 diff --git a/agent_workflows/plans_index.py b/agent_workflows/plans_index.py
-index 62d84576c..583ad780d 100644
+index 62d84576c..103390ad8 100644
 --- a/agent_workflows/plans_index.py
 +++ b/agent_workflows/plans_index.py
-@@ -28,7 +28,7 @@ from agent_workflows import plans as _plans
+@@ -9,8 +9,7 @@ generated ``INDEX.{json,md}`` views (spec 4sd62s 4.5).
+ Consumes the shared core (Order 01: id6, Drift shape, dangling detector) and the required plan
+ ``Id`` (Order 02). The scan is RECURSIVE so plans that Order 05 moves into
+ ``<disposition>/YYYYMM/`` shards remain visible; disposition is the TOP-LEVEL directory even
+-when a plan sits in a shard subdir. Complements (does not replace) the disposition-grouped
+-``STATUS.md`` from ``plans.py``.
++when a plan sits in a shard subdir. Complements the disposition-grouped plan views from ``plans.py``.
+ """
+ 
+ from __future__ import annotations
+@@ -28,7 +27,7 @@ from agent_workflows import plans as _plans
  
  # (The former module-level `PLANS_DIR = ".agents/plans"` was dead - resolution is via `_dirs()` /
  # `resolve_record_path` - and was removed in Order 05, S5-DC01.)
@@ -13831,7 +14126,7 @@ index 62d84576c..583ad780d 100644
  
  
  class PlanEntry(NamedTuple):
-@@ -287,7 +287,7 @@ def plan_files(
+@@ -287,7 +286,7 @@ def plan_files(
      the ignored-path filter returns box-local `untracked/` plans that are never committed.
      (See backlog item `mlcbk9` and `specs._spec_files` docstring recording the same lesson.)
  
@@ -17529,7 +17824,7 @@ index 6306a7c02..704fb813c 100644
      return {
          "kind": kind,
 diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
-index aaaf89d87..fc6425257 100644
+index aaaf89d87..bab06fd46 100644
 --- a/agent_workflows/runner_shared.py
 +++ b/agent_workflows/runner_shared.py
 @@ -592,16 +592,22 @@ def _run_git(
@@ -17625,7 +17920,32 @@ index aaaf89d87..fc6425257 100644
      return impacts
  
  
-@@ -3102,6 +3118,22 @@ def _short_description_for_lane(
+@@ -824,18 +840,14 @@ def format_foreign_merge_refusal_reason(repo: Path) -> str:
+ 
+ 
+ def generated_manifest_paths(paths: Sequence[str]) -> list[str]:
+-    """The subset of ``paths`` that are GENERATED index manifests (`INDEX.json` / `INDEX.md`).
++    """Return generated static index manifest paths from ``paths`` (empty after spec ``4sd62s`` 4.5).
+ 
+-    These are byte-deterministically regenerated from the artifact files, so a conflict in one is not
+-    a substantive disagreement and is NOT resolved by editing it: the fix is to regenerate. Kept as a
+-    name test rather than a hardcoded path list so it holds for any record tree.
++    Static generated index manifests were retired in favor of the gitignored SQLite metadata
++    cache, so no tracked or untracked path is classified as a generated manifest. Signature
++    is retained for caller compatibility (re-exported by ``agy_runipd`` and ``oc_runipd``).
+     """
+-    out: list[str] = []
+-    for p in paths:
+-        name = p.rsplit("/", 1)[-1]
+-        if name in ("INDEX.json", "INDEX.md"):
+-            out.append(p)
+-    return out
++    _ = paths
++    return []
+ 
+ 
+ def format_merge_conflict_reason(
+@@ -3102,6 +3114,22 @@ def _short_description_for_lane(
                  pass
          for cand in candidates:
              if cand.is_file():
@@ -17648,7 +17968,7 @@ index aaaf89d87..fc6425257 100644
                  try:
                      text = cand.read_text(encoding="utf-8", errors="replace")
                  except OSError:
-@@ -4804,6 +4836,36 @@ def commit_review_shared_output(
+@@ -4804,6 +4832,33 @@ def commit_review_shared_output(
      return (sha.strip() if rc == 0 else None), tuple(paths)
  
  
@@ -17673,19 +17993,16 @@ index aaaf89d87..fc6425257 100644
 +
 +
 +def _companion_meta_log_id6(norm_p: str) -> str | None:
-+    """Return `<id6>` when `norm_p` is `.aw/records/meta/<id6>.jsonl` or `.agents/meta/<id6>.jsonl`."""
-+    for prefix in (".aw/records/meta/", ".agents/meta/"):
-+        if norm_p.startswith(prefix) and norm_p.endswith(".jsonl"):
-+            stem = norm_p[len(prefix) : -len(".jsonl")]
-+            if stem and "/" not in stem:
-+                return stem
-+    return None
++    """Return `<id6>` when `norm_p` is a companion metadata event log path."""
++    from agent_workflows import artifact_meta as _meta
++
++    return _meta.meta_log_id6_from_path(norm_p)
 +
 +
  def commit_spec_production_output(
      target_dir: Path,
      spec_id6: str,
-@@ -4813,12 +4875,13 @@ def commit_spec_production_output(
+@@ -4813,12 +4868,13 @@ def commit_spec_production_output(
      run_id: str | None = None,
      continued_plan_ids: set[str] | None = None,
  ) -> tuple[str | None, tuple[str, ...], tuple[str, ...]]:
@@ -17702,7 +18019,7 @@ index aaaf89d87..fc6425257 100644
      Any other changed or untracked file is classified as out_of_scope.
      """
      from agent_workflows import production_checks
-@@ -4859,18 +4922,14 @@ def commit_spec_production_output(
+@@ -4859,18 +4915,14 @@ def commit_spec_production_output(
      status_paths = sorted({p for p in status_paths if p})
  
      allowed: list[str] = []
@@ -17726,7 +18043,7 @@ index aaaf89d87..fc6425257 100644
              continue
          if is_companion and _is_target_records_path(norm_p):
              continue
-@@ -4888,6 +4947,7 @@ def commit_spec_production_output(
+@@ -4888,6 +4940,7 @@ def commit_spec_production_output(
              if p_id:
                  if p_id not in baseline_plan_ids:
                      allowed.append(p_str)
@@ -17734,7 +18051,7 @@ index aaaf89d87..fc6425257 100644
                      continue
                  if (
                      continued_plan_ids
-@@ -4897,9 +4957,26 @@ def commit_spec_production_output(
+@@ -4897,9 +4950,26 @@ def commit_spec_production_output(
                      and p_str not in renamed_paths
                  ):
                      allowed.append(p_str)
@@ -17761,7 +18078,7 @@ index aaaf89d87..fc6425257 100644
      if is_companion or not allowed:
          return None, (), tuple(out_of_scope)
  
-@@ -4950,7 +5027,7 @@ def commit_spec_transition_output(
+@@ -4950,7 +5020,7 @@ def commit_spec_transition_output(
      is_note: bool = False,
      host_label: str | None = None,
  ) -> tuple[str | None, tuple[str, ...]]:
@@ -17770,7 +18087,7 @@ index aaaf89d87..fc6425257 100644
      wt = Path(target_dir)
      if _is_companion_records_context(_resolve_companion_context(wt)):
          return None, ()
-@@ -4969,15 +5046,20 @@ def commit_spec_transition_output(
+@@ -4969,15 +5039,20 @@ def commit_spec_transition_output(
              status_paths.append(entry.strip().strip('"'))
      status_paths = sorted({p for p in status_paths if p})
  
@@ -17800,7 +18117,7 @@ index aaaf89d87..fc6425257 100644
      if not allowed:
          return None, ()
  
-@@ -5042,12 +5124,13 @@ def commit_backlog_production_output(
+@@ -5042,12 +5117,13 @@ def commit_backlog_production_output(
      run_id: str | None = None,
      continued_plan_ids: set[str] | None = None,
  ) -> tuple[str | None, tuple[str, ...], tuple[str, ...]]:
@@ -17817,7 +18134,7 @@ index aaaf89d87..fc6425257 100644
      Any other changed or untracked file is classified as out_of_scope.
      """
      from agent_workflows import production_checks
-@@ -5088,18 +5171,14 @@ def commit_backlog_production_output(
+@@ -5088,18 +5164,14 @@ def commit_backlog_production_output(
      status_paths = sorted({p for p in status_paths if p})
  
      allowed: list[str] = []
@@ -17841,7 +18158,7 @@ index aaaf89d87..fc6425257 100644
              continue
          if is_companion and _is_target_records_path(norm_p):
              continue
-@@ -5117,6 +5196,7 @@ def commit_backlog_production_output(
+@@ -5117,6 +5189,7 @@ def commit_backlog_production_output(
              if p_id:
                  if p_id not in baseline_plan_ids:
                      allowed.append(p_str)
@@ -17849,7 +18166,7 @@ index aaaf89d87..fc6425257 100644
                      continue
                  if (
                      continued_plan_ids
-@@ -5126,9 +5206,26 @@ def commit_backlog_production_output(
+@@ -5126,9 +5199,26 @@ def commit_backlog_production_output(
                      and p_str not in renamed_paths
                  ):
                      allowed.append(p_str)
@@ -17876,7 +18193,7 @@ index aaaf89d87..fc6425257 100644
      if is_companion or not allowed:
          return None, (), tuple(out_of_scope)
  
-@@ -5178,7 +5275,7 @@ def commit_backlog_transition_output(
+@@ -5178,7 +5268,7 @@ def commit_backlog_transition_output(
      run_id: str | None = None,
      host_label: str | None = None,
  ) -> tuple[str | None, tuple[str, ...]]:
@@ -17885,7 +18202,7 @@ index aaaf89d87..fc6425257 100644
      wt = Path(target_dir)
      if _is_companion_records_context(_resolve_companion_context(wt)):
          return None, ()
-@@ -5197,7 +5294,15 @@ def commit_backlog_transition_output(
+@@ -5197,7 +5287,15 @@ def commit_backlog_transition_output(
              status_paths.append(entry.strip().strip('"'))
      status_paths = sorted({p for p in status_paths if p})
  
@@ -17902,7 +18219,7 @@ index aaaf89d87..fc6425257 100644
      if not allowed:
          return None, ()
  
-@@ -6302,7 +6407,7 @@ def apply_records_only_rederivation(
+@@ -6302,7 +6400,7 @@ def apply_records_only_rederivation(
      against an old snapshot, so applying it as a patch would reintroduce the very staleness this
      function exists to remove. What is extracted is the KEY/VALUE pairs (already carried on the
      verdict) and the history bullet(s); what is written is those keys onto the CURRENT target (stage 2)
@@ -17911,7 +18228,7 @@ index aaaf89d87..fc6425257 100644
  
      THE WRITER'S OWN ALLOW-LIST IS CHECKED FOR EVERY VERDICT BEFORE ANY STAGE IS READ. The classifier
      accepts an injected allow-list so a test can prove that control is load-bearing; this function
-@@ -6330,9 +6435,6 @@ def apply_records_only_rederivation(
+@@ -6330,9 +6428,6 @@ def apply_records_only_rederivation(
                      f"(allow-list: {sorted(REDERIVABLE_FRONT_MATTER_KEYS)})",
                  )
  
@@ -17921,7 +18238,7 @@ index aaaf89d87..fc6425257 100644
      key_map = {
          "Work-Kind": "work_kind",
          "Priority": "priority",
-@@ -6365,18 +6467,14 @@ def apply_records_only_rederivation(
+@@ -6365,18 +6460,14 @@ def apply_records_only_rederivation(
          if not events:
              prepared.append((verdict.path, target_text))
              continue
@@ -17947,7 +18264,7 @@ index aaaf89d87..fc6425257 100644
  
      for path, text in prepared:
          dest = repo / path
-@@ -8972,7 +9070,7 @@ def _filter_lifecycle_record_paths(paths: Iterable[str]) -> list[str]:
+@@ -8972,7 +9063,7 @@ def _filter_lifecycle_record_paths(paths: Iterable[str]) -> list[str]:
      out non-record furniture is THIS CALLER'S OBLIGATION.
  
      Applies the same exclusions as :func:`check_engine._iter_type_files`:
@@ -17956,7 +18273,7 @@ index aaaf89d87..fc6425257 100644
      2. Requires the file to sit under a recognized lifecycle bucket of a supported type
         (:data:`lifecycle_dirs.LIFECYCLE_SUBDIRS`).
      3. Requires the type's own facet suffix (:data:`artifact_naming.TYPE_FACET`, e.g. ``.ipd.md`` for
-@@ -9146,13 +9244,134 @@ def check_review_lane_artifacts(
+@@ -9146,13 +9237,134 @@ def check_review_lane_artifacts(
  
                  doc = None
                  try:
@@ -18097,7 +18414,7 @@ index aaaf89d87..fc6425257 100644
                      if not lint_res.passing:
                          blocking = [
                              d
-@@ -9186,12 +9405,75 @@ def check_review_lane_artifacts(
+@@ -9186,12 +9398,75 @@ def check_review_lane_artifacts(
  
          # 3. Specs (.spec.md)
          elif norm_p.endswith(".spec.md"):
@@ -18176,7 +18493,7 @@ index aaaf89d87..fc6425257 100644
                          return (
                              False,
                              f"spec '{norm_p}' contract violation ({drift.rule}): {drift.detail}",
-@@ -16908,6 +17190,28 @@ def _read_state_for_path(
+@@ -16908,6 +17183,28 @@ def _read_state_for_path(
      try:
          ctx = _meta_context_for_repo(repo, _meta, _proj_ctx)
          records_root = Path(ctx.logical_roots["records"])
@@ -18205,7 +18522,7 @@ index aaaf89d87..fc6425257 100644
          state_root = Path(ctx.logical_roots["state"])
          scan_repo = _meta._scan_repo_root(ctx, records_root)
          records_root_res = records_root.resolve()
-@@ -17174,19 +17478,35 @@ def parse_plan_file(path: Path, repo: Path) -> PlanRecord | None:
+@@ -17174,19 +17471,35 @@ def parse_plan_file(path: Path, repo: Path) -> PlanRecord | None:
  
  
  def plan_kind_from_file(path: Path) -> str | None:
@@ -18247,7 +18564,7 @@ index aaaf89d87..fc6425257 100644
  
  
  def resolve_manifest_kind(
-@@ -17445,7 +17765,7 @@ def discover_plans(
+@@ -17445,7 +17758,7 @@ def discover_plans(
                  root == resolved or root in resolved.parents for root in plans_roots
              ):
                  continue
@@ -18256,7 +18573,7 @@ index aaaf89d87..fc6425257 100644
                  continue
              if resolved in seen or not resolved.is_file():
                  continue
-@@ -17554,7 +17874,7 @@ def discover_specs(repo: Path) -> dict[str, SpecRecord]:
+@@ -17554,7 +17867,7 @@ def discover_specs(repo: Path) -> dict[str, SpecRecord]:
                      sr == resolved or sr in resolved.parents for sr in spec_roots
                  ):
                      continue
@@ -18265,7 +18582,7 @@ index aaaf89d87..fc6425257 100644
                      continue
                  if not resolved.is_file():
                      continue
-@@ -17944,8 +18264,8 @@ def resolve_plan_path(repo: Path, configured: str, id6: str) -> Path:
+@@ -17944,8 +18257,8 @@ def resolve_plan_path(repo: Path, configured: str, id6: str) -> Path:
                  raise DriverError(
                      f"Refusing {configured!r} for IPD {id6}: it is {what}, not an IPD plan"
                  )
@@ -18276,7 +18593,7 @@ index aaaf89d87..fc6425257 100644
                  raise DriverError(
                      f"Refusing {configured!r} for IPD {id6}: it is {what}, not an IPD plan"
                  )
-@@ -18848,9 +19168,11 @@ def plan_authoring_complete(repo: Path | None, rel_or_abs_file: str) -> bool | N
+@@ -18848,9 +19161,11 @@ def plan_authoring_complete(repo: Path | None, rel_or_abs_file: str) -> bool | N
          path = Path(rel_or_abs_file)
          if not path.is_absolute():
              path = Path(repo) / path
@@ -18290,7 +18607,7 @@ index aaaf89d87..fc6425257 100644
      except (OSError, UnicodeDecodeError):
          return None
  
-@@ -24665,8 +24987,8 @@ def probe_orchestrator(
+@@ -24665,8 +24980,8 @@ def probe_orchestrator(
  
      options = state.get("options") or {}
      model = options.get("model") or ""
@@ -18301,7 +18618,7 @@ index aaaf89d87..fc6425257 100644
          ans = (
              PROBE_ANSWER_NO_EXECUTIONS
              if rec.verdict == coverage_record.COVERAGE_PASS
-@@ -25457,14 +25779,21 @@ def enforce_freeze_time_refusal(
+@@ -25457,14 +25772,21 @@ def enforce_freeze_time_refusal(
              try:
                  content_bytes = abs_path.read_bytes()
                  digest = hashlib.sha256(content_bytes).hexdigest()
@@ -18328,7 +18645,7 @@ index aaaf89d87..fc6425257 100644
                      _FREEZE_GATE_CACHE[cache_key] = drifts
                  for d in drifts:
                      if getattr(d, "severity", "") != "info":
-@@ -25484,14 +25813,21 @@ def enforce_freeze_time_refusal(
+@@ -25484,14 +25806,21 @@ def enforce_freeze_time_refusal(
              try:
                  content_bytes = abs_path.read_bytes()
                  digest = hashlib.sha256(content_bytes).hexdigest()
@@ -18355,7 +18672,7 @@ index aaaf89d87..fc6425257 100644
                      _FREEZE_GATE_CACHE[cache_key] = drifts
                  for d in drifts:
                      if getattr(d, "severity", "") != "info":
-@@ -25816,7 +26152,11 @@ def enforce_orchestrator_shape_gate(
+@@ -25816,7 +26145,11 @@ def enforce_orchestrator_shape_gate(
      targets = queued_orchestrator_targets(state, repo=Path(repo))
      outcomes: list[tuple[ProbeTarget, _lint.OrchestratorRowResult]] = []
      for target in targets:
@@ -18368,7 +18685,7 @@ index aaaf89d87..fc6425257 100644
          outcomes.append((target, res))
  
      blocking = [(target, res) for target, res in outcomes if not res.conforming]
-@@ -27925,13 +28265,31 @@ def hold_attended_plan(
+@@ -27925,13 +28258,31 @@ def hold_attended_plan(
      """
      if q_entry.get("action") != "execute" or plan_path is None:
          return False
@@ -18404,7 +18721,7 @@ index aaaf89d87..fc6425257 100644
          return False
      if interactive:
          q_entry[ATTENDED_KEY] = True
-@@ -34532,6 +34890,7 @@ def run_review_sequence(
+@@ -34532,6 +34883,7 @@ def run_review_sequence(
      attempt: MutableMapping[str, Any],
      seq: int = 1,
      total: int = 1,
@@ -18412,7 +18729,7 @@ index aaaf89d87..fc6425257 100644
  ) -> tuple[int, str | None, Path, list[str]]:
      """Execute a plan review as a tiered sequence of prompts (spec k3yx72, Set revsteps, IPD uiyoax)."""
      import hashlib
-@@ -34558,17 +34917,82 @@ def run_review_sequence(
+@@ -34558,17 +34910,82 @@ def run_review_sequence(
              else (target_root / item.get("configured_file", ""))
          )
  
@@ -18499,7 +18816,7 @@ index aaaf89d87..fc6425257 100644
      facts_md = review_tier.render_tier_facts(tf)
  
      _rc_h, head_out, _ = _run_git(target_root, ["rev-parse", "HEAD"])
-@@ -34687,7 +35111,10 @@ def run_review_sequence(
+@@ -34687,7 +35104,10 @@ def run_review_sequence(
          return 0, cur_session, run_dir / f"{log_suffix}.jsonl", []
  
      def _check_verdict_guard(cur_text: str) -> bool:
@@ -18511,7 +18828,7 @@ index aaaf89d87..fc6425257 100644
          if cur_verdicts != baseline_verdicts:
              return True
          if baseline_head:
-@@ -34704,6 +35131,8 @@ def run_review_sequence(
+@@ -34704,6 +35124,8 @@ def run_review_sequence(
      def _revert_verdict_guard(pre_text: str, cur_text: str) -> None:
          reverted = review_sequence.restore_pre_s7_plan(pre_text, cur_text)
          plan_file.write_text(reverted, encoding="utf-8")
@@ -18520,7 +18837,7 @@ index aaaf89d87..fc6425257 100644
          if baseline_head:
              _rc_l, log_out, _ = _run_git(
                  target_root,
-@@ -34717,7 +35146,7 @@ def run_review_sequence(
+@@ -34717,7 +35139,7 @@ def run_review_sequence(
      snap_dir = run_dir / "snapshots"
      snap_dir.mkdir(parents=True, exist_ok=True)
  
@@ -18529,7 +18846,7 @@ index aaaf89d87..fc6425257 100644
          all_attempts = [
              a for a in item.get("attempts", []) if isinstance(a, MutableMapping)
          ]
-@@ -34743,8 +35172,9 @@ def run_review_sequence(
+@@ -34743,8 +35165,9 @@ def run_review_sequence(
      limit_reached = False
      limit_instruction = ""
      after_r_text: str | None = None
@@ -18540,7 +18857,7 @@ index aaaf89d87..fc6425257 100644
          last_step = review_steps[-1]
          last_sha = last_step.get("plan_sha256")
          step_session = last_step.get("session_id")
-@@ -34814,27 +35244,27 @@ def run_review_sequence(
+@@ -34814,27 +35237,27 @@ def run_review_sequence(
                  plan_file.write_text(plan_text_initial, encoding="utf-8")
          else:
              plan_file.write_text(plan_text_initial, encoding="utf-8")
@@ -18587,7 +18904,7 @@ index aaaf89d87..fc6425257 100644
              )
          save_state(run_dir, state)
          return 1, s_id, last_log, last_argv
-@@ -34915,11 +35345,17 @@ def run_review_sequence(
+@@ -34915,11 +35338,17 @@ def run_review_sequence(
  
          # Check structural diff on P
          if "P" in p1_checks:
@@ -18606,7 +18923,7 @@ index aaaf89d87..fc6425257 100644
                  p1_was_reasked = True
                  reask_body = f"Proofreading edits contained refused structural changes: {'; '.join(refused_diff)}"
                  reask_prompt = review_sequence.render_reask("P", reask_body)
-@@ -34935,8 +35371,12 @@ def run_review_sequence(
+@@ -34935,8 +35364,12 @@ def run_review_sequence(
                  plan_text_after = plan_file.read_text(encoding="utf-8")
                  reply_text = _get_reply_text(log_path)
                  review_text = _get_review_text()
@@ -18620,7 +18937,7 @@ index aaaf89d87..fc6425257 100644
                  )
                  if refused_diff2:
                      return _fail_incomplete(
-@@ -35039,6 +35479,7 @@ def run_review_sequence(
+@@ -35039,6 +35472,7 @@ def run_review_sequence(
  
          if any(c in ("R2", "R4") for c in p1_checks):
              after_r_text = plan_text_after
@@ -18628,7 +18945,7 @@ index aaaf89d87..fc6425257 100644
          p1_sha = hashlib.sha256(plan_text_after.encode("utf-8")).hexdigest()
          (snap_dir / f"{p1_sha}.plan.md").write_text(plan_text_after, encoding="utf-8")
          step_1_rec = {
-@@ -35092,6 +35533,7 @@ def run_review_sequence(
+@@ -35092,6 +35526,7 @@ def run_review_sequence(
              p_text = p_text + "\n\n" + limit_instruction
  
          plan_text_before = plan_file.read_text(encoding="utf-8")
@@ -18636,7 +18953,7 @@ index aaaf89d87..fc6425257 100644
  
          if not (resumed_rereview and k == s6_idx):
              p_path = write_prompt(
-@@ -35110,12 +35552,19 @@ def run_review_sequence(
+@@ -35110,12 +35545,19 @@ def run_review_sequence(
              ):
                  raise
              except Exception as disp_err:
@@ -18660,7 +18977,7 @@ index aaaf89d87..fc6425257 100644
                      plan_file.write_text(plan_text_initial, encoding="utf-8")
                      return run_review_sequence(
                          prompt_path,
-@@ -35138,6 +35587,7 @@ def run_review_sequence(
+@@ -35138,6 +35580,7 @@ def run_review_sequence(
                          attempt=attempt,
                          seq=seq,
                          total=total,
@@ -18668,7 +18985,7 @@ index aaaf89d87..fc6425257 100644
                      )
                  return _fail_incomplete(
                      f"step {k} dispatch failed: {disp_err}",
-@@ -35147,10 +35597,12 @@ def run_review_sequence(
+@@ -35147,10 +35590,12 @@ def run_review_sequence(
                  )
  
              plan_text_after = plan_file.read_text(encoding="utf-8")
@@ -18681,7 +18998,7 @@ index aaaf89d87..fc6425257 100644
              reply_text = ""
              review_text = _get_review_text()
  
-@@ -35187,6 +35639,7 @@ def run_review_sequence(
+@@ -35187,6 +35632,7 @@ def run_review_sequence(
                      reply_text,
                      repo_root=target_root,
                      plan_path=plan_file,
@@ -18689,7 +19006,7 @@ index aaaf89d87..fc6425257 100644
                  )
                  if err:
                      failed_check, failed_reason = "S5", err
-@@ -35207,7 +35660,14 @@ def run_review_sequence(
+@@ -35207,7 +35653,14 @@ def run_review_sequence(
  
              if failed_check is None and "S7" in group_checks:
                  err = review_sequence.check_S7(
@@ -18705,7 +19022,7 @@ index aaaf89d87..fc6425257 100644
                  )
                  if err:
                      failed_check, failed_reason = "S7", err
-@@ -35215,7 +35675,9 @@ def run_review_sequence(
+@@ -35215,7 +35668,9 @@ def run_review_sequence(
                      from agent_workflows import review_rereview
  
                      err_lim = review_rereview.check_limit_s7(
@@ -18716,7 +19033,7 @@ index aaaf89d87..fc6425257 100644
                      )
                      if err_lim:
                          failed_check, failed_reason = "S7", err_lim
-@@ -35246,6 +35708,7 @@ def run_review_sequence(
+@@ -35246,6 +35701,7 @@ def run_review_sequence(
                      reask_p, k, f"{lbl}-reask", session_id
                  )
                  plan_text_after = plan_file.read_text(encoding="utf-8")
@@ -18724,7 +19041,7 @@ index aaaf89d87..fc6425257 100644
                  reply_text = _get_reply_text(step_log_path)
                  review_text = _get_review_text()
  
-@@ -35263,6 +35726,7 @@ def run_review_sequence(
+@@ -35263,6 +35719,7 @@ def run_review_sequence(
                          reply_text,
                          repo_root=target_root,
                          plan_path=plan_file,
@@ -18732,7 +19049,7 @@ index aaaf89d87..fc6425257 100644
                      )
                  elif failed_check == "S6":
                      err2 = review_sequence.check_S6(
-@@ -35270,13 +35734,22 @@ def run_review_sequence(
+@@ -35270,13 +35727,22 @@ def run_review_sequence(
                      )
                  elif failed_check == "S7":
                      err2 = review_sequence.check_S7(
@@ -18757,7 +19074,7 @@ index aaaf89d87..fc6425257 100644
                          )
                  else:
                      err2 = review_sequence.check_steps(
-@@ -35396,6 +35869,7 @@ def run_review_sequence(
+@@ -35396,6 +35862,7 @@ def run_review_sequence(
  
              if any(c in ("R2", "R4") for c in group_checks):
                  after_r_text = plan_text_after
@@ -18765,7 +19082,7 @@ index aaaf89d87..fc6425257 100644
  
          # Delegate S6 if review_rereview is present
          if "S6" in group_checks:
-@@ -35459,6 +35933,7 @@ def run_review_sequence(
+@@ -35459,6 +35926,7 @@ def run_review_sequence(
                      )
                      last_rereview_log = Path(r_log_path)
                      plan_text_a = plan_file.read_text(encoding="utf-8")
@@ -18773,7 +19090,7 @@ index aaaf89d87..fc6425257 100644
                      r_reply = _get_reply_text(r_log_path)
                      r_review = _get_review_text()
  
-@@ -35481,6 +35956,7 @@ def run_review_sequence(
+@@ -35481,6 +35949,7 @@ def run_review_sequence(
                                  r_reply,
                                  repo_root=target_root,
                                  plan_path=plan_file,
@@ -18781,7 +19098,7 @@ index aaaf89d87..fc6425257 100644
                              )
                              if err:
                                  failed_chk, failed_rsn = "S5", err
-@@ -35506,6 +35982,7 @@ def run_review_sequence(
+@@ -35506,6 +35975,7 @@ def run_review_sequence(
                              )
                              last_rereview_log = Path(r_log_path)
                              plan_text_a = plan_file.read_text(encoding="utf-8")
@@ -18789,7 +19106,7 @@ index aaaf89d87..fc6425257 100644
                              r_reply = _get_reply_text(r_log_path)
                              r_review = _get_review_text()
                              if failed_chk == "S5":
-@@ -35516,6 +35993,7 @@ def run_review_sequence(
+@@ -35516,6 +35986,7 @@ def run_review_sequence(
                                      r_reply,
                                      repo_root=target_root,
                                      plan_path=plan_file,
@@ -18797,7 +19114,7 @@ index aaaf89d87..fc6425257 100644
                                  )
                              else:
                                  err2 = review_sequence.check_steps(
-@@ -35627,7 +36105,12 @@ def run_review_sequence(
+@@ -35627,7 +36098,12 @@ def run_review_sequence(
                  try:
                      s6_arg = "" if resumed_rereview else reply_text
                      rereview_res = review_rereview.run_rereview_loop(
@@ -18811,7 +19128,7 @@ index aaaf89d87..fc6425257 100644
                      )
                  except (
                      KeyboardInterrupt,
-@@ -35637,12 +36120,19 @@ def run_review_sequence(
+@@ -35637,12 +36113,19 @@ def run_review_sequence(
                  ):
                      raise
                  except Exception as r_err:
@@ -18835,7 +19152,7 @@ index aaaf89d87..fc6425257 100644
                          plan_file.write_text(plan_text_initial, encoding="utf-8")
                          return run_review_sequence(
                              prompt_path,
-@@ -35665,6 +36155,7 @@ def run_review_sequence(
+@@ -35665,6 +36148,7 @@ def run_review_sequence(
                              attempt=attempt,
                              seq=seq,
                              total=total,
@@ -18843,7 +19160,7 @@ index aaaf89d87..fc6425257 100644
                          )
                      return _fail_incomplete(
                          f"re-review loop failed: {r_err}",
-@@ -42296,6 +42787,20 @@ def _initialize_run_core_once(
+@@ -42296,6 +42780,20 @@ def _initialize_run_core_once(
          #    and the probe gate. Siting this deterministic, free check before the run directory ensures
          #    `--prepare-only` evaluates orchestrator shape conformance and refuses invalid queues rather
          #    than printing a non-runnable queue.
@@ -18864,7 +19181,7 @@ index aaaf89d87..fc6425257 100644
          # artdispatch jdn790: THE FREEZE-TIME WHOLE-RUN REFUSAL GATE (spec z7nbn1 1.3, 1.4, 1.7)
          # Refuses before any durable state (run_dir, sessions, leases, worktrees) if any item has:
          # 1. Undetermined action (spec 5.1, 1.7)
-@@ -42314,18 +42819,6 @@ def _initialize_run_core_once(
+@@ -42314,18 +42812,6 @@ def _initialize_run_core_once(
  
          enforce_orchestrator_shape_gate({"queue": queue}, repo=repo)
  
@@ -18883,7 +19200,7 @@ index aaaf89d87..fc6425257 100644
      preflight_events: list[dict[str, Any]] = []
      unanswered_preflight: list[tuple[dict[str, Any], PreflightQuestion]] = []
  
-@@ -46165,16 +46658,33 @@ def _promote_reviewed_plan(
+@@ -46165,16 +46651,33 @@ def _promote_reviewed_plan(
      """
      from agent_workflows import plan_readiness as _pr
  
@@ -18924,7 +19241,7 @@ index aaaf89d87..fc6425257 100644
      cmd = pinned_module_argv(
          [
              "ipd",
-@@ -46929,11 +47439,26 @@ def record_item_spec_edits(
+@@ -46929,11 +47432,26 @@ def record_item_spec_edits(
                      refused = True
              except Exception:
                  refused = True
@@ -18951,7 +19268,7 @@ index aaaf89d87..fc6425257 100644
      )
      item["spec_edits"] = record
      return record
-@@ -47451,15 +47976,40 @@ def _close_already_complete_backlog_item(
+@@ -47451,15 +47969,40 @@ def _close_already_complete_backlog_item(
      try:
          from agent_workflows import check_engine as _ce
  
@@ -18999,7 +19316,7 @@ index aaaf89d87..fc6425257 100644
              if not _ce._same_release(repo, carrier_gate, item_gate):
                  evidence = ""
      except Exception:
-@@ -52701,6 +53251,11 @@ def execute_item_core(
+@@ -52701,6 +53244,11 @@ def execute_item_core(
                      )
                  save_state(run_dir, state)
  
@@ -19011,7 +19328,7 @@ index aaaf89d87..fc6425257 100644
              review_orch_res = handle_review_orchestrator_readiness(
                  tree=Path(wt_handle.path),
                  item=item,
-@@ -52719,6 +53274,17 @@ def execute_item_core(
+@@ -52719,6 +53267,17 @@ def execute_item_core(
                  save_state=save_state,
                  append_jsonl=append_jsonl,
              )
@@ -19029,7 +19346,7 @@ index aaaf89d87..fc6425257 100644
              if review_orch_res.refused:
                  disposition = "fail-gate"
                  attempt["disposition"] = "fail-gate"
-@@ -52934,6 +53500,41 @@ def execute_item_core(
+@@ -52934,6 +53493,41 @@ def execute_item_core(
                          )
                      )
          elif is_review and wt_handle is None:
@@ -19071,7 +19388,7 @@ index aaaf89d87..fc6425257 100644
              if disposition == "fail-gate":
                  attempt["review_integrated"] = False
                  item["review_integrated"] = False
-@@ -52992,29 +53593,30 @@ def execute_item_core(
+@@ -52992,29 +53586,30 @@ def execute_item_core(
                      item["review_integrated"] = True
                  save_state(run_dir, state)
  
@@ -19125,7 +19442,7 @@ index aaaf89d87..fc6425257 100644
          elif is_spec_production:
              target_tree = Path(work_dir) if work_dir else repo
              from agent_workflows import check_engine as _ce
-@@ -56366,6 +56968,7 @@ def commit_backlog_close(
+@@ -56366,6 +56961,7 @@ def commit_backlog_close(
          rec_dir = project_records_dir(repo)
          rel_rec = rec_dir.resolve().relative_to(Path(repo).resolve()).as_posix()
          possible_roots.append(f"{rel_rec}/backlog")
@@ -19133,7 +19450,7 @@ index aaaf89d87..fc6425257 100644
      except Exception:
          pass
      possible_roots.append(".agents/backlog")
-@@ -57162,35 +57765,126 @@ def _collect_lane_added_open_backlogs(
+@@ -57162,35 +57758,126 @@ def _collect_lane_added_open_backlogs(
      return candidates, skipped
  
  
@@ -19275,7 +19592,7 @@ index aaaf89d87..fc6425257 100644
  
  
  _PROPOSAL_SUMMARY_STRIP_CHARS = " .,;:!?-_/([{'\""
-@@ -57285,7 +57979,27 @@ def perform_coordinator_proposal_file(
+@@ -57285,7 +57972,27 @@ def perform_coordinator_proposal_file(
      item_blocks_release: str | None = None
  
      item_plan_file = item.get("configured_file")
@@ -19304,7 +19621,7 @@ index aaaf89d87..fc6425257 100644
          try:
              p_path = resolve_plan_path(repo, str(item_plan_file), item_id6)
              if p_path and p_path.is_file():
-@@ -57360,7 +58074,6 @@ def perform_coordinator_proposal_file(
+@@ -57360,7 +58067,6 @@ def perform_coordinator_proposal_file(
          skipped_backlog_reasons: tuple[tuple[str, str], ...] = (),
      ) -> ProposalFilingResult:
          from agent_workflows import artifact_core as _core
@@ -19312,7 +19629,7 @@ index aaaf89d87..fc6425257 100644
  
          proposals_dir = run_dir / "proposals"
          proposals_dir.mkdir(parents=True, exist_ok=True)
-@@ -57379,23 +58092,16 @@ def perform_coordinator_proposal_file(
+@@ -57379,23 +58085,16 @@ def perform_coordinator_proposal_file(
                  f"- Id: {item_id6}\n\n"
                  f"{body_text}\n"
              )
@@ -19346,7 +19663,7 @@ index aaaf89d87..fc6425257 100644
              )
          else:
              base_content = (
-@@ -57405,26 +58111,14 @@ def perform_coordinator_proposal_file(
+@@ -57405,26 +58104,14 @@ def perform_coordinator_proposal_file(
                  f"- Summary: Proposal from {item_id6}: {clean_summary}\n\n"
                  f"{body_text}\n"
              )
@@ -19381,7 +19698,7 @@ index aaaf89d87..fc6425257 100644
              )
          _core.atomic_write(fallback_file, fallback_content)
          rel_path = str(fallback_file)
-@@ -57450,12 +58144,18 @@ def perform_coordinator_proposal_file(
+@@ -57450,12 +58137,18 @@ def perform_coordinator_proposal_file(
          *,
          records_dir_override: Path | None = None,
          commit_root_override: Path | None = None,
@@ -19403,7 +19720,7 @@ index aaaf89d87..fc6425257 100644
  
          from agent_workflows import (
              artifact_core as _core,
-@@ -57488,21 +58188,76 @@ def perform_coordinator_proposal_file(
+@@ -57488,21 +58181,76 @@ def perform_coordinator_proposal_file(
                  skipped.append((rel_path, "invalid-utf8"))
                  continue
  
@@ -19487,7 +19804,7 @@ index aaaf89d87..fc6425257 100644
                  )
                  else None
              )
-@@ -57552,6 +58307,23 @@ def perform_coordinator_proposal_file(
+@@ -57552,6 +58300,23 @@ def perform_coordinator_proposal_file(
  
              target_path.parent.mkdir(parents=True, exist_ok=True)
              _core.atomic_write(target_path, text)
@@ -19511,7 +19828,7 @@ index aaaf89d87..fc6425257 100644
              if parsed_id:
                  existing_ids.add(parsed_id)
              if commit_root_override is not None:
-@@ -57569,7 +58341,7 @@ def perform_coordinator_proposal_file(
+@@ -57569,7 +58334,7 @@ def perform_coordinator_proposal_file(
              else:
                  recovered.append(rel_path)
  
@@ -19520,7 +19837,7 @@ index aaaf89d87..fc6425257 100644
  
      from agent_workflows import project_context as _proj_ctx
  
-@@ -57626,17 +58398,15 @@ def perform_coordinator_proposal_file(
+@@ -57626,17 +58391,15 @@ def perform_coordinator_proposal_file(
                              f"needs-attended: the proposing plan could not be resolved: {exc}",
                              skipped_backlog_reasons=tuple(lane_pre_skipped),
                          )
@@ -19542,7 +19859,7 @@ index aaaf89d87..fc6425257 100644
                          commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                  elif size == "small":
                      setid = f"prop-{item_id6}"
-@@ -57709,25 +58479,27 @@ def perform_coordinator_proposal_file(
+@@ -57709,25 +58472,27 @@ def perform_coordinator_proposal_file(
                      created_path = created_plan
                      created_is_new = True
                      plan_content = created_plan.read_text(encoding="utf-8")
@@ -19581,7 +19898,7 @@ index aaaf89d87..fc6425257 100644
                          )
                      commit_msg = (
                          f"Scaffold draft plan for agent proposal from {item_id6}"
-@@ -57799,7 +58571,11 @@ def perform_coordinator_proposal_file(
+@@ -57799,7 +58564,11 @@ def perform_coordinator_proposal_file(
                      commit_msg = f"File backlog item for agent proposal from {item_id6}"
  
                  assert created_path is not None
@@ -19594,7 +19911,7 @@ index aaaf89d87..fc6425257 100644
                      repo,
                      record_id6,
                      records_dir_override=resolved_records_dir,
-@@ -57841,10 +58617,27 @@ def perform_coordinator_proposal_file(
+@@ -57841,10 +58610,27 @@ def perform_coordinator_proposal_file(
                          skipped_backlog_reasons=tuple(skipped_reasons),
                      )
  
@@ -19624,7 +19941,7 @@ index aaaf89d87..fc6425257 100644
                  )
                  commit_sha = None
                  commit_exc = None
-@@ -57866,11 +58659,22 @@ def perform_coordinator_proposal_file(
+@@ -57866,11 +58652,22 @@ def perform_coordinator_proposal_file(
                          with contextlib.suppress(OSError):
                              (git_root_res / rec_rel).unlink()
                          skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -19648,7 +19965,7 @@ index aaaf89d87..fc6425257 100644
                      if needs_attended_unchanged:
                          return ProposalFilingResult(
                              filed=True,
-@@ -57887,7 +58691,7 @@ def perform_coordinator_proposal_file(
+@@ -57887,7 +58684,7 @@ def perform_coordinator_proposal_file(
                      try:
                          commit_outcome = _gch.offer_commit(
                              git_root_res,
@@ -19657,7 +19974,7 @@ index aaaf89d87..fc6425257 100644
                              message=commit_msg,
                              assume_yes=True,
                              interactive=False,
-@@ -57962,19 +58766,17 @@ def perform_coordinator_proposal_file(
+@@ -57962,19 +58759,17 @@ def perform_coordinator_proposal_file(
                                  f"needs-attended: the proposing plan could not be resolved: {exc}",
                                  skipped_backlog_reasons=tuple(lane_pre_skipped),
                              )
@@ -19681,7 +19998,7 @@ index aaaf89d87..fc6425257 100644
                              commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                      elif size == "small":
                          setid = f"prop-{item_id6}"
-@@ -58037,7 +58839,9 @@ def perform_coordinator_proposal_file(
+@@ -58037,7 +58832,9 @@ def perform_coordinator_proposal_file(
                          created_plan = matching[0]
                          plan_content = created_plan.read_text(encoding="utf-8")
                          record_id6 = (
@@ -19692,7 +20009,7 @@ index aaaf89d87..fc6425257 100644
                          )
  
                          from agent_workflows import artifact_core as _core
-@@ -58045,23 +58849,21 @@ def perform_coordinator_proposal_file(
+@@ -58045,23 +58842,21 @@ def perform_coordinator_proposal_file(
  
                          plan_content = plan_content.rstrip() + "\n\n" + body_text
                          _core.atomic_write(created_plan, plan_content)
@@ -19724,7 +20041,7 @@ index aaaf89d87..fc6425257 100644
                              )
                          new_record_rel = str(
                              created_plan.relative_to(coord.path)
-@@ -58136,9 +58938,11 @@ def perform_coordinator_proposal_file(
+@@ -58136,9 +58931,11 @@ def perform_coordinator_proposal_file(
  
                      # Validate and materialize lane defect backlogs AFTER new_record_rel and
                      # record_id6 are resolved so st_mtime selection cannot pick a recovered file.
@@ -19739,7 +20056,7 @@ index aaaf89d87..fc6425257 100644
                      last_skipped = tuple(skipped_reasons)
  
                      if needs_attended_unchanged and not recovered_paths:
-@@ -58154,10 +58958,37 @@ def perform_coordinator_proposal_file(
+@@ -58154,10 +58951,37 @@ def perform_coordinator_proposal_file(
                              skipped_backlog_reasons=tuple(skipped_reasons),
                          )
  
@@ -19779,7 +20096,7 @@ index aaaf89d87..fc6425257 100644
                      )
                      commit_sha = None
                      commit_exc = None
-@@ -58179,11 +59010,22 @@ def perform_coordinator_proposal_file(
+@@ -58179,11 +59003,22 @@ def perform_coordinator_proposal_file(
                              with contextlib.suppress(OSError):
                                  (coord.path / rec_rel).unlink()
                              skipped_reasons.append((rec_rel, "commit-hook-rejected"))
@@ -19803,7 +20120,7 @@ index aaaf89d87..fc6425257 100644
                          last_skipped = tuple(skipped_reasons)
                          if needs_attended_unchanged:
                              return ProposalFilingResult(
-@@ -58201,7 +59043,7 @@ def perform_coordinator_proposal_file(
+@@ -58201,7 +59036,7 @@ def perform_coordinator_proposal_file(
                          try:
                              commit_outcome = _gch.offer_commit(
                                  coord.path,
@@ -19812,7 +20129,7 @@ index aaaf89d87..fc6425257 100644
                                  message=commit_msg,
                                  assume_yes=True,
                                  interactive=False,
-@@ -58558,7 +59400,9 @@ def integration_is_earned(
+@@ -58558,7 +59393,9 @@ def integration_is_earned(
  DEPENDENCY_FATAL_RULES = frozenset(("check.ipd-dependency-ambiguous",))
  
  
@@ -19823,7 +20140,7 @@ index aaaf89d87..fc6425257 100644
      """Map each selected plan's path to the action THIS run would take on it (`runner_shared.action_for`).
  
      Spec 25kzda 2.9 makes `executed:` satisfaction ACTION-DEPENDENT, so the shared evaluator needs to
-@@ -58571,10 +59415,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+@@ -58571,10 +59408,20 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
  
      out: dict[str, str] = {}
      for path, text in plans:
@@ -19847,7 +20164,7 @@ index aaaf89d87..fc6425257 100644
          except Exception:
              continue
          # FAIL CLOSED, EXPLICITLY. Only a plan whose `- Status:` we actually READ may claim the
-@@ -58589,7 +59443,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
+@@ -58589,7 +59436,9 @@ def _consuming_actions_for(plans: list[tuple[Path, str]]) -> dict[str, str]:
              if status.strip().lower() == "draft":
                  from agent_workflows import ipd_authoring
  
@@ -19858,7 +20175,7 @@ index aaaf89d87..fc6425257 100644
              action = action_for(kind, status, authoring_complete=complete)
          except Exception:
              continue
-@@ -58634,7 +59490,10 @@ def preflight_dependency_findings(
+@@ -58634,7 +59483,10 @@ def preflight_dependency_findings(
      if not plans:
          return []
      drift = _ce.evaluate_ipd_dependencies(
@@ -19870,7 +20187,7 @@ index aaaf89d87..fc6425257 100644
      )
      return [(d.location, d.rule, d.detail) for d in drift]
  
-@@ -60801,6 +61660,8 @@ def spec_edit_record(
+@@ -60801,6 +61653,8 @@ def spec_edit_record(
      acks: "Mapping[str, str]",
      *,
      state: str,
@@ -19879,7 +20196,7 @@ index aaaf89d87..fc6425257 100644
  ) -> dict[str, Any]:
      """The durable, spec-FILTERED view of one item's two-way scope reconciliation (E-03).
  
-@@ -60817,11 +61678,24 @@ def spec_edit_record(
+@@ -60817,11 +61671,24 @@ def spec_edit_record(
      ``state`` must be one of the three constants above and is stored verbatim, because the renderer's
      honesty depends on distinguishing "reconciled and clean" from "we could not tell".
      """
@@ -19909,7 +20226,7 @@ index aaaf89d87..fc6425257 100644
      else:
          declared = []
      modified_not_declared = sorted(p for p in (reasons or {}) if p.endswith(".spec.md"))
-@@ -60849,6 +61723,7 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+@@ -60849,6 +61716,7 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
      `spec_edit_record`, while one carrying neither degrades to `not_finalized`, which is the honest
      reading rather than a clean one.
      """
@@ -19917,7 +20234,7 @@ index aaaf89d87..fc6425257 100644
      from agent_workflows import run_selection_policy as _rsp
  
      declared: dict[str, list[str]] = {}
-@@ -60866,75 +61741,87 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
+@@ -60866,75 +61734,87 @@ def spec_edit_summary(repo: Path, state: "Mapping[str, Any]") -> dict[str, Any]:
              "reviewed",
          }
      )
@@ -21161,7 +21478,7 @@ index 7943ab597..3ebb4809d 100644
          markers = _pc.parse_spec_id_markers(text or "")
      except Exception:
 diff --git a/agent_workflows/status_set.py b/agent_workflows/status_set.py
-index fe7f5d6a4..87d1aaa9b 100644
+index fe7f5d6a4..a043e6dd1 100644
 --- a/agent_workflows/status_set.py
 +++ b/agent_workflows/status_set.py
 @@ -232,10 +232,80 @@ _META_TYPE_TO_RECORD_TYPE: dict[str, str] = {
@@ -21667,6 +21984,15 @@ index fe7f5d6a4..87d1aaa9b 100644
  
      rewritten_citations: list[str] = []
      if (
+@@ -2610,7 +2720,7 @@ def _offer_self_commit(
+     ``offer_commit``: TTY prompts, non-interactive-without-``--commit`` is a NO-OP; path-scoped, no
+     push, no ``add -A``, unrelated dirty files never folded in.
+ 
+-    No INDEX.json/INDEX.md is in this path-set: a `set` no longer regenerates INDEX files, since
++    No static index manifest is in this path-set: a `set` no longer regenerates index files, since
+     the SQLite cache replaces them (spec `4sd62s` 4.5, metastore `mv0j4k` E-02)."""
+     if not touched_paths:
+         return
 @@ -3676,18 +3786,15 @@ def run_set_command(
      from agent_workflows import artifact_meta as _am
      from agent_workflows import check_engine as _ce

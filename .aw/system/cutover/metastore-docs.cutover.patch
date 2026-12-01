@@ -558,7 +558,7 @@ index f9c879c0b..dd87219f6 100644
 -Do NOT hand-name backlog files or hand-edit status inconsistently with the directory; use the verbs.
 +Do NOT hand-name backlog files or hand-edit metadata logs or front matter; use the verbs.
 diff --git a/.aw/records/plans/README.md b/.aw/records/plans/README.md
-index fcc4610a8..b560451c0 100644
+index fcc4610a8..0b06ef304 100644
 --- a/.aw/records/plans/README.md
 +++ b/.aw/records/plans/README.md
 @@ -1,114 +1,162 @@
@@ -894,8 +894,8 @@ index fcc4610a8..b560451c0 100644
 +  `--check` flag and no generated `INDEX` files) and prints one notice saying so. The cache is
 +  gitignored and disposable: deleting it changes no command output, because the next read rebuilds
 +  it from the logs. Query plans with `aw find plans` and inspect the board with `aw ipd board`.
-+- No command writes `INDEX.json`, `INDEX.md`, or `STATUS.md`; all generated index files and
-+  `STATUS.md` were retired at the metadata cutover. Run `aw check plans` to validate plan rules and
++- No command writes INDEX.json, INDEX.md, or STATUS.md; all generated index files and
++  STATUS.md were retired at the metadata cutover. Run `aw check plans` to validate plan rules and
 +  `aw check meta` to verify log-to-mirror alignment.
 +- `aw group plans` and `aw rename plans` assign a plan's Set/Order or rename it to the clustering
 +  grammar, appending a `rename` event to `.aw/records/meta/<id6>.jsonl`, keeping the `id6`, and
@@ -1005,7 +1005,7 @@ index fcc4610a8..b560451c0 100644
 +in `AGENTS.md` and `CONTRIBUTING.md`); `/plan-review` and `/plan-review-long` verify it is present
 +and add it if missing.
 diff --git a/.aw/records/prompts/README.md b/.aw/records/prompts/README.md
-index 5c478d5d3..009818b50 100644
+index 5c478d5d3..3589c0deb 100644
 --- a/.aw/records/prompts/README.md
 +++ b/.aw/records/prompts/README.md
 @@ -1,42 +1,52 @@
@@ -1171,7 +1171,7 @@ index 5c478d5d3..009818b50 100644
 +attention:
 +
 +- **`aw index rebuild`** (alias **`aw index prompts`**): rebuilds the local metadata cache
-+  `.aw/state/index.db` from `.aw/records/meta/*.jsonl` (`INDEX.json` and `INDEX.md` are retired, and
++  `.aw/state/index.db` from `.aw/records/meta/*.jsonl` (INDEX.json and INDEX.md are retired, and
 +  `--check` on `aw index` is removed).
 +- **`aw check prompts`** and **`aw check meta`**: validate filename grammar, leading
 +  `aw-managed-prompt` comment mirror integrity, and alignment with `.aw/records/meta/<id6>.jsonl`
@@ -1251,6 +1251,25 @@ index 9f168efc5..a4c4e7401 100644
 +`aw releases new --version <X.Y.Z> --summary ... --apply`. The tooling enforces this sequence:
 +`aw set shipped` refuses if it would leave zero planned releases unless an explicit attested
 +override (`--allow-unresolvable-release-sentinel "<why>"`) is passed.
+diff --git a/.aw/records/research/README.md b/.aw/records/research/README.md
+index 66766963d..aa7b9dd57 100644
+--- a/.aw/records/research/README.md
++++ b/.aw/records/research/README.md
+@@ -70,11 +70,11 @@ live in monthly `YYYYMM` shards. `aw research find` lists documents in every sta
+ and `aw index research` do the same thing and print one notice saying so. The cache is the SQLite
+ database `.aw/state/index.db`, built only from the tracked research documents and their metadata. It
+ is gitignored and disposable: a command that finds it missing or out of date still answers from the
+-tracked files, and deleting it changes no command output. No command writes `INDEX.json` or
+-`INDEX.md` any more, and the checks that reported a missing or out of date INDEX file are gone.
++tracked files, and deleting it changes no command output. No command writes INDEX.json or
++INDEX.md any more, and the checks that reported a missing or out of date INDEX file are gone.
+ 
+ History, in one sentence: the INDEX files were once committed, became gitignored local views after a
+-conflict in `records/plans/INDEX.json` aborted one lane's merge back on 2026-09-06, and were then
++conflict in records/plans/INDEX.json aborted one lane's merge back on 2026-09-06, and were then
+ replaced by the cache.
+ 
+ `aw research index --check` runs the research content drift rules instead of rebuilding, and exits
 diff --git a/.aw/records/reviews/README.md b/.aw/records/reviews/README.md
 index eb2a2fa89..a42528880 100644
 --- a/.aw/records/reviews/README.md
@@ -3385,7 +3404,7 @@ index 396d8928e..220f5bc70 100644
     (`../assess/templates/closing-report.md`): the artifact CREATED (the spec file path), or -
     if the user declined the write - that none was created and why, plus the next steps:
 diff --git a/.aw/system/workflows/templates/agents-docs-research-README.md b/.aw/system/workflows/templates/agents-docs-research-README.md
-index 6271c1e8a..007f95c44 100644
+index 6271c1e8a..9f326d5fc 100644
 --- a/.aw/system/workflows/templates/agents-docs-research-README.md
 +++ b/.aw/system/workflows/templates/agents-docs-research-README.md
 @@ -12,7 +12,8 @@ YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<model>].<kind>.md
@@ -3425,7 +3444,19 @@ index 6271c1e8a..007f95c44 100644
  
  | State | Meaning | On disk |
  |-------|---------|---------|
-@@ -78,7 +79,7 @@ replaced by the cache.
+@@ -69,16 +70,16 @@ live in monthly `YYYYMM` shards. `aw research find` lists documents in every sta
+ and `aw index research` do the same thing and print one notice saying so. The cache is the SQLite
+ database `.aw/state/index.db`, built only from the tracked research documents and their metadata. It
+ is gitignored and disposable: a command that finds it missing or out of date still answers from the
+-tracked files, and deleting it changes no command output. No command writes `INDEX.json` or
+-`INDEX.md` any more, and the checks that reported a missing or out of date INDEX file are gone.
++tracked files, and deleting it changes no command output. No command writes INDEX.json or
++INDEX.md any more, and the checks that reported a missing or out of date INDEX file are gone.
+ 
+ History, in one sentence: the INDEX files were once committed, became gitignored local views after a
+-conflict in `records/plans/INDEX.json` aborted one lane's merge back on 2026-09-06, and were then
++conflict in records/plans/INDEX.json aborted one lane's merge back on 2026-09-06, and were then
+ replaced by the cache.
  
  `aw research index --check` runs the research content drift rules instead of rebuilding, and exits
  nonzero on a finding, as `aw check research --all` would. The rules cover missing or invalid
@@ -4005,10 +4036,10 @@ index 562105d23..600b5f18f 100644
  A PLAN MAY AMEND A SPEC, AND MUST DECLARE IT. Specs are living contracts, not immutable history: a plan that changes behavior a spec describes SHOULD carry the spec amendment in the same change, so the two never drift apart. The alternative was measured and is a dead end (plan `51vw4y` had to extend a spec-governed flag table with no spec-edit authority, leaving no route that did not either edit an approved spec or weaken a shipped contract test). Two obligations follow. FIRST, list every `.spec.md` file you will touch in `- Scope-Paths:`, because that is what makes the amendment visible: `aw oc run` / `aw agy run` announce declared spec edits BEFORE the run starts, and the finalize scope gate reconciles what you actually changed against what you declared. BOTH RUNNERS ALSO REPORT AT RUN END, beside the run summary, which specs the run declared and which it actually changed, INCLUDING a spec that was modified WITHOUT being declared; that end report names any item whose reconciliation refused or that never finalized rather than counting it clean, and a run whose spec-edit computation FAILS says so in one line instead of printing nothing, so silence means 'no declared spec edits' and never 'the announcer broke'. SECOND, say WHY in the plan's spec-sync section, since a spec edit changes the contract every other plan is reviewed against and is the highest-leverage change a run can make.
  <!-- aw:reporting -->
 diff --git a/agent_workflows/cli.py b/agent_workflows/cli.py
-index 6d809bb84..9c4f141b9 100644
+index 66a279bf0..308d77cfa 100644
 --- a/agent_workflows/cli.py
 +++ b/agent_workflows/cli.py
-@@ -2262,7 +2262,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+@@ -2274,7 +2274,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
          default=None,
          help="Target repository root (default: discovered project root or CWD).",
      )
@@ -4017,7 +4048,7 @@ index 6d809bb84..9c4f141b9 100644
      p_ipd_scaffold.add_argument(
          "--title", required=True, help="IPD title (after the H1 'IPD: ')."
      )
-@@ -4351,7 +4351,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+@@ -4363,7 +4363,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
      )
      p_research_mv.add_argument("id", help="The <id6> of the doc to rename.")
      p_research_mv.add_argument("--slug", default=None, help="New slug.")

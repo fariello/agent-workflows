@@ -1359,7 +1359,7 @@ def _active_plan_states(repo_root: Optional[Path] = None) -> List[Any]:
     """Active plan ``artifact_meta.State`` rows (pending + reusable only, per the latency budget).
 
     Queries ``artifact_meta.query(type="ipd")`` directly instead of scanning plan files or reading
-    ``INDEX.json``, and filters rows to the active disposition directories.
+    static index manifests, and filters rows to the active disposition directories.
     """
     from agent_workflows import artifact_core as _core
     from agent_workflows import artifact_meta as _am

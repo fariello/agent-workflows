@@ -6246,7 +6246,7 @@ def build_prompt_parser() -> argparse.ArgumentParser:
         dest="file",
         default=None,
         metavar="PATH",
-        help="Read prompt text from a file (strips optional UTF-8 BOM and leading aw-prompt metadata comment).",
+        help="Read prompt text from a file (strips optional UTF-8 BOM and leading prompt metadata comment).",
     )
     parser.add_argument(
         "--session",

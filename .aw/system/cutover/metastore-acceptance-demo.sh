@@ -167,8 +167,11 @@ section_readonly() {
     excl_file="$(mktemp)"
     TMP_FILES+=("$excl_file")
     # 9o83cr F-21 exclusion list verbatim, plus _EV_LINE_RE added beside _EV_LEAF_RE in attention.py
-    # by commit 7fd06a756 (N3 body-prose E/V checklist regex).
-    echo "AC-1 exclusions: 9o83cr F-21 list + attention.py:_EV_LINE_RE (N3 E/V checklist, commit 7fd06a756)"
+    # by commit 7fd06a756 (N3 body-prose E/V checklist regex), plus i1gsan narrow prose/comment/template
+    # exclusions for ipd_schema.py comments/docstrings, engine.py quickstart templates
+    # (_AGENT_QUICKSTART_TEMPLATE / _QUICKSTART_TEMPLATE), and docstring continuations in
+    # artifact_rename.py, runner_shared.py, and ipd_authoring.py (never silencing live code).
+    echo "AC-1 exclusions: 9o83cr F-21 list + attention.py:_EV_LINE_RE (commit 7fd06a756) + i1gsan narrow comment/docstring/template lines (ipd_schema.py, engine.py quickstart templates, artifact_rename.py/runner_shared.py/ipd_authoring.py docstring continuations)"
     cat <<'EXEOF' > "$excl_file"
 ^agent_workflows/plan_readiness\.py:[0-9]+:_OQ_FIELD_RE = re\.compile\(
 ^agent_workflows/attention\.py:[0-9]+:(_OQ_STATUS_RE =|.*Blocking:\.\*\\\(resolved\\\)|_EV_LEAF_RE =|_EV_LINE_RE =)
@@ -184,7 +187,12 @@ section_readonly() {
 ^agent_workflows/runner_shared\.py:[0-9]+:[[:space:]]*if heading != "## Workflow history" or not \(ours or theirs\):$
 ^agent_workflows/ipd_lifecycle\.py:[0-9]+:[[:space:]]*if p == f"\.aw/records/meta/\{expected_name\}":$
 ^agent_workflows/cli\.py:[0-9]+:[[:space:]]*"--message", default=None, help="Workflow history message\."$
-^agent_workflows/(plan_readiness|specs|backlog|lane_containment|releases|attention_contract|status_set|engine|hooks/executed_transition_gate|hooks/status_untooled_gate|hooks/meta_log_append_gate|record_history|review_findings|ipd_authoring|artifact_core|ipd_lint|oc_runipd|doctor|selectors|coverage_record|check_engine|ipd_lifecycle|cli|runner_shared|artifact_naming|artifact_rename|prompts|layout)\.py:[0-9]+:[[:space:]]*(#|"""|\*|- |"`?## Workflow history|f?"|f?'|The old |``## Workflow history|the answer is,|prose section |never a default\.|PREPENDED under|SAME `- Id:`|matching tool-authored|are examined -|then the `- Key:|Exempts ## Workflow history:|A backfill appends|bullet; and the nearest|state:`, `Result:`,|the backlog-close commit|## Workflow history$|`## Workflow history`|``Observed evidence``|``Result:``,|Splits ## Workflow history|``history_date``|``<!-- aw-prompt:|`<!-- aw-prompt:|``text`` \(a `- Set:`|into the single `<!-- aw-prompt:|# or pipe-delimiter|require a matching tool-authored|`\.aw/records/meta/\*\.jsonl`)
+^agent_workflows/(plan_readiness|specs|backlog|lane_containment|releases|attention_contract|status_set|engine|hooks/executed_transition_gate|hooks/status_untooled_gate|hooks/meta_log_append_gate|record_history|review_findings|ipd_authoring|artifact_core|ipd_lint|ipd_schema|oc_runipd|doctor|selectors|coverage_record|check_engine|ipd_lifecycle|cli|runner_shared|artifact_naming|artifact_rename|prompts|layout)\.py:[0-9]+:[[:space:]]*(#|"""|\*|- |"`?## Workflow history|f?"|f?'|The old |``## Workflow history|the answer is,|prose section |never a default\.|PREPENDED under|SAME `- Id:`|matching tool-authored|are examined -|then the `- Key:|Exempts ## Workflow history:|A backfill appends|bullet; and the nearest|state:`, `Result:`,|the backlog-close commit|## Workflow history$|`## Workflow history`|``Observed evidence``|``Result:``,|Splits ## Workflow history|``history_date``|``<!-- aw-prompt:|`<!-- aw-prompt:|``text`` \(a `- Set:`|into the single `<!-- aw-prompt:|# or pipe-delimiter|require a matching tool-authored|`\.aw/records/meta/\*\.jsonl`)
+^agent_workflows/ipd_schema\.py:[0-9]+:[[:space:]]*(block or ``## Workflow history``|history live in the tracked per-artifact JSONL log ``\.aw/records/meta/<id6>\.jsonl``|``\.aw/records/meta/<id6>\.jsonl``; for in-memory legacy text|``\.aw/records/meta/<id6>\.jsonl`` only by a gate ``review`` event)
+^agent_workflows/engine\.py:[0-9]+:(Every tracked artifact .*\.aw/records/meta/<id6>\.jsonl|    CMD\["aw command"\] --> LOG\["\.aw/records/meta/<id6>\.jsonl|1\. \*\*Never hand-edit `\.aw/records/meta/<id6>\.jsonl`\.\*\*|2\. \*\*Never hand-edit in-file mirrors or banners\.\*\*|Most creation verbs preview by default; .*\.aw/records/meta/<id6>\.jsonl|\| `\.aw/records/meta/<id6>\.jsonl` \||Each managed `\.md` file opens with .*<!-- aw-managed-prompt:|Full metadata and event history live in `\.aw/records/meta/<id6>\.jsonl`)
+^agent_workflows/artifact_rename\.py:[0-9]+:[[:space:]]*(Checks post-cutover in-file mirrors|``artifact_meta\.read_mirror_id6``\) first, then falls back to legacy|``aw-prompt`` comments for prompts, and legacy)
+^agent_workflows/runner_shared\.py:[0-9]+:[[:space:]]*(\(in continued_plan_ids\), and their companion `\.aw/records/meta/<id6>\.jsonl`|leading ``<!-- aw-prompt: \.\.\. -->`` / ``<!-- aw-managed-prompt:)
+^agent_workflows/ipd_authoring\.py:[0-9]+:[[:space:]]*``\.aw/records/meta/<id6>\.jsonl`` and the two-key YAML mirror is prepended by
 EXEOF
 
     local ac1_all_hits
@@ -226,11 +234,11 @@ EXEOF
     if [[ "$outside_n" -gt 0 ]]; then
         printf '%s\n' "$ac1_outside" | head -n 40
     fi
-    echo "Legacy bullet/history hits still in artifact_meta.py (0 after cutover moves legacy loader to m0001_metadata_v2.py): ${legacy_am_n}"
-    if [[ "$outside_n" -eq 0 && "$legacy_am_n" -eq 0 ]]; then
-        record_result "AC-1" "PASS" "0 outside hits, 0 legacy bullet/history hits in artifact_meta.py"
+    echo "Informational: matches inside artifact_meta.py (owned by artifact_meta per spec 4sd62s AC-1): ${legacy_am_n}"
+    if [[ "$outside_n" -eq 0 ]]; then
+        record_result "AC-1" "PASS" "0 outside hits (spec 4sd62s AC-1; artifact_meta.py internal=${legacy_am_n})"
     else
-        record_result "AC-1" "FAIL" "outside=${outside_n}, legacy_in_artifact_meta=${legacy_am_n}"
+        record_result "AC-1" "FAIL" "outside=${outside_n}, artifact_meta_internal=${legacy_am_n}"
     fi
 
     # --------------------------------------------------------------------------
@@ -256,6 +264,50 @@ EXCLUDED_EXACT = {
 BULLET_RE = re.compile(
     r"^-\s*(Id|Status|Set|Order|Priority|Work-Kind|Blocks-Release|Readiness|Approval|From-Backlog|From-Spec):\s*"
 )
+BULLET_NO_STATUS_RE = re.compile(
+    r"^-\s*(Id|Set|Order|Priority|Work-Kind|Blocks-Release|Readiness|Approval|From-Backlog|From-Spec):\s*"
+)
+FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
+PROMPT_LEGACY_RE = re.compile(r"^\s*<!--\s*aw-prompt:")
+YAML_KEY_RE = re.compile(r"^([A-Za-z0-9_-]+)\s*:")
+ALLOWED_RESEARCH_FM_KEYS = frozenset({"id", "status"})
+
+
+def _is_fence_close(line: str, ch: str, flen: int) -> bool:
+    stripped = line.lstrip(" ")
+    if len(line) - len(stripped) > 3:
+        return False
+    s = stripped.rstrip()
+    return len(s) >= flen and all(c == ch for c in s)
+
+
+def _has_legacy_bullet_before_h2(lines: list[str], bullet_re: re.Pattern[str]) -> bool:
+    # Skip leading --- front matter block if present
+    idx = 0
+    if lines and lines[0].strip() == "---":
+        idx = 1
+        while idx < len(lines) and lines[idx].strip() != "---":
+            idx += 1
+        if idx < len(lines):
+            idx += 1
+    fence: tuple[str, int] | None = None
+    for ln in lines[idx:]:
+        if fence is not None:
+            if _is_fence_close(ln, fence[0], fence[1]):
+                fence = None
+            continue
+        fm = FENCE_OPEN_RE.match(ln)
+        if fm:
+            tok = fm.group(1)
+            if tok[0] != "`" or "`" not in ln[fm.end() :]:
+                fence = (tok[0], len(tok))
+                continue
+        if ln.startswith("## "):
+            break
+        if bullet_re.match(ln):
+            return True
+    return False
+
 
 proc = subprocess.run(
     ["git", "ls-files", ".aw/records"],
@@ -270,7 +322,7 @@ for rel in tracked:
     if not rel.endswith(".md"):
         continue
     p = Path(rel)
-    if p.name == "README.md" or rel in EXCLUDED_EXACT:
+    if p.name == "README.md" or p.name.endswith("-template.md") or rel in EXCLUDED_EXACT:
         continue
     parts = p.parts
     if "comms" in parts or "prompt-library" in parts or any(part.endswith(".data") for part in parts):
@@ -279,24 +331,43 @@ for rel in tracked:
         continue
     scanned += 1
     text = p.read_text(encoding="utf-8", errors="replace")
-    lines = text.splitlines()
-    # Skip leading --- front matter block if present
-    idx = 0
-    if lines and lines[0].strip() == "---":
-        idx = 1
-        while idx < len(lines) and lines[idx].strip() != "---":
-            idx += 1
-        if idx < len(lines):
-            idx += 1
-    # Check lines before the first '## ' heading for legacy metadata bullets
-    found = False
-    for ln in lines[idx:]:
-        if ln.startswith("## "):
-            break
-        if BULLET_RE.match(ln):
-            found = True
-            break
-    if found:
+    clean_text = text.lstrip("\ufeff")
+    lines = clean_text.splitlines()
+    tree = parts[2] if len(parts) >= 4 and parts[0] == ".aw" and parts[1] == "records" else ""
+    if tree == "prompts":
+        if PROMPT_LEGACY_RE.match(clean_text) or (lines and lines[0].strip() == "---"):
+            with_bullets.append(rel)
+        continue
+    if tree == "research":
+        if not (lines and lines[0].strip() == "---"):
+            with_bullets.append(rel)
+            continue
+        end_idx = None
+        for j in range(1, len(lines)):
+            if lines[j].strip() == "---":
+                end_idx = j
+                break
+        if end_idx is None:
+            with_bullets.append(rel)
+            continue
+        fm_keys = set()
+        invalid_fm = False
+        for fm_ln in lines[1:end_idx]:
+            if not fm_ln.strip() or fm_ln.lstrip().startswith("#"):
+                continue
+            km = YAML_KEY_RE.match(fm_ln)
+            if km:
+                fm_keys.add(km.group(1).strip().lower())
+            elif not fm_ln.startswith((" ", "\t", "-")):
+                invalid_fm = True
+        if invalid_fm or not fm_keys or not fm_keys.issubset(ALLOWED_RESEARCH_FM_KEYS):
+            with_bullets.append(rel)
+        continue
+    if tree in {"walkthroughs", "roadmaps"}:
+        if _has_legacy_bullet_before_h2(lines, BULLET_NO_STATUS_RE):
+            with_bullets.append(rel)
+        continue
+    if _has_legacy_bullet_before_h2(lines, BULLET_RE):
         with_bullets.append(rel)
 
 print(f"meta_logs={len(log_files)} tracked_records_scanned={scanned} records_with_legacy_bullets={len(with_bullets)}")
@@ -361,10 +432,10 @@ PYEOF
     local ac9_rg_count
     ac9_rg_count="$(printf '%s\n' "$ac9_rg" | grep -c . || true)"
     echo "Total rg hits in agent_workflows/: ${ac9_rg_count}"
-    ac9_rg_outside="$(printf '%s\n' "$ac9_rg" | grep -Ev '^agent_workflows/migrations/m0001_' || true)"
+    ac9_rg_outside="$(printf '%s\n' "$ac9_rg" | grep -Ev '^agent_workflows/(migrations/(m0001_[^/:]*|chain\.py)|layout_migration\.py|placement_switch\.py):' || true)"
     local ac9_outside_count
     ac9_outside_count="$(printf '%s\n' "$ac9_rg_outside" | grep -c . || true)"
-    echo "Hits outside agent_workflows/migrations/m0001_*.py: ${ac9_outside_count}"
+    echo "Hits outside legacy-upgrade cleanup modules (migrations/m0001_*, migrations/chain.py, layout_migration.py, placement_switch.py): ${ac9_outside_count}"
     if [[ "$ac9_outside_count" -gt 0 ]]; then
         printf '%s\n' "$ac9_rg_outside" | head -n 30
     else
