@@ -660,7 +660,9 @@ def _legacy_field_pairs_for_record(
         if isinstance(status_raw, str) and status_raw.strip():
             toks = status_raw.strip().split()
             if toks:
-                status = toks[0].lower()
+                status = m0001_convert.canonical_legacy_status(
+                    art_type, toks[0].lower()
+                )
         if not status and art_type != "research":
             status = rec_path.parent.name
 

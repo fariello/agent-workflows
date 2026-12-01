@@ -26,6 +26,7 @@ from agent_workflows import (
     artifact_meta,
     artifact_naming,
     layout_migration,
+    plans,
     project_context,
     review_findings,
 )
@@ -949,6 +950,23 @@ def extract_inline_short_description(text: str, art_type: str) -> Optional[str]:
     return cleaned if cleaned else None
 
 
+def canonical_legacy_status(art_type: str, token: Optional[str]) -> Optional[str]:
+    """Canonicalize legacy status aliases for IPDs without collapsing unknown tokens.
+
+    For ``art_type == "ipd"``, maps recognized aliases through
+    ``plans.normalize_status`` (for example ``"done"`` to ``"executed"`` and
+    ``"pending"`` to ``"to-review"``), returning ``token`` unchanged when
+    normalization returns ``None`` or ``plans.LEGACY_GROUP``. For every other
+    artifact type, returns ``token`` unchanged.
+    """
+    if art_type != "ipd" or token is None:
+        return token
+    normalized = plans.normalize_status(token)
+    if normalized is None or normalized == plans.LEGACY_GROUP:
+        return token
+    return normalized
+
+
 def _coerce_list_value(raw_val: Any, *, split_commas: bool) -> List[str]:
     """Convert a metadata value to a list of stripped non-empty strings."""
     if isinstance(raw_val, list):
@@ -1256,7 +1274,7 @@ def build_record_log(
         if isinstance(status_raw, str) and status_raw.strip():
             toks = status_raw.strip().split()
             if toks:
-                status = toks[0].lower()
+                status = canonical_legacy_status(art_type, toks[0].lower())
         if not status and not is_research:
             status = record_path.parent.name
 
