@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import functools
 import json
 import re
 import shutil
@@ -368,10 +369,139 @@ def _result(
     )
 
 
+# The display-only rename map travels on the result under this attribute name, NOT in
+# `CommandResult.data`, so `--json` / `--format json` / `--agent` output stays byte-for-byte
+# unchanged (spec `4sd62s` AC-10, AC-41 case 4).
+_RENAME_MAP_ATTR = "_historical_rename_map"
+
+
+def _historical_filename_map(ctx: MetaContext) -> Dict[str, str]:
+    """Map each historical filename that a migration (or later rename) retired to its current name.
+
+    Spec `4sd62s` AC-41 case 4 (OQ-27, OQ-28): an imported history line that cites an old
+    legacy-timestamp filename is stored byte for byte, but `aw show --history` displays the
+    artifact's current clustered filename. This builds that display map from the cache's
+    `artifact_paths` (every path an artifact has carried) joined with `artifacts.path` (its
+    current path). It is read-only and display-only.
+
+    Only GENUINE renames are mapped: a row whose basename equals the current basename (a pure
+    disposition move such as `plans/pending/<same>` to `plans/executed/<same>`) is skipped. Keys:
+
+    - each historical records-relative path, plus its `.aw/records/`-prefixed spelling (and the
+      configured records-root spelling when it differs), mapped to the matching current spelling;
+    - each historical basename, mapped to the current basename.
+
+    A key is omitted when it would be ambiguous: it maps to more than one current target, or it is
+    still the CURRENT path or basename of some artifact (a citation of it may mean that artifact).
+
+    The cache is opened through `_open_for_read` under `ephemeral_if_uninitialized()`, so an
+    uninitialized repository gets an in-memory cache and no `.aw/state/index.db` is created. Any
+    cache failure yields `{}`: a display nicety must never break `aw show`.
+    """
+    rows: List[Tuple[str, str]] = []
+    current_paths: Set[str] = set()
+    try:
+        with _meta.ephemeral_if_uninitialized():
+            records_root, state_root = ctx.records_root, ctx.state_root
+            conn, should_close = _meta._open_for_read(records_root, state_root)
+            try:
+                _meta._maybe_check_freshness(
+                    conn,
+                    records_root,
+                    state_root,
+                    project_context=ctx,
+                    repo_root=_meta._scan_repo_root(ctx, records_root),
+                )
+                for (cur,) in conn.execute(
+                    "SELECT path FROM artifacts WHERE path IS NOT NULL"
+                ):
+                    current_paths.add(str(cur))
+                for hist, cur in conn.execute(
+                    "SELECT ap.path, a.path FROM artifact_paths ap "
+                    "JOIN artifacts a ON a.id6 = ap.id6 "
+                    "WHERE ap.path IS NOT NULL AND a.path IS NOT NULL"
+                ):
+                    rows.append((str(hist), str(cur)))
+            finally:
+                if should_close:
+                    conn.close()
+    except Exception:  # noqa: BLE001 - display-only helper; never break `aw show`
+        return {}
+
+    prefixes = {".aw/records/"}
+    with contextlib.suppress(ValueError, OSError):
+        rel = ctx.records_root.resolve().relative_to(ctx.repo_root.resolve()).as_posix()
+        if rel and rel != ".":
+            prefixes.add(rel.rstrip("/") + "/")
+
+    def _spellings(path: str) -> List[str]:
+        # `@repo/<p>` names a file outside the records root by its repo-relative path.
+        if path.startswith("@repo/"):
+            return [path, path[len("@repo/") :]]
+        return [path] + [pfx + path for pfx in sorted(prefixes)]
+
+    current_names = {Path(p).name for p in current_paths}
+    current_spellings: Set[str] = set()
+    for cur in current_paths:
+        current_spellings.update(_spellings(cur))
+
+    path_targets: Dict[str, Set[str]] = {}
+    name_targets: Dict[str, Set[str]] = {}
+    for hist, cur in rows:
+        hist_name, cur_name = Path(hist).name, Path(cur).name
+        if not hist_name or hist_name == cur_name:
+            continue  # pure disposition move (or degenerate path): nothing was renamed
+        for old_sp, new_sp in zip(_spellings(hist), _spellings(cur)):
+            path_targets.setdefault(old_sp, set()).add(new_sp)
+        name_targets.setdefault(hist_name, set()).add(cur_name)
+
+    out: Dict[str, str] = {}
+    for key, targets in path_targets.items():
+        if len(targets) == 1 and key not in current_spellings:
+            out[key] = next(iter(targets))
+    for key, targets in name_targets.items():
+        if len(targets) == 1 and key not in current_names:
+            out.setdefault(key, next(iter(targets)))
+    return out
+
+
+# Characters that continue a filename or path token. A key matches only when neither side of it
+# continues the token, so `x<old>` and `<old>.bak` are lookalikes, not citations. A `/` may
+# precede a key (a basename cited under some directory), but none may follow it.
+_TOKEN_CHAR = r"A-Za-z0-9_\-"
+
+
+@functools.lru_cache(maxsize=8)
+def _rename_pattern(keys: Tuple[str, ...]) -> "re.Pattern[str]":
+    # Compiled once per distinct key set, not once per rendered history row.
+    return re.compile(
+        rf"(?<![{_TOKEN_CHAR}.])(?:{'|'.join(re.escape(k) for k in keys)})"
+        rf"(?![{_TOKEN_CHAR}/])(?!\.[A-Za-z0-9])"
+    )
+
+
+def _apply_rename_map(text: str, rename_map: Optional[Dict[str, str]]) -> str:
+    """Replace each cited historical filename in ``text`` with its current name (longest first)."""
+    if not text or not rename_map:
+        return text
+    keys = tuple(sorted((k for k in rename_map if k), key=lambda k: (-len(k), k)))
+    if not keys:
+        return text
+    return _rename_pattern(keys).sub(lambda m: rename_map[m.group(0)], text)
+
+
 def show_history(repo_root: Path, ref: str) -> CommandResult:
-    """The event history of every artifact ``ref`` names, in `seq` order (4.8)."""
-    records, defects = _collect(repo_root, ref, with_history=True, with_state=False)
-    return _result("show", ref, records, defects, what="history")
+    """The event history of every artifact ``ref`` names, in `seq` order (4.8).
+
+    The returned result also carries, outside its serialized `data`, the display-only map of
+    renamed historical filenames that `render_history_human` uses (spec `4sd62s` AC-41 case 4).
+    """
+    with _meta.scan_once():
+        records, defects = _collect(repo_root, ref, with_history=True, with_state=False)
+        rename_map = _historical_filename_map(meta_context(repo_root))
+    res = _result("show", ref, records, defects, what="history")
+    setattr(res, _RENAME_MAP_ATTR, rename_map)
+    return res
 
 
 def show_json(repo_root: Path, ref: str, *, history: bool = False) -> CommandResult:
@@ -380,7 +510,9 @@ def show_json(repo_root: Path, ref: str, *, history: bool = False) -> CommandRes
     return _result("show", ref, records, defects, what="state")
 
 
-def _fmt_event_row(ev: Dict[str, Any]) -> str:
+def _fmt_event_row(
+    ev: Dict[str, Any], rename_map: Optional[Dict[str, str]] = None
+) -> str:
     when = ev.get("at") or ev.get("observed_day") or "-"
     op = str(ev.get("op") or "-")
     change = ""
@@ -409,13 +541,25 @@ def _fmt_event_row(ev: Dict[str, Any]) -> str:
         if x
     )
     msg = ev.get("message") or ""
+    if rename_map and isinstance(msg, str):
+        # Display only: the stored message keeps the historical filename (AC-10, AC-41 case 4).
+        msg = _safe(_apply_rename_map(msg, rename_map))
     parts = [f"{ev.get('seq', '-'):>4}", f"{when:<25}", f"{op:<10}"]
     tail = "  ".join(x for x in (change, who, msg) if x)
     return "  ".join(parts) + ("  " + tail if tail else "")
 
 
-def render_history_human(result: CommandResult) -> str:
-    """Render a `show_history` result as one table per artifact, one row per event."""
+def render_history_human(
+    result: CommandResult, *, rename_map: Optional[Dict[str, str]] = None
+) -> str:
+    """Render a `show_history` result as one table per artifact, one row per event.
+
+    A history message citing a renamed historical filename is displayed with the artifact's
+    current filename (spec `4sd62s` AC-41 case 4). ``rename_map`` defaults to the map
+    `show_history` attached to ``result``.
+    """
+    if rename_map is None:
+        rename_map = getattr(result, _RENAME_MAP_ATTR, None)
     lines: List[str] = []
     for rec in result.data.get("records", []):
         lines.append(
@@ -429,7 +573,7 @@ def render_history_human(result: CommandResult) -> str:
             lines.append("   (no history recorded)")
             continue
         lines.append(f"{'seq':>4}  {'at':<25}  {'op':<10}  detail")
-        lines.extend(_fmt_event_row(ev) for ev in events)
+        lines.extend(_fmt_event_row(ev, rename_map) for ev in events)
     if not result.data.get("records"):
         lines.append(f"no artifact history for '{result.data.get('selector')}'")
     return "\n".join(lines) + "\n"
