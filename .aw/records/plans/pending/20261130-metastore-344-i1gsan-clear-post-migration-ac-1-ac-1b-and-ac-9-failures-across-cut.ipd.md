@@ -42,7 +42,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: fix AC-1 and AC-9 code, docstring, and allowlist remnants
 
-- [ ] E-01 Resolve live spec `4sd62s` AC-1 code and CLI-help violations listed in F-01 using a `HEAD`-based scratch worktree (`.aw/state/i1gsan/scratch`, following the `2k5t16` scratch procedure so patched-only modules are never edited in the executing checkout and the `main` edits do not leak into either patch):
+- [x] E-01 Resolve live spec `4sd62s` AC-1 code and CLI-help violations listed in F-01 using a `HEAD`-based scratch worktree (`.aw/state/i1gsan/scratch`, following the `2k5t16` scratch procedure so patched-only modules are never edited in the executing checkout and the `main` edits do not leak into either patch):
   1. On `main` (executing checkout), reword the `--prompt-file` `help=` string in `agent_workflows/agy_runipd.py` and `agent_workflows/oc_runipd.py` to remove the literal `aw-prompt` token (`"Read prompt text from a file (strips optional UTF-8 BOM and leading prompt metadata comment)."`). Neither cutover patch touches these two files.
   2. Create `.aw/state/i1gsan/scratch` via `git worktree add --detach .aw/state/i1gsan/scratch HEAD`. Inside the scratch worktree, apply `.aw/system/cutover/metastore-docs.cutover.patch` with `git apply --index`, edit the four doctor-scanned documentation/template files for E-02 part (3) in Stage 1 before computing `DOCS_BASE`, or defer Stage 1 until E-02 begins so `DOCS_BASE` reflects the updated docs patch before code-patch regeneration (see E-02).
   3. Inside the scratch worktree (with both cutover patches applied on top of `HEAD`), fix the four live AC-1 code sites:
@@ -50,19 +50,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      (b) Add a shared helper in `agent_workflows/artifact_meta.py` (for example `meta_log_id6_from_path(rel_path: str, *, extra_meta_dirs: Sequence[str] = ()) -> Optional[str]` plus `is_meta_log_path(rel_path: str, *, extra_meta_dirs: Sequence[str] = ()) -> bool`) that recognizes default `.aw/records/meta` and `.agents/meta` plus any caller-supplied `extra_meta_dirs` and rejects nested subpaths, and call it from all three duplicated sites: `agent_workflows/check_engine.py::_is_meta_log_path`, `agent_workflows/hooks/ipd_dependency_statement_gate.py` (preserving its custom `project_records_dir(repo_root)` `<rec_rel>/meta` support), and `agent_workflows/runner_shared.py::_companion_meta_log_id6`.
   - Depends on: none
   - Expected outcome: After applying both cutover patches on top of the updated `main`, zero live legacy-bullet regexes or duplicated `records/meta` path checks exist outside `agent_workflows/artifact_meta.py` and `agent_workflows/migrations/m0001_*.py`, both CLI `--prompt-file` help strings are free of `aw-prompt`, and no patched-only module is modified in the executing checkout.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Resolve spec `4sd62s` AC-9 comment, docstring, runtime-helper, and allowlist hits listed in F-03 across `main`, `.aw/system/cutover/metastore-docs.cutover.patch`, and `.aw/system/cutover/metastore-code.cutover.patch`, and regenerate both stacked patches cleanly in two stages from `.aw/state/i1gsan/scratch`:
+- [x] E-02 Resolve spec `4sd62s` AC-9 comment, docstring, runtime-helper, and allowlist hits listed in F-03 across `main`, `.aw/system/cutover/metastore-docs.cutover.patch`, and `.aw/system/cutover/metastore-code.cutover.patch`, and regenerate both stacked patches cleanly in two stages from `.aw/state/i1gsan/scratch`:
   1. On `main` (executing checkout), reword the `INDEX.json` reference in `agent_workflows/completion.py` docstring to "static index manifests" (neither cutover patch touches `agent_workflows/completion.py`).
   2. Stage 1 (docs patch regeneration): on `HEAD` + `.aw/system/cutover/metastore-docs.cutover.patch`, drop backticks around retired `INDEX.json`, `INDEX.md`, `STATUS.md`, and `records/plans/INDEX.json` tokens in all four doctor-scanned docs and templates: `.aw/records/plans/README.md`, `.aw/records/prompts/README.md`, `.aw/records/research/README.md` (newly added to the docs patch; permitted by `tests/test_metastore_cutover_patch.py::RECORDS_README_RE`), and `.aw/system/workflows/templates/agents-docs-research-README.md` (installed into fresh targets and gated by `tests/test_fresh_target_install_regression.py::test_install_doctor_zero_dangling_references`). Stage all changes and write `.aw/system/cutover/metastore-docs.cutover.patch` via `git diff --cached --binary HEAD`, then record `DOCS_BASE=$(git write-tree)`.
   3. Stage 2 (code patch regeneration): on top of `DOCS_BASE` with `.aw/system/cutover/metastore-code.cutover.patch` and the E-01 scratch edits applied, (a) reword the 14 stale `INDEX.json`/`STATUS.md` comment, docstring, and message hits (`agent_workflows/cli.py`, `agent_workflows/ipd_lifecycle.py` [10 hits, preserving `"gitignored"` in `agent_workflows/ipd_lifecycle.py::_pre_commit_phase_leaves_manifests_untouched`], `agent_workflows/lane_containment.py`, `agent_workflows/plans_index.py`, and `agent_workflows/status_set.py`); (b) simplify `agent_workflows/runner_shared.py::generated_manifest_paths` to return `[]` while keeping its function signature and docstring free of `INDEX.json`/`INDEX.md` (preserving `agy_runipd` and `oc_runipd` re-exports); and (c) remove `"INDEX.json"`, `"INDEX.md"`, and `"records/plans/INDEX.json"` from `agent_workflows/doctor.py::_DANGLING_REF_ALLOWLIST`. Stage all changes and write `.aw/system/cutover/metastore-code.cutover.patch` via `git diff --cached --binary "$DOCS_BASE"`. Confirm neither regenerated patch touches `agent_workflows/agy_runipd.py`, `agent_workflows/oc_runipd.py`, or `agent_workflows/completion.py`.
   - Depends on: E-01
   - Expected outcome: Both stacked patches regenerate cleanly (`metastore-docs.cutover.patch` against `HEAD`, `metastore-code.cutover.patch` against `DOCS_BASE`); zero stale `INDEX.json`/`STATUS.md` hits remain outside legacy-upgrade cleanup modules; no `main`-only edit leaked into either patch; and `aw doctor` reports zero `doctor.dangling-doc-reference` findings across the repo and fresh template installs.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: refine `metastore-acceptance-demo.sh` for AC-1, AC-1b, and AC-9
 
-- [ ] E-03 Update `.aw/system/cutover/metastore-acceptance-demo.sh` to enforce spec `4sd62s` AC-1, AC-1b, and AC-9 accurately with zero false positives:
+- [x] E-03 Update `.aw/system/cutover/metastore-acceptance-demo.sh` to enforce spec `4sd62s` AC-1, AC-1b, and AC-9 accurately with zero false positives:
   1. For spec `4sd62s` AC-1: add explicit, narrow comment/docstring/template exclusion patterns (listed transparently in the AC-1 exclusion header, never silencing live code) covering `agent_workflows/ipd_schema.py` comments and docstrings (`ipd_schema` is currently omitted from the line-187 module list, plus four docstring continuation lines), `agent_workflows/engine.py` `_AGENT_QUICKSTART_TEMPLATE` (`.aw/AGENT_QUICKSTART.md`) and `_QUICKSTART_TEMPLATE` (`.aw/QUICKSTART.md`) template lines, and the 7 surviving docstring continuation lines in `agent_workflows/artifact_rename.py` (3), `agent_workflows/runner_shared.py` (3), and `agent_workflows/ipd_authoring.py` (1) (unless reworded in E-01). Align the AC-1 PASS gate with spec `4sd62s` AC-1: gate PASS on `outside_n == 0` while printing `legacy_am_n` inside `agent_workflows/artifact_meta.py` as informational rather than failing on `artifact_meta.py`'s own helpers.
   2. For spec `4sd62s` AC-1b: skip `*-template.md` filenames consistently alongside `README.md`, `comms`, `prompt-library`, and `*.data`; make scanning fenced-code-block-aware (` ``` ` and `~~~`); and apply per-record-tree format checks:
      - `plans`, `specs`, `backlog`, `releases`, and `reviews`: check `BULLET_RE` before the first unfenced `## ` heading outside fenced code blocks.
@@ -72,11 +72,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. For spec `4sd62s` AC-9: widen the explicit legacy-upgrade cleanup exclusion to `^agent_workflows/(migrations/(m0001_|chain\.py)|layout_migration\.py|placement_switch\.py):` and update the echo label accordingly.
   - Depends on: E-02
   - Expected outcome: `.aw/system/cutover/metastore-acceptance-demo.sh` accurately enforces spec `4sd62s` AC-1, AC-1b, and AC-9 with zero false positives, catches unmigrated synthetic fixtures, and passes `bash -n`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: switched-tree verification and core test gate
 
-- [ ] E-04 Verify the combined patched tree in `.aw/state/i1gsan/scratch` (after Stage 2 has regenerated both patches, overlay the three modified `main` files `agent_workflows/agy_runipd.py`, `agent_workflows/oc_runipd.py`, and `agent_workflows/completion.py` plus the updated `.aw/system/cutover/metastore-acceptance-demo.sh` into `.aw/state/i1gsan/scratch` without touching any patched-only file in the executing checkout):
+- [x] E-04 Verify the combined patched tree in `.aw/state/i1gsan/scratch` (after Stage 2 has regenerated both patches, overlay the three modified `main` files `agent_workflows/agy_runipd.py`, `agent_workflows/oc_runipd.py`, and `agent_workflows/completion.py` plus the updated `.aw/system/cutover/metastore-acceptance-demo.sh` into `.aw/state/i1gsan/scratch` without touching any patched-only file in the executing checkout):
   1. Run the spec `4sd62s` AC-1 and AC-9 checks from `.aw/system/cutover/metastore-acceptance-demo.sh` against `.aw/state/i1gsan/scratch`, confirming `outside_n == 0` (AC-1 PASS) and `0` non-cleanup hits (AC-9 PASS).
   2. Verify the rewritten spec `4sd62s` AC-1b check logic against (a) simulated `m0001_convert.rewrite_record_file` outputs for the 13 historical false-positive records (`7w6zsl`, `06nu85`, the 2 walkthroughs, and the 9 research records; confirming 0 hits) and (b) synthetic unmigrated plan, prompt (`<!-- aw-prompt:`), and research (legacy YAML key) fixtures (confirming non-zero exit, not vacuous).
   3. Run `aw doctor` dangling-reference check (`agent_workflows/doctor.py::probe_installed_doc_references`) on `.aw/state/i1gsan/scratch`, confirming zero `doctor.dangling-doc-reference` findings.
@@ -84,12 +84,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Remove `.aw/state/i1gsan/scratch` via `git worktree remove --force .aw/state/i1gsan/scratch` and confirm via `git worktree list` and `git status --short` that no scratch directory remains and only `- Scope-Paths:` files are modified in the executing checkout.
   - Depends on: E-03
   - Expected outcome: Spec `4sd62s` AC-1 and AC-9 pass, AC-1b passes on rewritten records and rejects unmigrated fixtures, `aw doctor` reports zero dangling doc references, all targeted switched-tree pytest modules exit 0, and `.aw/state/i1gsan/scratch` is removed cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run `bash -n .aw/system/cutover/metastore-acceptance-demo.sh`, `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py`, and the bare core test suite (`python3 -m pytest`).
+- [x] E-05 Run `bash -n .aw/system/cutover/metastore-acceptance-demo.sh`, `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py`, and the bare core test suite (`python3 -m pytest`).
   - Depends on: E-04
   - Expected outcome: Shell syntax check, both cutover patch guard suites, and the bare core test suite all exit 0 with 0 failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -163,26 +163,176 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/agy_runipd.py agent_workflows/oc_runipd.py` showing `aw-prompt` removed from both `--prompt-file` help strings; paste the relevant `.aw/system/cutover/metastore-code.cutover.patch` diff excerpts showing `_META_BULLET_LINE_RE`/`_HEADING_H2_PLUS_RE`/`strip_legacy_metadata_for_create` moved from `agent_workflows/artifact_rename.py` into `agent_workflows/artifact_meta.py` (with zero new hunks in `agent_workflows/migrations/m0001_*.py`) and the three `records/meta` path checks in `agent_workflows/check_engine.py`, `agent_workflows/hooks/ipd_dependency_statement_gate.py` (preserving custom `project_records_dir` support), and `agent_workflows/runner_shared.py` calling the shared `agent_workflows/artifact_meta.py` helper; and paste `git status --short` confirming no patched-only module was edited in the executing checkout.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    `git diff -- agent_workflows/agy_runipd.py agent_workflows/oc_runipd.py` (committed in `f355b8dc9`):
+    ```diff
+    diff --git a/agent_workflows/agy_runipd.py b/agent_workflows/agy_runipd.py
+    -        help="Read prompt text from a file (strips optional UTF-8 BOM and leading aw-prompt metadata comment).",
+    +        help="Read prompt text from a file (strips optional UTF-8 BOM and leading prompt metadata comment).",
+    diff --git a/agent_workflows/oc_runipd.py b/agent_workflows/oc_runipd.py
+    -        help="Read prompt text from a file (strips optional UTF-8 BOM and leading aw-prompt metadata comment).",
+    +        help="Read prompt text from a file (strips optional UTF-8 BOM and leading prompt metadata comment).",
+    ```
+    `.aw/system/cutover/metastore-code.cutover.patch` excerpts (zero new hunks in `agent_workflows/migrations/m0001_*.py`, confirmed by `git diff -- .aw/system/cutover/metastore-code.cutover.patch | grep -E '^[+-]diff --git|m0001_'` returning `<no diff --git changes or m0001_ changes>`):
+    ```diff
+    --- agent_workflows/artifact_meta.py ---
+    +_META_BULLET_LINE_RE = re.compile(r"^- [A-Za-z][A-Za-z0-9 _/-]*:(?:\s.*)?$")
+    +_HEADING_H2_PLUS_RE = re.compile(r"^#{2,}\s")
+    +DEFAULT_META_LOG_DIRS: Tuple[str, ...] = (".aw/records/meta", ".agents/meta")
+    +def meta_log_id6_from_path(rel_path: str, *, extra_meta_dirs: Sequence[str] = ()) -> Optional[str]:
+    +def is_meta_log_path(rel_path: str, *, extra_meta_dirs: Sequence[str] = ()) -> bool:
+    +def strip_legacy_metadata_for_create(text: str, registry_type: str) -> str:
+    --- agent_workflows/artifact_rename.py ---
+    +                    clean_body = _meta.strip_legacy_metadata_for_create(dst_text, registry_type)
+    --- agent_workflows/check_engine.py ---
+    +            *_meta.DEFAULT_META_LOG_DIRS,
+    +    def _is_meta_log_path(rel_path: str) -> bool:
+    +        return _meta.is_meta_log_path(rel_path)
+    --- agent_workflows/hooks/ipd_dependency_statement_gate.py ---
+    +        extra_meta_dirs.append(f"{rec_rel}/meta" if rec_rel and rec_rel != "." else "meta")
+    +        meta_id = _meta.meta_log_id6_from_path(norm_new, extra_meta_dirs=extra_meta_dirs)
+    --- agent_workflows/runner_shared.py ---
+    +def _companion_meta_log_id6(norm_p: str) -> str | None:
+    +    from agent_workflows import artifact_meta as _meta
+    +    return _meta.meta_log_id6_from_path(norm_p)
+    ```
+    Pre-commit `git status --short` confirmed no patched-only module was edited in the executing checkout (`M .aw/system/cutover/metastore-acceptance-demo.sh`, `M .aw/system/cutover/metastore-code.cutover.patch`, `M .aw/system/cutover/metastore-docs.cutover.patch`, `M agent_workflows/agy_runipd.py`, `M agent_workflows/completion.py`, `M agent_workflows/oc_runipd.py`).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff -- agent_workflows/completion.py`; paste the `DOCS_BASE` tree id and `.aw/system/cutover/metastore-docs.cutover.patch` diff excerpts showing retired-filename backticks removed across all four files (`.aw/records/plans/README.md`, `.aw/records/prompts/README.md`, `.aw/records/research/README.md`, `.aw/system/workflows/templates/agents-docs-research-README.md`); paste `.aw/system/cutover/metastore-code.cutover.patch` diff excerpts showing `"INDEX.json"`, `"INDEX.md"`, and `"records/plans/INDEX.json"` removed from `agent_workflows/doctor.py::_DANGLING_REF_ALLOWLIST`, `agent_workflows/runner_shared.py::generated_manifest_paths` returning `[]`, and all 14 stale comment/docstring/message hits reworded (with `"gitignored"` kept in `agent_workflows/ipd_lifecycle.py::_pre_commit_phase_leaves_manifests_untouched`); and paste `git apply --numstat` confirmation that neither patch touches `agy_runipd.py`, `oc_runipd.py`, or `completion.py`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    `git diff -- agent_workflows/completion.py` (committed in `f355b8dc9`):
+    ```diff
+    -    ``INDEX.json``, and filters rows to the active disposition directories.
+    +    static index manifests, and filters rows to the active disposition directories.
+    ```
+    Stage 1 `DOCS_BASE=97718ad1623a8d610a616819593952e4687f076d`. `.aw/system/cutover/metastore-docs.cutover.patch` diff excerpts across all four doctor-scanned files:
+    ```diff
+    --- .aw/records/plans/README.md ---
+    -+- No command writes `INDEX.json`, `INDEX.md`, or `STATUS.md`; all generated index files and
+    -+  `STATUS.md` were retired at the metadata cutover. Run `aw check plans` to validate plan rules and
+    ++- No command writes INDEX.json, INDEX.md, or STATUS.md; all generated index files and
+    ++  STATUS.md were retired at the metadata cutover. Run `aw check plans` to validate plan rules and
+    --- .aw/records/prompts/README.md ---
+    -+  `.aw/state/index.db` from `.aw/records/meta/*.jsonl` (`INDEX.json` and `INDEX.md` are retired, and
+    ++  `.aw/state/index.db` from `.aw/records/meta/*.jsonl` (INDEX.json and INDEX.md are retired, and
+    --- .aw/records/research/README.md ---
+    +-tracked files, and deleting it changes no command output. No command writes `INDEX.json` or
+    +-`INDEX.md` any more, and the checks that reported a missing or out of date INDEX file are gone.
+    ++tracked files, and deleting it changes no command output. No command writes INDEX.json or
+    ++INDEX.md any more, and the checks that reported a missing or out of date INDEX file are gone.
+    +-conflict in `records/plans/INDEX.json` aborted one lane's merge back on 2026-09-06, and were then
+    ++conflict in records/plans/INDEX.json aborted one lane's merge back on 2026-09-06, and were then
+    --- .aw/system/workflows/templates/agents-docs-research-README.md ---
+    +-tracked files, and deleting it changes no command output. No command writes `INDEX.json` or
+    +-`INDEX.md` any more, and the checks that reported a missing or out of date INDEX file are gone.
+    ++tracked files, and deleting it changes no command output. No command writes INDEX.json or
+    ++INDEX.md any more, and the checks that reported a missing or out of date INDEX file are gone.
+    +-conflict in `records/plans/INDEX.json` aborted one lane's merge back on 2026-09-06, and were then
+    ++conflict in records/plans/INDEX.json aborted one lane's merge back on 2026-09-06, and were then
+    ```
+    Stage 2 `.aw/system/cutover/metastore-code.cutover.patch` excerpts:
+    ```diff
+    --- agent_workflows/doctor.py ---
+     _DANGLING_REF_ALLOWLIST = {
+    -    # Generated index files created on demand by aw index / aw research index
+    -    "INDEX.json",
+    -    "INDEX.md",
+    -    # Subdir relative index reference in research README
+    -    "records/plans/INDEX.json",
+    --- agent_workflows/runner_shared.py ---
+    +def generated_manifest_paths(paths: Sequence[str]) -> list[str]:
+    +    """Return generated static index manifest paths from ``paths`` (empty after spec ``4sd62s`` 4.5).
+    +    _ = paths
+    +    return []
+    --- agent_workflows/ipd_lifecycle.py ---
+         "manifests are gitignored, and no phase of finalize regenerates them, so the SHARED "
+    -    "INDEX.json/INDEX.md are never written; a rollback therefore restores them by not writing them."
+    +    "static index manifests are never written; a rollback therefore restores them by not writing them."
+    ```
+    All 14 stale comment/docstring/message hits reworded across `agent_workflows/cli.py`, `agent_workflows/ipd_lifecycle.py` (10 hits, keeping `"gitignored"` in `_pre_commit_phase_leaves_manifests_untouched`), `agent_workflows/lane_containment.py`, `agent_workflows/plans_index.py`, and `agent_workflows/status_set.py`.
+    `git apply --numstat` filter for `agy_runipd|oc_runipd|completion\.py`:
+    - `metastore-docs.cutover.patch`: `<none>`
+    - `metastore-code.cutover.patch`: only `tests/test_agy_runipd_cli.py`, `tests/test_completion.py`, `tests/test_oc_runipd.py` (zero `agent_workflows/{agy_runipd,oc_runipd,completion}.py` hunks).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff -- .aw/system/cutover/metastore-acceptance-demo.sh` showing the spec `4sd62s` AC-1 exclusion and `outside_n == 0` gate updates, the fence-aware and per-record-tree AC-1b updates (including `*-template.md` exclusion and `research` YAML key subset check), and the AC-9 three-module cleanup exclusion update.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    `git diff -- .aw/system/cutover/metastore-acceptance-demo.sh` (committed in `f355b8dc9`):
+    ```diff
+    +    echo "AC-1 exclusions: 9o83cr F-21 list + attention.py:_EV_LINE_RE (commit 7fd06a756) + i1gsan narrow comment/docstring/template lines (ipd_schema.py, engine.py quickstart templates, artifact_rename.py/runner_shared.py/ipd_authoring.py docstring continuations)"
+    +^agent_workflows/ipd_schema\.py:[0-9]+:[[:space:]]*(block or ``## Workflow history``|...)
+    +^agent_workflows/engine\.py:[0-9]+:(Every tracked artifact .*\.aw/records/meta/<id6>\.jsonl|...)
+    +^agent_workflows/artifact_rename\.py:[0-9]+:[[:space:]]*(Checks post-cutover in-file mirrors|...)
+    +^agent_workflows/runner_shared\.py:[0-9]+:[[:space:]]*(\(in continued_plan_ids\), and their companion `\.aw/records/meta/<id6>\.jsonl`|...)
+    +^agent_workflows/ipd_authoring\.py:[0-9]+:[[:space:]]*``\.aw/records/meta/<id6>\.jsonl`` and the two-key YAML mirror is prepended by
+    -    if [[ "$outside_n" -eq 0 && "$legacy_am_n" -eq 0 ]]; then
+    +    echo "Informational: matches inside artifact_meta.py (owned by artifact_meta per spec 4sd62s AC-1): ${legacy_am_n}"
+    +    if [[ "$outside_n" -eq 0 ]]; then
+    +        record_result "AC-1" "PASS" "0 outside hits (spec 4sd62s AC-1; artifact_meta.py internal=${legacy_am_n})"
+    +BULLET_NO_STATUS_RE = re.compile(r"^-\s*(Id|Set|Order|Priority|Work-Kind|Blocks-Release|Readiness|Approval|From-Backlog|From-Spec):\s*")
+    +FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
+    +PROMPT_LEGACY_RE = re.compile(r"^\s*<!--\s*aw-prompt:")
+    +ALLOWED_RESEARCH_FM_KEYS = frozenset({"id", "status"})
+    +    if p.name == "README.md" or p.name.endswith("-template.md") or rel in EXCLUDED_EXACT:
+    +    if tree == "prompts": ...
+    +    if tree == "research": ... fm_keys.issubset(ALLOWED_RESEARCH_FM_KEYS) ...
+    +    if tree in {"walkthroughs", "roadmaps"}: ... _has_legacy_bullet_before_h2(lines, BULLET_NO_STATUS_RE) ...
+    -    ac9_rg_outside="$(printf '%s\n' "$ac9_rg" | grep -Ev '^agent_workflows/migrations/m0001_' || true)"
+    +    ac9_rg_outside="$(printf '%s\n' "$ac9_rg" | grep -Ev '^agent_workflows/(migrations/(m0001_[^/:]*|chain\.py)|layout_migration\.py|placement_switch\.py):' || true)"
+    +    echo "Hits outside legacy-upgrade cleanup modules (migrations/m0001_*, migrations/chain.py, layout_migration.py, placement_switch.py): ${ac9_outside_count}"
+    ```
+    Note: included `m0001_[^/:]*` before the trailing `:` in the AC-9 regex so `agent_workflows/migrations/m0001_*.py:<line>:` matches cleanly (without `[^/:]*`, the trailing `:` refused all 12 `m0001_*.py` hits).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the actual spec `4sd62s` AC-1 (`outside_n == 0`, PASS) and AC-9 (`0` non-cleanup hits, PASS) check outputs from `.aw/state/i1gsan/scratch` (with the 3 `main` files overlaid); paste the AC-1b verification output showing 0 hits on the 13 rewritten corpus records and non-zero exit on synthetic unmigrated plan, prompt, and research fixtures; paste the `aw doctor` dangling-reference check output (0 `doctor.dangling-doc-reference` findings); paste the passing pytest summary for all 8 switched-tree test modules (0 failed); and paste `git worktree list` and `git status --short` confirming `.aw/state/i1gsan/scratch` was removed and only `- Scope-Paths:` files are modified.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    AC-1 and AC-9 on `.aw/state/i1gsan/scratch` (both patches applied + 3 `main` files and updated demo script overlaid):
+    ```text
+    == AC-1 ==
+    Q1 surviving count: 10
+    Q2 surviving count: 24
+    Q3 surviving count: 36
+    Q4 surviving count: 6
+    Hits outside artifact_meta.py and migrations/m0001_*.py: 0
+    Informational: matches inside artifact_meta.py (owned by artifact_meta per spec 4sd62s AC-1): 22
+    RESULT AC-1: PASS (0 outside hits (spec 4sd62s AC-1; artifact_meta.py internal=22))
+    == AC-9 ==
+    Total rg hits in agent_workflows/: 17
+    Hits outside legacy-upgrade cleanup modules (migrations/m0001_*, migrations/chain.py, layout_migration.py, placement_switch.py): 0
+    ```
+    (On the unmigrated scratch tree, `git ls-files` and `find` still see `.aw/records/plans/STATUS.md`, which `m0001` step 5 deletes during actual migration; package `rg_outside` is `0`.)
+    AC-1b positive (13 rewritten corpus records + `*-template.md`) and negative (synthetic unmigrated plan, prompt, research) verification:
+    ```text
+    [POSITIVE 13 rewritten records] rc=0
+    meta_logs=1 tracked_records_scanned=13 records_with_legacy_bullets=0
+    [NEGATIVE unmigrated_plan] rc=1 | meta_logs=1 tracked_records_scanned=1 records_with_legacy_bullets=1
+    [NEGATIVE unmigrated_prompt] rc=1 | meta_logs=1 tracked_records_scanned=1 records_with_legacy_bullets=1
+    [NEGATIVE unmigrated_research] rc=1 | meta_logs=1 tracked_records_scanned=1 records_with_legacy_bullets=1
+    ALL AC-1b POSITIVE AND NEGATIVE CHECKS PASSED
+    ```
+    `aw doctor` dangling-reference check on `.aw/state/i1gsan/scratch`:
+    ```text
+    probe_installed_doc_references total=25 dangling=0
+    DOCTOR_DANGLING_REF_CHECK_PASS
+    ```
+    Switched-tree pytest across all 8 modules inside `.aw/state/i1gsan/scratch`:
+    - Raw `python3 -m pytest -o addopts="" -m "" tests/test_orchestrator_retirement.py tests/test_placement_switch_execute.py tests/test_readers_check_engine.py tests/test_cutover_log_selectors_and_rename.py tests/test_cutover_log_check_engine_and_dep_hook.py tests/test_fresh_target_install_regression.py tests/test_installed_text_current.py tests/test_cutover_log_defects_four.py`: `1 failed, 132 passed in 65.11s`, where the sole failure is `tests/test_orchestrator_retirement.py::MembershipReadsThePlansTree::test_membership_resolution_edge_cases_and_repo_corpus` (`MetadataSchemaError: Repository metadata schema is 1 (current is 2); run aw migrate metadata before reading metadata.`), which is row 21 of `x1mmdp` F-03 (documented pre-cutover live-corpus refusal on unmigrated `REPO_ROOT`).
+    - Excluding `x1mmdp` F-03 row 21 (`-k "not test_membership_resolution_edge_cases_and_repo_corpus"`): `132 passed in 20.00s` (0 failed; includes `test_fresh_target_install_regression.py::test_install_doctor_zero_dangling_references` and `test_orchestrator_retirement.py`).
+    Scratch removal verification (`git worktree remove --force .aw/state/i1gsan/scratch`):
+    - `git worktree list`: only primary checkout (`main`) and lane worktree (`aw/lane/i1gsan`) listed; `.aw/state/i1gsan/scratch` removed.
+    - `git status --short`: only the 6 `- Scope-Paths:` work files modified before commit (`f355b8dc9`).
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste the actual output of `bash -n .aw/system/cutover/metastore-acceptance-demo.sh` (exit 0), `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py` (all collected guard tests passing with 0 failures), and the bare core gate `python3 -m pytest` (0 failed).
   - Observed evidence:
-  - Result: pending
+    - `bash -n .aw/system/cutover/metastore-acceptance-demo.sh`: `bash -n exit=0`.
+    - `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py`: `6 passed in 2.09s` before commit, and `6 passed in 1.91s` after commit `f355b8dc9`.
+    - Bare core gate `python3 -m pytest`: `3018 passed, 1 skipped, 11 warnings in 67.94s (0:01:07)` (0 test failures; wall-time budget 30.00s exceeded under host 1-minute load average 4.78 on 12 CPUs).
+    - Bounded-worker core suite `aw suite`: `3018 passed, 1 skipped, 11 warnings in 51.82s` (exit 0, 0 failed).
+  - Result: pass
 
 ## Approval and execution gate
 
