@@ -4,7 +4,7 @@ created: 20261016
 set: rq
 order: 01
 topic: [runner, questions, notifications]
-model: claude-opus-5-5
+model: 
 kind: findings
 status: reference
 outcome: informational
@@ -13,6 +13,8 @@ consumed-by: []
 ---
 
 # How a running `aw` run can ask the maintainer a question, and take the answer back
+
+This document was produced with `claude-opus-5-5`.
 
 ## Question
 

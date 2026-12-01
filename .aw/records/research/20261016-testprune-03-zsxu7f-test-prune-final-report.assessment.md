@@ -167,7 +167,7 @@ Total files changed: 109 unique paths.
 - `.aw/records/plans/pending/20261016-testprune-03-83nnyn-consolidate-duplicate-marginal-and-combinatorial-tests-into.ipd.md`
 - `.aw/records/plans/pending/20261016-testprune-04-c8bfp9-speed-up-the-slowest-tests-and-shared-fixtures-so-the-retain.ipd.md`
 - `.aw/records/plans/pending/20261016-testprune-05-vgus66-prove-the-pruned-suite-still-catches-regressions-with-covera.ipd.md`
-- `.aw/records/research/20261016-testprune-01-offdhr-test-prune-baseline.assessment.md`
+- `.aw/records/research/reference/202610/20261016-testprune-01-offdhr-test-prune-baseline.assessment.md`
 - `.aw/records/research/20261016-testprune-02-hwuvpx-test-prune-decision-table.assessment.md`
 - `.aw/records/reviews/20261016-testprune-01-qqrgv3-build-the-test-classification-and-per-test-coverage-tooling.review.md`
 - `.aw/records/reviews/20261016-testprune-02-tv72xy-delete-tests-that-pin-code-structure-names-or-architecture-r.review.md`

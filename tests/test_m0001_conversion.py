@@ -9,6 +9,7 @@ Scope-Exceeded and describer seams, SR-903 control-character/long-line import,
 from __future__ import annotations
 
 import hashlib
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any, Dict, List
@@ -16,7 +17,7 @@ from typing import Any, Dict, List
 import pytest
 
 from agent_workflows import artifact_meta, layout_migration
-from agent_workflows.migrations import m0001_convert, m0001_metadata_v2
+from agent_workflows.migrations import m0001_convert, m0001_metadata_v2, m0001_verify
 
 pytestmark = pytest.mark.core
 
@@ -1075,3 +1076,104 @@ def test_invalid_inline_short_description_over_300_chars_raises_migration_error(
     err_msg = str(exc_info.value)
     assert bad_rel in err_msg
     assert "300" in err_msg
+
+
+def test_legacy_done_ipd_status_canonicalizes_to_executed_and_roundtrips(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An IPD under plans/executed/ with '- Status: DONE (legacy note)' converts to 'executed' and passes verify_round_trip."""
+    repo = _init_repo(tmp_path, monkeypatch, name="legacy_done_ipd")
+    rec = repo / ".aw" / "records"
+    plan_path = (
+        rec / "plans" / "executed" / "20261130-demo-01-dn0001-legacy-done.ipd.md"
+    )
+    plan_path.parent.mkdir(parents=True, exist_ok=True)
+    plan_path.write_text(
+        "# IPD: Legacy Done Plan\n\n"
+        "- Id: dn0001\n"
+        "- Status: DONE (legacy note)\n"
+        "- Set: demo\n"
+        "- Order: 1\n"
+        "- Short-Description: Legacy done plan.\n\n"
+        "## Goal\n\nDone.\n",
+        encoding="utf-8",
+    )
+
+    _id6, _art_type, events, _meta = m0001_convert.build_record_log(
+        plan_path, rec, repo_root=repo
+    )
+    assert events[0]["fields"]["status"] == "executed"
+
+    pre_records = tmp_path / "pre_records_done"
+    shutil.copytree(rec, pre_records)
+
+    m0001_convert.convert_records(repo, records_root=rec, repo_root=repo)
+    mirror = artifact_meta.parse_artifact_mirror(plan_path.read_text(encoding="utf-8"))
+    assert mirror["status"] == "executed"
+
+    rt = m0001_verify.verify_round_trip(
+        repo,
+        pre_conversion_records_root=pre_records,
+        converted_records_root=rec,
+    )
+    assert rt["passed"] is True, rt["errors"]
+    assert rt["round_trip_passed"] is True, rt["errors"]
+    assert not any("Status round-trip mismatch" in e for e in rt["errors"])
+
+
+def test_legacy_pending_ipd_status_canonicalizes_to_to_review(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An IPD declaring '- Status: pending' converts with checkpoint status 'to-review'."""
+    repo = _init_repo(tmp_path, monkeypatch, name="legacy_pending_ipd")
+    rec = repo / ".aw" / "records"
+    plan_path = (
+        rec / "plans" / "pending" / "20261130-demo-02-pn0001-legacy-pending.ipd.md"
+    )
+    plan_path.parent.mkdir(parents=True, exist_ok=True)
+    plan_path.write_text(
+        "# IPD: Legacy Pending Plan\n\n"
+        "- Id: pn0001\n"
+        "- Status: pending\n"
+        "- Set: demo\n"
+        "- Order: 2\n"
+        "- Short-Description: Legacy pending plan.\n\n"
+        "## Goal\n\nPending.\n",
+        encoding="utf-8",
+    )
+
+    _id6, _art_type, events, _meta = m0001_convert.build_record_log(
+        plan_path, rec, repo_root=repo
+    )
+    assert events[0]["fields"]["status"] == "to-review"
+
+
+def test_unrecognized_ipd_status_token_preserved_not_legacy_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An IPD declaring an unrecognized status token keeps that token unchanged rather than 'legacy/unknown'."""
+    repo = _init_repo(tmp_path, monkeypatch, name="unrecognized_status_ipd")
+    rec = repo / ".aw" / "records"
+    plan_path = (
+        rec
+        / "plans"
+        / "superseded"
+        / "20261130-demo-03-uk0001-unrecognized-status.ipd.md"
+    )
+    plan_path.parent.mkdir(parents=True, exist_ok=True)
+    plan_path.write_text(
+        "# IPD: Unrecognized Status Plan\n\n"
+        "- Id: uk0001\n"
+        "- Status: superseded-by-x\n"
+        "- Set: demo\n"
+        "- Order: 3\n"
+        "- Short-Description: Unrecognized status plan.\n\n"
+        "## Goal\n\nSuperseded.\n",
+        encoding="utf-8",
+    )
+
+    _id6, _art_type, events, _meta = m0001_convert.build_record_log(
+        plan_path, rec, repo_root=repo
+    )
+    assert events[0]["fields"]["status"] == "superseded-by-x"
+    assert events[0]["fields"]["status"] != "legacy/unknown"
