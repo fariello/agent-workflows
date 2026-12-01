@@ -1,5 +1,5 @@
 - Id: blnx50
-- Status: graduated
+- Status: done
 - Graduated-To: metastore
 - Set: metastore
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-01 done (aw backlog): closed by aw agy run: IPD 0p4b6x executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261130-metastore-341-0p4b6x-allow-explicitly-named-records-paths-in-m0001-preflight-and.ipd.md); evidence .aw/records/plans/executed/20261130-metastore-341-0p4b6x-allow-explicitly-named-records-paths-in-m0001-preflight-and.ipd.md
 - 2026-12-01 graduated (aw set): Graduated to metastore Order 341 (0p4b6x)
 - 2026-12-01 created (aw backlog): Allow m0001 preflight and --include-paths to carry the 9 .aw/records/ files from metastore-docs.cutover.patch in one commit without --force
 
