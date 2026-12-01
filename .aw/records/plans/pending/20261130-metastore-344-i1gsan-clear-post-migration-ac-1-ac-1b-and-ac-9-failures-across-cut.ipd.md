@@ -104,6 +104,7 @@ flowchart TD
 
 - AC-41 case 4 (`aw show --history` displaying current filenames for renamed legacy citations).
   - Carrier: i7wzcf
+  - Carrier-Evidence: .aw/records/plans/executed/20261127-o97nzp-01-i7wzcf-display-current-filenames-for-renamed-legacy-citations-in-aw.ipd.md
 - Formatting and lint-cleaning `.aw/system/cutover/metastore-code.cutover.patch` under `ruff v0.4.4`.
   - Carrier: 3xpxrk
 - Full clone cutover rehearsal running the entire `metastore-acceptance-demo.sh` suite end to end on a migrated repository.
