@@ -852,3 +852,110 @@ def test_mid_file_corrupt_ops_progress_refuses_without_unlinking(
         m0001_metadata_v2.rollback(repo)
     assert progress_path.is_file()
     assert progress_path.read_text(encoding="utf-8") == corrupt_payload
+
+
+# --------------------------------------------------------------------------------------
+# AC-27 case (5): --include-paths exemption for named .aw/records/ entries
+# --------------------------------------------------------------------------------------
+
+
+def test_preflight_uncommitted_records_named_vs_unlisted_and_force_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _init_repo(tmp_path, monkeypatch, name="named_vs_unlisted")
+    named_rel = ".aw/records/plans/README.md"
+    unlisted_rel = (
+        ".aw/records/backlog/open/20261101-demo-01-bk0001-sample-item.backlog.md"
+    )
+    (repo / named_rel).write_text("# Plans\n\nOriginal.\n", encoding="utf-8")
+    _git(repo, "add", "--", named_rel)
+    _git(repo, "commit", "-m", "add plans README")
+
+    # Dirty both the named file and an unlisted file under .aw/records/.
+    (repo / named_rel).write_text("# Plans\n\nNamed edit.\n", encoding="utf-8")
+    (repo / unlisted_rel).write_text(
+        (repo / unlisted_rel).read_text(encoding="utf-8") + "\nUnlisted edit\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(layout_migration.PreflightGateError) as exc_info:
+        m0001_metadata_v2.run(repo, apply=False, include_paths=[named_rel])
+    msg = str(exc_info.value)
+    assert "UNCOMMITTED" in msg
+    assert unlisted_rel in msg
+    assert named_rel not in msg
+
+    report = m0001_metadata_v2.run(
+        repo, apply=False, force=True, include_paths=[named_rel]
+    )
+    assert report["status"] == "dry_run"
+    uncommitted_ovr = next(
+        o for o in report["preflight"]["overridden"] if o["condition"] == "UNCOMMITTED"
+    )
+    assert unlisted_rel in uncommitted_ovr["detail"]
+    assert named_rel not in uncommitted_ovr["detail"]
+
+    # Reverting only the unlisted file lets the named dirty file pass without --force.
+    _git(repo, "checkout", "--", unlisted_rel)
+    clean_named = m0001_metadata_v2.run(repo, apply=False, include_paths=[named_rel])
+    assert clean_named["status"] == "dry_run"
+    assert clean_named["preflight"]["overridden"] == []
+
+
+def test_preflight_allowed_uncommitted_handles_staged_rename_untracked_subdir_and_companion_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _init_repo(tmp_path, monkeypatch, name="rename_and_untracked")
+    old_rel = ".aw/records/backlog/open/20261101-demo-01-bk0001-sample-item.backlog.md"
+    new_rel = ".aw/records/backlog/open/20261101-demo-01-bk0001-renamed-item.backlog.md"
+    _git(repo, "mv", old_rel, new_rel)
+
+    # Naming only the destination path of a staged rename must still refuse.
+    with pytest.raises(layout_migration.PreflightGateError) as exc_only_new:
+        m0001_preflight.check_preflight(repo, allowed_uncommitted=[new_rel])
+    assert "UNCOMMITTED" in str(exc_only_new.value)
+
+    # Naming both destination and origin paths exempts the staged rename.
+    both_ok = m0001_preflight.check_preflight(
+        repo, allowed_uncommitted=[new_rel, old_rel]
+    )
+    assert both_ok["ok"] is True
+    assert both_ok["overridden"] == []
+
+    # Undo the staged rename and test an untracked file inside a new untracked subdir.
+    _git(repo, "mv", new_rel, old_rel)
+    untracked_rel = ".aw/records/new_subdir/nested_note.md"
+    (repo / untracked_rel).parent.mkdir(parents=True, exist_ok=True)
+    (repo / untracked_rel).write_text("new untracked note\n", encoding="utf-8")
+
+    with pytest.raises(layout_migration.PreflightGateError) as exc_untracked:
+        m0001_preflight.check_preflight(repo)
+    assert "UNCOMMITTED" in str(exc_untracked.value)
+    assert untracked_rel in str(exc_untracked.value)
+
+    untracked_ok = m0001_preflight.check_preflight(
+        repo, allowed_uncommitted=[untracked_rel]
+    )
+    assert untracked_ok["ok"] is True
+    assert untracked_ok["overridden"] == []
+
+    # Companion records git root: matching relative string must never exempt companion files.
+    ext_records = tmp_path / "ext_companion_records"
+    (ext_records / "src").mkdir(parents=True)
+    _git(ext_records, "init")
+    _git(ext_records, "config", "user.name", "Test User")
+    _git(ext_records, "config", "user.email", "test@example.com")
+    (ext_records / "src" / "feature.py").write_text("v1\n", encoding="utf-8")
+    _git(ext_records, "add", "src/feature.py")
+    _git(ext_records, "commit", "-m", "seed companion")
+    (ext_records / "src" / "feature.py").write_text("v2\n", encoding="utf-8")
+
+    clean_repo = _init_repo(tmp_path, monkeypatch, name="clean_for_companion_check")
+    with pytest.raises(layout_migration.PreflightGateError) as exc_comp:
+        m0001_preflight.check_preflight(
+            clean_repo,
+            records_root=ext_records,
+            allowed_uncommitted=["src/feature.py"],
+        )
+    assert "UNCOMMITTED" in str(exc_comp.value)
+    assert "src/feature.py" in str(exc_comp.value)

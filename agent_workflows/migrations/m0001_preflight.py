@@ -3,7 +3,9 @@
 Implements spec 4sd62s Section 5.2 step 1:
 1. WORKTREE: refuse linked git worktrees unless ``force_worktree=True`` (never overridden
    by ``--force``), and refuse unconditionally when git common dir cannot be established.
-2. UNCOMMITTED: refuse uncommitted changes under ``records_root`` unless ``force=True``.
+2. UNCOMMITTED: refuse uncommitted changes under ``records_root`` unless every path of
+   each dirty entry is named in ``allowed_uncommitted`` (from ``--include-paths``) or
+   ``force=True``.
 3. LOCK: refuse when the repository integration lock is held or unprobeable unless
    ``force=True``.
 4. LANES: refuse when any linked worktree has unmerged or uncommitted changes under the
@@ -16,7 +18,7 @@ import contextlib
 import logging
 import subprocess
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Set, Tuple, Union
 
 from agent_workflows import (
     ipd_lifecycle,
@@ -140,44 +142,116 @@ def _check_worktree(
     return common_resolved, False
 
 
+def _parse_porcelain_z(stdout: str) -> List[Tuple[str, List[str], str]]:
+    """Parse ``git status --porcelain -z`` output into ``(xy, paths, display)`` tuples.
+
+    Handles both ordinary ``XY path\\0`` entries and rename/copy ``XY new\\0old\\0`` entries.
+    """
+    if not stdout:
+        return []
+    tokens = stdout.split("\0")
+    entries: List[Tuple[str, List[str], str]] = []
+    idx = 0
+    while idx < len(tokens):
+        token = tokens[idx]
+        idx += 1
+        if not token or len(token) < 4:
+            continue
+        xy = token[:2]
+        path = token[3:]
+        if ("R" in xy or "C" in xy) and idx < len(tokens):
+            orig_path = tokens[idx]
+            idx += 1
+            entries.append((xy, [path, orig_path], f"{xy} {orig_path} -> {path}"))
+        else:
+            entries.append((xy, [path], f"{xy} {path}"))
+    return entries
+
+
 def _check_uncommitted_records(
     repo_path: Path,
     records_root: Path,
     *,
     common_dir: Optional[Path],
     force: bool,
+    allowed_uncommitted: Optional[Sequence[str]] = None,
     failures: List[str],
     overridden: List[Dict[str, str]],
     warnings: List[str],
 ) -> None:
     """Evaluate step-1 condition (2) UNCOMMITTED against ``records_root``."""
-    status_out = ""
+    raw_status = ""
+    git_root: Optional[Path] = None
     if _is_within(records_root, repo_path):
         if common_dir is not None:
-            rel = records_root.resolve().relative_to(repo_path.resolve())
+            git_root = repo_path.resolve()
+            rel = records_root.resolve().relative_to(git_root)
             pathspec = "." if rel == Path(".") else rel.as_posix()
-            rc, out, _ = _run_git(repo_path, ["status", "--porcelain", "--", pathspec])
+            rc, out, _ = _run_git(
+                repo_path,
+                [
+                    "status",
+                    "--porcelain",
+                    "-z",
+                    "--untracked-files=all",
+                    "--",
+                    pathspec,
+                ],
+            )
             if rc == 0:
-                status_out = out.strip()
+                raw_status = out
     else:
         rec_git_root = project_context.record_git_root(records_root)
         if rec_git_root is not None:
             rec_res = records_root.resolve()
             root_res = rec_git_root.resolve()
             if (rec_res / ".git").exists() or root_res == rec_res:
-                rc, out, _ = _run_git(rec_res, ["status", "--porcelain"])
+                git_root = rec_res
+                rc, out, _ = _run_git(
+                    rec_res, ["status", "--porcelain", "-z", "--untracked-files=all"]
+                )
             else:
+                git_root = root_res
                 rel = rec_res.relative_to(root_res)
                 pathspec = "." if rel == Path(".") else rel.as_posix()
                 rc, out, _ = _run_git(
-                    root_res, ["status", "--porcelain", "--", pathspec]
+                    root_res,
+                    [
+                        "status",
+                        "--porcelain",
+                        "-z",
+                        "--untracked-files=all",
+                        "--",
+                        pathspec,
+                    ],
                 )
             if rc == 0:
-                status_out = out.strip()
+                raw_status = out
 
-    if not status_out:
+    entries = _parse_porcelain_z(raw_status)
+    if not entries or git_root is None:
         return
 
+    repo_resolved = repo_path.resolve()
+    allowed_abs: Set[Path] = set()
+    if allowed_uncommitted:
+        for raw_allowed in allowed_uncommitted:
+            cand = Path(raw_allowed)
+            if not cand.is_absolute():
+                cand = repo_resolved / cand
+            allowed_abs.add(cand.resolve())
+
+    unlisted: List[str] = []
+    for _xy, entry_paths, display in entries:
+        entry_abs = [(git_root / rel_p).resolve() for rel_p in entry_paths]
+        if allowed_abs and all(p in allowed_abs for p in entry_abs):
+            continue
+        unlisted.append(display)
+
+    if not unlisted:
+        return
+
+    status_out = "\n".join(unlisted)
     detail = f"Uncommitted changes under {records_root}: {status_out}"
     if force:
         overridden.append(
@@ -370,6 +444,7 @@ def check_preflight(
     force: bool = False,
     force_worktree: bool = False,
     skip_uncommitted: bool = False,
+    allowed_uncommitted: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     """Run spec 4sd62s 5.2 step-1 preflight checks on ``repo`` without writing to disk.
 
@@ -400,6 +475,7 @@ def check_preflight(
             resolved_records,
             common_dir=common_dir,
             force=force,
+            allowed_uncommitted=allowed_uncommitted,
             failures=failures,
             overridden=overridden,
             warnings=warnings,

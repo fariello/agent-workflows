@@ -254,12 +254,16 @@ def test_include_paths_are_inert_without_apply_and_bad_paths_refuse_before_writi
     journal_path = _journal_dir(repo) / "journal.json"
     journal_before = journal_path.read_bytes() if journal_path.exists() else None
 
+    (repo / ".aw" / "records" / "meta").mkdir(parents=True, exist_ok=True)
+    (repo / ".aw" / "records" / "meta" / "seed.jsonl").write_text(
+        '{"seq": 0}\n', encoding="utf-8"
+    )
     (repo / "build").mkdir()
     (repo / "build" / "out.txt").write_text("x\n", encoding="utf-8")
     (repo / ".gitignore").write_text("ignored.log\n", encoding="utf-8")
     (repo / "ignored.log").write_text("x\n", encoding="utf-8")
     bad = [
-        ".aw/records/plans/executed/20261101-0900-01-legacy-exec.ipd.md",
+        ".aw/records/meta/seed.jsonl",
         "build",
         "ignored.log",
         "missing.py",
@@ -268,7 +272,7 @@ def test_include_paths_are_inert_without_apply_and_bad_paths_refuse_before_writi
     with pytest.raises(layout_migration.PreflightGateError) as exc_info:
         m0001_metadata_v2.run(repo, apply=True, include_paths=bad)
     msg = str(exc_info.value)
-    assert "inside the records root" in msg
+    assert "inside the records meta/ directory" in msg
     assert "build: a directory" in msg
     assert "ignored.log: ignored by git" in msg
     assert "missing.py: neither tracked nor present on disk" in msg
@@ -278,3 +282,78 @@ def test_include_paths_are_inert_without_apply_and_bad_paths_refuse_before_writi
     journal_after = journal_path.read_bytes() if journal_path.exists() else None
     assert journal_after == journal_before
     assert not (_journal_dir(repo) / "terminal_commit_marker.json").exists()
+
+
+def test_include_paths_accepts_dirty_records_readme_and_convertible_record_without_force(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _legacy_repo(tmp_path, monkeypatch, "records_include")
+    readme_rel = ".aw/records/plans/README.md"
+    legacy_rel = ".aw/records/plans/executed/20261101-0900-01-legacy-exec.ipd.md"
+
+    (repo / readme_rel).write_text("# Plans\n\nOriginal README.\n", encoding="utf-8")
+    _git(repo, "add", "--", readme_rel)
+    _git(repo, "commit", "-q", "-m", "seed plans README")
+    head_before = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    # Dirty both a zero-operation README and a convertible legacy-timestamp record.
+    dirty_readme = b"# Plans\n\nUpdated cutover README content.\n"
+    (repo / readme_rel).write_bytes(dirty_readme)
+    dirty_edit_marker = "Dirty cutover body edit preserved across conversion."
+    orig_legacy = (repo / legacy_rel).read_text(encoding="utf-8")
+    updated_legacy = orig_legacy.replace(
+        "## Workflow history",
+        f"## Notes\n\n{dirty_edit_marker}\n\n## Workflow history",
+    )
+    assert updated_legacy != orig_legacy
+    (repo / legacy_rel).write_text(updated_legacy, encoding="utf-8")
+
+    # Dry run passes without --force and records no UNCOMMITTED override.
+    dry = m0001_metadata_v2.run(
+        repo, apply=False, include_paths=[readme_rel, legacy_rel]
+    )
+    assert dry["status"] == "dry_run"
+    assert dry["preflight"]["overridden"] == []
+
+    # Apply with commit=False stages both paths before step 4a writes the marker.
+    report = m0001_metadata_v2.run(
+        repo, apply=True, commit=False, include_paths=[readme_rel, legacy_rel]
+    )
+    assert report["status"] == "applied"
+    assert report["preflight"]["overridden"] == []
+    marker = json.loads(
+        (_journal_dir(repo) / "terminal_commit_marker.json").read_text("utf-8")
+    )
+    assert marker["tree_id"] == _git(repo, "write-tree").stdout.strip()
+
+    # Commit through the installed hooks (no --no-verify).
+    ok = _git(repo, "commit", "-m", "cutover with named records paths", check=False)
+    assert ok.returncode == 0, ok.stderr
+
+    commits = _git(repo, "rev-list", f"{head_before}..HEAD").stdout.strip().splitlines()
+    assert len(commits) == 1
+    changed = set(_git(repo, "show", "--name-only", "--format=", "HEAD").stdout.split())
+    assert readme_rel in changed
+    readme_blob = subprocess.run(
+        ["git", "-C", str(repo), "show", f"HEAD:{readme_rel}"],
+        capture_output=True,
+        check=True,
+    ).stdout
+    assert readme_blob == dirty_readme
+
+    # Old legacy path is removed; renamed converted record keeps the dirty body edit.
+    assert (
+        _git(repo, "cat-file", "-e", f"HEAD:{legacy_rel}", check=False).returncode != 0
+    )
+    renamed_candidates = [
+        p
+        for p in changed
+        if p.startswith(".aw/records/plans/executed/") and "pl9001" in p
+    ]
+    assert len(renamed_candidates) == 1
+    renamed_rel = renamed_candidates[0]
+    renamed_text = _git(repo, "show", f"HEAD:{renamed_rel}").stdout
+    assert renamed_text.startswith("---\n")
+    assert "## Workflow history" not in renamed_text
+    assert dirty_edit_marker in renamed_text
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""

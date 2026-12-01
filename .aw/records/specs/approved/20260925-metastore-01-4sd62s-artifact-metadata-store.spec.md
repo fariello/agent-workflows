@@ -286,7 +286,7 @@ into the plan's validation evidence.
 | AC-23 | 4.5, 4.5a | The cache schema is the schema in 4.5a, and the toolkit generates it from the registry. | Pasted: (1) a test that compares the table set and the columns of each table with 4.5a; (2) a test that adds a field to the registry, with no other change, and shows that the next read rebuilds the cache and has the new column; (3) `EXPLAIN QUERY PLAN` output that shows an index is used for: `aw find` by status and Set, "which artifacts depend on X", "the latest gate review of X", and "where did this file live" (`artifact_paths(path)`). |
 | AC-24 | 4.2, 4.5a | Dependencies, lineage and actors keep their structure through a migration and a replay. | Pasted: (1) a migration test with each form of `Item-Dependencies` (`executed:`, `exists:`, `state:`, `none`, `unresolved`, and no field). It asserts the parsed conditions and the `dependency_declaration`, and that `none` and "no field" stay different. (2) A test in which the writer refuses an event whose `actor` or `message` contains a session id, an absolute path or a user name, and the leak sanitizer reports it; a relative `path` payload is accepted. (3) a migration retains declared plan Sets, individual origin links and unresolved declarations separately. A declared Set with no individual origin link remains visible, and reverse links with no declaration remain visible. `aw graduation` combines both sources without inventing child links; malformed, duplicate and dangling declarations remain diagnosable. |
 | AC-26 | 4.3 | The next read shows a new, deleted or moved record, with no `aw index rebuild`. | Pasted tests that add a log and an artifact, delete one, and `git mv` one into another disposition directory without `artifact_meta` (as a pull or checkout does). Also replace bytes while preserving size and mtime, add a previously dangling target, and change only the target of a `next` reference. After each change, the next query shows current content and resolution. Include a new nested directory and a directory membership change with restored mtime. |
-| AC-27 | 5.2 | Each preflight refusal in 5.2 step 1 refuses without `--force`, `--force` overrides each one, and the migration reports every override. `--force` never overrides the worktree refusal; `--force-worktree` overrides only that refusal. | Pasted tests, each in a test repository and each with no files written on a refusal: (1) for each of the three step-1 conditions (uncommitted change under `.aw/records/`, integration lock held by another process, a lane worktree with an unmerged plan change), the dry run refuses and names the condition, and the same run with `--force` continues and its output names the overridden condition; (2) in a linked worktree, the run refuses with `--force` and names `--force-worktree`; (3) in a linked worktree with `--force-worktree` and no sidecar, the run still refuses on the sidecar condition (step 2); (4) `--force-worktree` in the main checkout with an uncommitted record change still refuses on that condition. |
+| AC-27 | 5.2 | Each preflight refusal in 5.2 step 1 refuses without `--force`, `--force` overrides each one, and the migration reports every override. `--force` never overrides the worktree refusal; `--force-worktree` overrides only that refusal. | Pasted tests, each in a test repository and each with no files written on a refusal: (1) for each of the three step-1 conditions (an uncommitted change under `.aw/records/` not named in `--include-paths`, integration lock held by another process, a lane worktree with an unmerged plan change), the dry run refuses and names the condition, and the same run with `--force` continues and its output names the overridden condition; (2) in a linked worktree, the run refuses with `--force` and names `--force-worktree`; (3) in a linked worktree with `--force-worktree` and no sidecar, the run still refuses on the sidecar condition (step 2); (4) `--force-worktree` in the main checkout with an uncommitted record change still refuses on that condition; (5) a dirty `.aw/records/` file named in `--include-paths` passes the step-1 preflight without `--force`, while a second, unlisted dirty `.aw/records/` file in the same run still refuses without `--force` (and with `--force`, the override names only the unlisted file). |
 | AC-28 | 5.1 | `aw install` starts a pending migration only after a yes answer at a terminal, or with `--migrate`. `-y`/`--yes` never starts one. | Pasted tests on a test repository with a pending migration: (1) at a terminal, answering no leaves every record byte-identical and prints the command that runs the migration; answering yes runs it; (2) with no terminal and no `--migrate`, the install only reports, and every record is byte-identical; (3) `aw install --yes` and `aw install all --yes` leave every record byte-identical and report the pending migration; (4) `aw install --migrate` runs it, and when a step-1 condition is true it still refuses, because `--migrate` adds neither `--force` nor `--force-worktree`. |
 | AC-29 | 4.1, 4.6 | Only the record types that 4.1 names get an event log. Comms messages and research companion data files keep no `id6`, front matter or log, and `aw check meta` does not report them. | Pasted: (1) after a migration of a test corpus with one walkthrough without an id, one comms message and one `<doc-stem>.data/` file, the walkthrough has an `id6`, the one-key front matter (`id` only, no `status`) and a log with no `transition` event, and the comms message and the data file are byte-identical; a walkthrough setter call that requests a status is refused; (2) `aw check meta` on that corpus reports no orphan for the comms message or the data file, and does report an orphan for a walkthrough whose log was deleted. |
 | AC-30 | 5.2 | Every sidecar record is kept: in the log of its record, or, for an `id6` with no tracked record, in the gitignored export. Nothing purged is committed, and the sidecar cannot be committed by accident after the cutover. | Pasted: (1) a migration test on a test corpus whose sidecar has a status record, a record that repeats an inline history line, a rename record and a record for an `id6` with no tracked record. It asserts one `legacy` event with `source: sidecar` and the JSON object unchanged for each of the first three (the repeated line also stays as its `source: history` event), no log for the fourth, and the fourth in the export; (2) after the apply, `git status --porcelain --ignored` shows no `records/history.jsonl` in the working tree, and an `rg` search finds no `history.jsonl` ignore line in `.aw/.gitignore`, the `engine.py` template or `placement_switch.py`; (3) the real cutover's census lines for the `id6` values with no tracked record. |
@@ -1725,7 +1725,7 @@ flowchart TD
     Z1 -- yes --> Z2["resume or roll back from the MigrationManager journal; never restart half-applied"]
     Z1 -- no --> PW{"1: running in a linked git worktree, such as a runner lane?"}
     PW -- "yes, without --force-worktree (--force does not override this)" --> R["refuse, name the condition, write nothing"]
-    PW -- "no, or --force-worktree given and reported" --> P{"1: preflight conditions: uncommitted change under .aw/records, a live run holds the integration lock, a lane has unmerged plan changes"}
+    PW -- "no, or --force-worktree given and reported" --> P{"1: preflight conditions: uncommitted change under .aw/records not named in --include-paths, a live run holds the integration lock, a lane has unmerged plan changes"}
     P -- "one or more true, without --force" --> R
     P -- "none true, or --force given and each override reported" --> PL["acquire and hold the integration lock if no live run holds it; with --force past a held lock, run without it"]
     PL --> PS{"2: history sidecar present? report its record count"}
@@ -1806,12 +1806,13 @@ flowchart LR
    the `MigrationManager` journal (5.1). It never starts again from a partly applied state.
 1. PREFLIGHT. The migration refuses to continue if one of these conditions is true. It reports the
    condition that failed.
-   - The `.aw/records/` tree has uncommitted changes.
+   - The `.aw/records/` tree has uncommitted changes that are not exempted by `--include-paths`. A dirty `.aw/records/` entry is exempt only when every path of that entry (both the new path and the old path for a rename or copy) is named in `--include-paths`. Any dirty entry under `.aw/records/` that is not named still refuses without `--force`.
    - A live run holds the integration lock.
    - A lane worktree has plan changes that are not merged. The migration lists each such worktree.
 
    `--force` overrides each of these three conditions (maintainer decision 2026-10-25, OQ-12). The
-   migration still reports every condition that `--force` overrode. The consequences of each
+   migration still reports every condition that `--force` overrode (for unlisted uncommitted entries
+   under `.aw/records/`, naming only the unlisted entries). The consequences of each
    override:
    - Uncommitted changes in `.aw/records/`: the migration rewrites those files, so the uncommitted
      edits are mixed into the migration commit or lost.
@@ -1980,15 +1981,16 @@ flowchart LR
    diagnostic refuses `--apply` (AC-16). Then write the stamp `metadata_schema: 2`.
 7. COMMIT. Commit with `aw commit --no-plan` and the migration's own list of paths. The one
    migration commit may also carry the cutover's code, test and documentation changes: `aw migrate
-   metadata --apply --include-paths <path>...` names each extra repository file explicitly, and the
+   metadata --apply --include-paths <path>...` names each extra repository file explicitly (including
+   an explicitly named tracked file, or an existing non-ignored file, under the records root), and the
    migration stages those files together with its own paths BEFORE step 4a writes the terminal-commit
    marker, so the marker's `git write-tree` id covers them and the AC-16 hooks accept the commit
    through the marker without `--force` or `--no-verify`. Every named path is validated before
-   anything is written: a path outside the repository, inside the records root (which the migration
-   itself rewrites), a directory, a git-ignored file, or a path neither tracked nor present on disk
-   refuses the whole run. The list is journaled so a resume stages the same files. Without `--apply`
-   the argument stages nothing. A path staged AFTER the marker changes the staged tree, so the marker
-   no longer matches and the hooks refuse the commit.
+   anything is written: a path outside the repository, a path at or under the generated event-log
+   directory `records_root / "meta"`, a directory, a git-ignored file, or a path neither tracked nor
+   present on disk refuses the whole run. The list is journaled so a resume stages the same files.
+   Without `--apply` the argument stages nothing. A path staged AFTER the marker changes the staged
+   tree, so the marker no longer matches and the hooks refuse the commit.
 
 After the cutover, the legacy readers exist ONLY in `migrations/m0001_metadata_v2.py`, and they do
 not change. A later change deletes them when no supported version needs to migrate from 1.x (C9).
@@ -2429,6 +2431,7 @@ for concurrency.
 
 ## Workflow history
 
+- 2026-12-01 note (aw specs): 0p4b6x E-01: 5.2 step 1 and step 7, 4.9.6 node P and AC-27: --include-paths accepts explicitly named records-root files outside meta/; step-1 UNCOMMITTED exempts only named entries
 - 2026-11-23 note (aw specs): jq82as E-01: add check_staged_log_append(id6) -> list[str] to 4.3 function list
 - 2026-11-18 note (aw specs): cdglt1 E-03: add read_text(text, *, record_type=None) -> State to 4.3 function list
 - 2026-11-17 note (aw specs): 6oi2nu: phase-B extra-root path form and derived id6 (D-1, D-3)

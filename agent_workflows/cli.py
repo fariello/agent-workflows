@@ -6107,10 +6107,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs="+",
         default=None,
         metavar="PATH",
-        help="With --apply, also stage these repository files (outside the records root) into the "
-        "one migration commit, before the step-4a marker records the staged tree, so the cutover's "
-        "code, test and documentation changes land in the same commit. Each file is named "
-        "explicitly; a directory, an ignored file or a records-root path is refused.",
+        help="With --apply, also stage these repository files (including explicitly named files "
+        "under the records root outside meta/) into the one migration commit, before the step-4a "
+        "marker records the staged tree, so the cutover's code, test and documentation changes "
+        "land in the same commit. Each file is named explicitly; a directory, an ignored file or "
+        "a path under the records meta/ directory is refused.",
     )
     p_migrate_metadata.add_argument(
         "--no-describe",

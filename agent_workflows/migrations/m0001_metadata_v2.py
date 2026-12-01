@@ -1154,10 +1154,11 @@ def normalize_include_paths(
     """Validate ``--include-paths`` and return them as sorted repo-relative POSIX paths.
 
     Spec 4sd62s 5.2 step 7: the one migration commit may also carry explicitly named extra
-    paths (the cutover's code, test and documentation changes). Each must be a file (or a
-    tracked file's deletion) inside the repository, not git-ignored, and outside the records
-    root that the migration itself rewrites. Raises ``PreflightGateError`` naming every bad
-    path before anything is written.
+    paths (the cutover's code, test, and documentation changes, including explicitly named
+    files under the records root outside ``meta/``). Each must be a file (or a tracked
+    file's deletion) inside the repository, not git-ignored, and not at or under the
+    generated ``records_root / "meta"`` event-log directory. Raises ``PreflightGateError``
+    naming every bad path before anything is written.
     """
     if not include_paths:
         return []
@@ -1168,9 +1169,9 @@ def normalize_include_paths(
         repo_resolved = repo_path
     eff_records = records_root or project_context.project_records_dir(repo_path)
     try:
-        records_resolved: Optional[Path] = eff_records.resolve()
+        meta_res: Optional[Path] = (eff_records.resolve() / "meta").resolve()
     except OSError:
-        records_resolved = None
+        meta_res = None
 
     problems: List[str] = []
     accepted: List[str] = []
@@ -1191,15 +1192,13 @@ def normalize_include_paths(
         if rel in ("", ".") or rel == ".git" or rel.startswith(".git/"):
             problems.append(f"{text}: not a repository file")
             continue
-        if records_resolved is not None:
-            try:
-                resolved.relative_to(records_resolved)
-                problems.append(
-                    f"{text}: inside the records root, which the migration itself rewrites"
-                )
-                continue
-            except ValueError:
-                pass
+        if meta_res is not None and (
+            resolved == meta_res or meta_res in resolved.parents
+        ):
+            problems.append(
+                f"{text}: inside the records meta/ directory, whose event logs the migration itself writes"
+            )
+            continue
         if resolved.is_dir():
             problems.append(f"{text}: a directory (name each file explicitly)")
             continue
@@ -2345,6 +2344,7 @@ def run(
         records_root=records_root,
         force=force,
         force_worktree=force_worktree,
+        allowed_uncommitted=included,
     )
 
     # Step 2 (pre-journal gate): discovery + sidecar expectedness check (writes nothing on refusal).
