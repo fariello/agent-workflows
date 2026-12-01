@@ -122,6 +122,7 @@ flowchart TD
   - Carrier: 5qyba0
 - Allowing explicitly named `.aw/records/` paths in `m0001` preflight and `--include-paths`.
   - Carrier: 0p4b6x
+  - Carrier-Evidence: .aw/records/plans/executed/20261130-metastore-341-0p4b6x-allow-explicitly-named-records-paths-in-m0001-preflight-and.ipd.md
 - Clearing the 21 post-migration `aw check meta` findings.
   - Carrier: n8c11t
 
