@@ -294,7 +294,7 @@ into the plan's validation evidence.
 | AC-32 | 4.2, 4.2a, 4.4 | A migrated log has the 4.2a layout, every event time is the time it was written, and migration does not change how old an artifact looks. | Pasted: (1) a migration test on an artifact with two inline history lines, one sidecar record and a review file with two rounds: the log is `seq` 0 checkpoint, two `source: history` legacy events, one `source: sidecar` legacy event, two `review` events, in that order, and the replayed state equals the checkpoint state plus the review values; (2) every migrated event has `at` with a time of day equal to the migration time; each legacy event, and the last-round review event of each review file, carries the original day in `observed_day` (earlier rounds carry none, K5a); (3) `aw attention --format json` gives the same `last_history_at` for that artifact before and after the migration; (4) after one post-cutover setter call, `last_history_at` is that event's `at`; (5) after the cutover, an `rg` over the new logs written by a test run finds no day-only value outside `filename_date`, imported `created_day`, `observed_day` and checkpoint `last_history_day`; new `create` events omit `created_day`. |
 | AC-33 | 4.2, 4.3 | Replay rejects invalid initial events, changed identity, unsupported versions and transitions whose `from` is not the prior status. Revision reads use that revision's paths and both source blobs. | Pasted tests refuse each invalid log, preserve every source byte, and never return its old cached state as valid. A historical read after a rename returns the old revision's metadata; an absent record and an invalid revision give distinct results; a companion-backend fixture reads blobs from the records repository, and an unversioned placement (`home`, `repository-untracked`) returns the distinct unversioned result. |
 | AC-34 | 4.2, 4.5a (OQ-17) | Every path change is recorded once, with who did it, and path history can be queried. | Pasted tests: (1) `create`, `aw rename`, `aw group` and a transition that moves the file to another disposition directory each append an event with `path` relative to the records root and no `from_path`; (2) `artifact_paths` lists every path in `seq` order and its previous path is the prior row; (3) each row resolves the actor: `by_human` for a human, otherwise `tool`, `model` and `run_id`; (4) an absolute path, a `..` path and a path outside the records root are refused and the sanitizer reports a planted absolute path; (5) a migrated artifact's first row comes from its checkpoint; for a record that the cutover renamed (OQ-28), the first row is the OLD path and the second is the `rename` event's new path (`actor.tool: aw migrate metadata`), and an old filename resolves to the record. |
-| AC-36 | 4.2, 4.5a (OQ-19, OQ-22) | Every migrated record has a validated short description unless the census lists its absence, and a new record has one when a creating command or setter supplies it; `aw attention --details` reads it, and the migration writes it with a model through a reusable description journal. | Pasted tests: (1) the creating commands of each type (4.2 SHORT DESCRIPTION) write `short_description`; a value over `MAX_DESCRIPTIVE_LEN`, with a newline or a control character is refused; (2) `aw attention --details` and `aw find` show it after deleting the cache; (3) with a fake model, a migration dry run fills the description journal, a second dry run and `--apply` make no new model call for unchanged records, a changed source triggers exactly one new call, and an interrupted run resumes without repeating finished calls; (4) a generated value over the limit is regenerated once and otherwise left absent and listed in the census, never truncated; (5) the generated text for a fixture plan does not say that it is a plan; (6) the census of this repository shows the count of records with and without a description. (7) with a fake model, a fixture record whose body contains an injected instruction and a home-directory path produces no tool call, and a generated value that contains the path is refused by the leak sanitizer and counted as a failed generation. |
+| AC-36 | 4.2, 4.5a (OQ-19, OQ-22) | Every migrated record has a validated short description unless the census lists its absence, and a new record has one when a creating command or setter supplies it; `aw attention --details` reads it, and the migration writes it with a model through a reusable description journal. | Pasted tests: (1) the creating commands of each type (4.2 SHORT DESCRIPTION) write `short_description`; a value over `MAX_DESCRIPTIVE_LEN`, with a newline or a control character is refused; (2) `aw attention --details` and `aw find` show it after deleting the cache; (3) with a fake model, a migration dry run fills the description journal, a second dry run and `--apply` make no new model call for unchanged records, a changed source triggers exactly one new call, and an interrupted run resumes without repeating finished calls; (4) a generated value over the limit is regenerated once and otherwise left absent and listed in the census, never truncated; (5) the generated text for a fixture plan does not say that it is a plan; (6) the census of this repository shows the count of records with and without a description. (7) with a fake model, a fixture record whose body contains an injected instruction and a home-directory path produces no tool call, and a generated value that contains the path is refused by the leak sanitizer and counted as a failed generation. (8) a fixture record with a valid inline short description keeps that value verbatim and causes no model call, and a dry run with `--describe-limit 0` reuses matching journal entries with no model call. |
 | AC-39 | 4.2, 4.3 (OQ-24) | The `append` key makes every same-append rule checkable. | Pasted tests: (1) every multi-event write gives its events consecutive `seq`, the same `append`, `at` and `actor`; (2) the loader refuses a hand-edited log in which a `set approval`, an `unset approval`, an `unset readiness`, or a `set` of `scope_result`, `out_of_scope_paths` or `widened_paths` appears outside the append of its owning transition; (3) a migrated log's checkpoint and imported events share `append` 0. (4) finalizing a test plan writes `scope_result`, `out_of_scope_paths` and `widened_paths` (each path with its reason) in the same append as its `transition` to `executed`; they appear in `scope_exceptions` with `exception_kind` `out-of-scope` or `widened` and `source` `finalize`; a migrated `Scope-Exceeded` bullet appears with `exception_kind` `out-of-scope` and `source` `checkpoint`; rollup retirement writes none of the three. |
 | AC-40 | 4.1, 4.6, 5.2 (OQ-25) | A migrated staged prompt is upload-ready and its in-file mirror is checked. | Pasted: (1) after migrating a fixture with an `aw-prompt` prompt and a prompt with no comment, line 1 of each is the single `aw-managed-prompt` comment, no `---` line exists, the old comment is gone, and `prompt_kind`, `set` and `order` are in the log; (2) the comment contains no instruction addressed to an agent; (3) a setter transition rewrites only the comment's `status`; (4) `aw check meta` reports drift on a hand-edited comment `status` or `id`. |
 | AC-41 | C10, 4.6, 5.2 step 3 (OQ-26, OQ-27, OQ-28) | The cutover leaves no legacy-timestamp artifact or walkthrough filename, keeps every Set and order consistent, and keeps imported history exact. | Pasted: (1) the dry-run rename map for all 34 records, with minted `id6` values for 28 and the preserved `Id`, `Set` and logged `Order` for 6 (`wvlk84` becomes `awphysical-17`); (2) in a fixture, a legacy name whose slug starts with a 6-letter word is classified as legacy; (3) after apply, no tracked artifact or walkthrough matches `_LEGACY_TIMESTAMP_RE` and no two plans share a Set and order; (4) every raw history line that cited an old name is recovered byte for byte (AC-10), and `aw show --history` displays it with the current name; (5) the citation-rewrite report per location, with 0 ambiguity warnings and the list of deliberately unchanged citations. |
@@ -726,13 +726,24 @@ spec owns it.
     characters; under this spec the logged field takes at most 300, and longer `--summary` text
     for a spec is written to the body as its summary section and no `short_description` is
     written; the record shows its title until a setter writes one. The field is optional at creation; a record without it shows its title.
-  - HOW THE MIGRATION FILLS IT (OQ-22). A cheap model writes it for EVERY record, from the record's
-    full text, using a tracked prompt file that requires clear, concise, accurate text in the style
-    of ASD-STE100 (without its controlled vocabulary), saying what the record does, addresses or
-    defines, with no superfluous information; it never restates the record type (a plan's
-    description does not say it is a plan). Measured 2026-10-26: today's `attention._extract_detail`
-    source is `Scope` for 1,726 records, `Summary` for 1,305, the title for 76 and `Concern` for 1;
-    7 have none; 1,402 sources exceed 300 characters.
+  - HOW THE MIGRATION FILLS IT (OQ-22). A record whose legacy mirror already carries a tool-written
+    short description (the bullet `Short-Description`, the staged-prompt comment key
+    `Short-Description`, or the research YAML key `short-description`, all written by the
+    pre-cutover creating commands and setters) keeps that value verbatim as its
+    `short_description`, without `description_source`, `description_model` or
+    `description_prompt_version`, and is not sent to the model. Reason: AC-10 requires that no
+    legacy field value is lost, and the OQ-22 measurement below (sources `Scope`, `Summary`, title,
+    `Concern`) predates the inline field. An inline value that fails the short-description
+    validation (`m0001_describe.validate`: empty, over 300 characters, newline or control
+    character, leak-sanitizer finding, or absolute path) refuses the run and names the record and
+    the reason; the migration never truncates, replaces or drops it. For every other record, a cheap
+    model writes `short_description` from the record's full text, using a tracked prompt file that
+    requires clear, concise, accurate text in the style of ASD-STE100 (without its controlled
+    vocabulary), saying what the record does, addresses or defines, with no superfluous information;
+    it never restates the record type (a plan's description does not say it is a plan). Measured
+    2026-10-26: today's `attention._extract_detail` source is `Scope` for 1,726 records, `Summary`
+    for 1,305, the title for 76 and `Concern` for 1; 7 have none; 1,402 sources exceed 300
+    characters.
   - DESCRIPTION JOURNAL. The migration keeps a gitignored description journal next to its
     migration journal, one entry per record, keyed by its `id6` or, for a record that step 3 gives
     a new `id6`, by its current records-root-relative path (step 3 records each minted `id6` in the
@@ -741,7 +752,11 @@ spec owns it.
     whose source digest still matches, and calls the model only for records with no entry or a
     changed source, saving each result as soon as it arrives, so an interrupted run resumes without
     calling the model again for finished records. The dry run therefore shows the real text, and
-    `--apply` makes no new call for unchanged records.
+    `--apply` makes no new call for unchanged records. Passing `--describe-limit 0` reuses every
+    journal entry whose digests match and makes no model call and no policy probe; records with no
+    matching entry stay listed as lacking a description, so `--apply` still refuses until the
+    journal is complete or the census records the absence. `--no-describe` keeps its existing
+    meaning (skips both journal reuse and model calls).
   - SAFEGUARDS (maintainer decision OQ-31). Record text is untrusted DATA, never instructions. The
     generation call grants no tool, file-system or network permission beyond the model request (a
     tool-less host mode, or a scratch working directory with no write access); the Antigravity
@@ -1734,7 +1749,7 @@ flowchart TD
     W --> S2["2: read the sidecar; id6 with no record goes to the gitignored export, no log; the others become legacy events in step 4"]
     S2 --> S3["3: rename all 34 legacy YYYYMMDD-HHMM-NN records to clustered form and rewrite citations: mint id6 for 28 id-less specs/walkthroughs, preserve existing Id/Set/NN on 6 already-id'd terminal records; comms and .data excluded"]
     S3 --> S3d["generate missing or stale short descriptions with the model into the gitignored description journal, also in a dry run"]
-    S3d --> S4["4: per artifact: checkpoint seq 0, append 0, with path, filename_date and known created_day, last_history_day, short_description from the journal, scope_result for Scope-Exceeded, mapped field names, parsed dependencies; then legacy events seq 1..n in the same append: inline lines, then sidecar records; no finalize or turn events; prose fields to body, front matter and banner"]
+    S3d --> S4["4: per artifact: checkpoint seq 0, append 0, with path, filename_date and known created_day, last_history_day, short_description from the inline value when present or otherwise from the journal, scope_result for Scope-Exceeded, mapped field names, parsed dependencies; then legacy events seq 1..n in the same append: inline lines, then sidecar records; no finalize or turn events; prose fields to body, front matter and banner"]
     S4 --> S4r["4, review files: one review event per round into the SUBJECT's log, review_kind, legacy verdict verbatim, review_ref"]
     S4r --> S4a["4a: terminal directories migrated too, under a journaled marker the executed-plan hook accepts"]
     S4a --> S5["5: delete STATUS.md and INDEX files and their ignore lines"]
@@ -1922,8 +1937,9 @@ flowchart LR
    - Write a `checkpoint` event (`seq` 0, `append` 0) that holds every field, including the LOCAL-clock
      `filename_date` and any known legacy `created_day` (4.2b), `last_history_day` (4.4),
      the records-root-relative `path` (4.2 PATH HISTORY; for a record that step 3 renamed, the OLD
-     path, followed in the same append by the `rename` event of OQ-28), the generated `short_description`
-     from the description journal (4.2 SHORT DESCRIPTION, OQ-22), and, for a plan with a
+     path, followed in the same append by the `rename` event of OQ-28), `short_description` from the
+     inline value when present or otherwise from the description journal (4.2 SHORT DESCRIPTION,
+     OQ-22), and, for a plan with a
      `Scope-Exceeded` bullet, `scope_result: exceeded` with parsed `out_of_scope_paths` and the raw
      text as `scope_exceeded_raw` (4.2c). Use the field names of 4.2 and 4.5c (`Kind` becomes `plan_role`). Parse
      `Item-Dependencies` into structured conditions. A value that cannot be parsed is a census
@@ -2431,6 +2447,7 @@ for concurrency.
 
 ## Workflow history
 
+- 2026-12-01 note (aw specs): wej4v0 E-01: 4.2 SHORT DESCRIPTION, 5.2 step 4, 4.9.6 node S4 and AC-36: keep a valid tool-written inline short description verbatim and skip the model for it; refuse an invalid one; --describe-limit 0 reuses the journal with no model call
 - 2026-12-01 note (aw specs): 0p4b6x E-01: 5.2 step 1 and step 7, 4.9.6 node P and AC-27: --include-paths accepts explicitly named records-root files outside meta/; step-1 UNCOMMITTED exempts only named entries
 - 2026-11-23 note (aw specs): jq82as E-01: add check_staged_log_append(id6) -> list[str] to 4.3 function list
 - 2026-11-18 note (aw specs): cdglt1 E-03: add read_text(text, *, record_type=None) -> State to 4.3 function list

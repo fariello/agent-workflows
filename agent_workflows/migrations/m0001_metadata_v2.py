@@ -1882,7 +1882,16 @@ def _plan_and_apply_stage2_locked(
         minted_by_old_rel = {e.old_rel: e.id6 for e in rename_map.entries if e.minted}
         rename_by_old_rel = {e.old_rel: e.new_rel for e in rename_map.entries}
         describe_targets: List[m0001_describe.DescribeTarget] = []
+        inline_kept = 0
         for rec in sorted(inv_pre.records, key=lambda r: r.rel_path):
+            if (
+                m0001_convert.extract_inline_short_description(
+                    rec.path.read_text(encoding="utf-8"), rec.record_type
+                )
+                is not None
+            ):
+                inline_kept += 1
+                continue
             is_minted = (
                 rec.needs_mint
                 or (rec.rel_path in minted_by_old_rel)
@@ -1916,6 +1925,7 @@ def _plan_and_apply_stage2_locked(
             merged_descs = {}
         tx_data["descriptions"] = merged_descs
         tx_data["steps"]["descriptions"] = desc_res.to_dict()
+        tx_data["steps"]["descriptions"]["inline_kept"] = inline_kept
         for tgt in describe_targets:
             if tgt.key in desc_res.deliberate_absences:
                 reason = desc_res.deliberate_absences[tgt.key]

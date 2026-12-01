@@ -1779,3 +1779,226 @@ def test_describe_env_strips_inherited_pwd_for_v2_cwd_resolution(
     )
     assert res.status == "ok"
     assert seen_envs and "PWD" not in seen_envs[0]
+
+
+def test_inline_short_description_skipped_in_dry_run_and_counted_as_inline_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dry run leaves inline-described records out of describe_all, makes zero runner calls for them, and counts inline_kept."""
+    from agent_workflows.migrations import m0001_metadata_v2
+
+    repo = tmp_path / "repo_inline_mixed"
+    _init_git_repo(repo)
+    rec = repo / ".aw" / "records"
+    (rec / "plans" / "pending").mkdir(parents=True)
+    (rec / "prompts" / "pending").mkdir(parents=True)
+    (rec / "research" / "findings").mkdir(parents=True)
+    (rec / "backlog" / "open").mkdir(parents=True)
+
+    inline_plan_rel = "plans/pending/20261130-demo-01-in1001-inline-plan.ipd.md"
+    (rec / inline_plan_rel).write_text(
+        "# IPD: Inline Plan\n\n"
+        "- Id: in1001\n"
+        "- Status: approved\n"
+        "- Set: demo\n"
+        "- Order: 1\n"
+        "- Short-Description: Inline plan short description.\n\n"
+        "## Goal\n\nINLINE_PLAN_SENTINEL.\n",
+        encoding="utf-8",
+    )
+    inline_prompt_rel = (
+        "prompts/pending/20261130-demo-02-in1002-inline-prompt.prompt.md"
+    )
+    (rec / inline_prompt_rel).write_text(
+        "<!-- aw-prompt: Kind: research | Id: in1002 | Status: pending | Set: demo | "
+        "Short-Description: Inline prompt short description. -->\n"
+        "# Inline Prompt\n\nINLINE_PROMPT_SENTINEL.\n",
+        encoding="utf-8",
+    )
+    inline_research_rel = (
+        "research/findings/20261130-demo-03-in1003-inline-research.research.md"
+    )
+    (rec / inline_research_rel).write_text(
+        "---\n"
+        "id: in1003\n"
+        "status: complete\n"
+        "kind: study\n"
+        "short-description: Inline research short description.\n"
+        "---\n\n"
+        "# Inline Research\n\nINLINE_RESEARCH_SENTINEL.\n",
+        encoding="utf-8",
+    )
+    undesc_plan_rel = "plans/pending/20261130-demo-04-un1004-no-desc-plan.ipd.md"
+    (rec / undesc_plan_rel).write_text(
+        "# IPD: Undescribed Plan\n\n"
+        "- Id: un1004\n"
+        "- Status: approved\n"
+        "- Set: demo\n"
+        "- Order: 4\n\n"
+        "## Goal\n\nUNDESC_PLAN_SENTINEL.\n",
+        encoding="utf-8",
+    )
+    undesc_backlog_rel = "backlog/open/20261130-demo-05-un1005-no-desc-task.backlog.md"
+    (rec / undesc_backlog_rel).write_text(
+        "- Id: un1005\n"
+        "- Status: open\n"
+        "- Set: demo\n"
+        "- Priority: medium\n"
+        "- Work-Kind: chore\n"
+        "- Summary: UNDESC_BACKLOG_SENTINEL.\n",
+        encoding="utf-8",
+    )
+
+    cfg_dir = repo / ".aw" / "config"
+    cfg_dir.mkdir(parents=True)
+    (cfg_dir / "project.json").write_text(
+        json.dumps({"schema_version": 2, "preset": "private-target"}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (repo / ".aw" / ".gitignore").write_text(
+        "/state/\nrecords/history.jsonl\n", encoding="utf-8"
+    )
+    _commit_all(repo, "seed mixed inline-described and undescribed corpus")
+
+    runner_calls: list[tuple[list[str], str]] = []
+
+    def _counting_runner(argv, _cwd, stdin, _env, _timeout):
+        runner_calls.append((list(argv), stdin or ""))
+        if len(argv) >= 2 and argv[1] == "debug":
+            return (
+                0,
+                json.dumps(
+                    {
+                        "name": "aw-describe",
+                        "tools": {"bash": False},
+                        "permission": [{"permission": "*", "action": "deny"}],
+                    }
+                ),
+                "",
+            )
+        return (
+            0,
+            _oc_text_and_finish("Generated description for undescribed record."),
+            "",
+        )
+
+    dry = m0001_metadata_v2.run(
+        repo,
+        apply=False,
+        describer=m0001_describe.Describer(runner=_counting_runner, major=1),
+    )
+    desc_summary = dry["descriptions_summary"]
+    assert desc_summary["inline_kept"] == 3
+    assert desc_summary["generated"] == 2
+    assert desc_summary["lacking_description"] == []
+    assert dry["round_trip"]["round_trip_passed"] is True, dry["round_trip"]["errors"]
+
+    model_calls = [
+        stdin
+        for argv, stdin in runner_calls
+        if not (len(argv) >= 2 and argv[1] == "debug")
+    ]
+    assert len(model_calls) == 2
+    for sent_prompt in model_calls:
+        assert "INLINE_PLAN_SENTINEL" not in sent_prompt
+        assert "INLINE_PROMPT_SENTINEL" not in sent_prompt
+        assert "INLINE_RESEARCH_SENTINEL" not in sent_prompt
+
+    # Even under --no-describe, inline-described records are not listed in lacking_description.
+    runner_calls.clear()
+    dry_no_desc = m0001_metadata_v2.run(
+        repo,
+        apply=False,
+        describer=m0001_describe.Describer(
+            runner=_counting_runner, major=1, enabled=False
+        ),
+    )
+    no_desc_summary = dry_no_desc["descriptions_summary"]
+    assert no_desc_summary["inline_kept"] == 3
+    assert sorted(no_desc_summary["lacking_description"]) == sorted(
+        [undesc_plan_rel, undesc_backlog_rel]
+    )
+    assert inline_plan_rel not in no_desc_summary["lacking_description"]
+    assert inline_prompt_rel not in no_desc_summary["lacking_description"]
+    assert inline_research_rel not in no_desc_summary["lacking_description"]
+    assert runner_calls == []
+
+
+def test_cli_describe_limit_zero_reuses_cached_journal_with_zero_runner_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """aw migrate metadata --dry-run --describe-limit 0 reuses matching journal entries with zero model calls and zero policy probes."""
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir(exist_ok=True)
+    repo = tmp_path / "repo_limit_zero"
+    _seed_simple_three_record_repo(repo)
+
+    # First populate the description journal for 2 of the 3 undescribed records.
+    seed_runner, seed_log, _ = _make_fake_host_harness(
+        tmp_path / "seed_harness",
+        mode="v2",
+        table={"default": {"text": "Cached journal summary."}},
+    )
+    _install_fake_host_into_cli(monkeypatch, seed_runner, mode="v2")
+    rc_seed, out_seed, err_seed = _run_cli_inproc(
+        repo,
+        ["migrate", "metadata", "--dry-run", "--describe-limit", "2", "--json"],
+        aw_home=aw_home,
+    )
+    assert rc_seed == 0, err_seed or out_seed
+    seed_payload = json.loads(out_seed)
+    assert seed_payload["descriptions_summary"]["generated"] == 2
+    assert len(seed_payload["descriptions_summary"]["lacking_description"]) == 1
+    expected_uncached = seed_payload["descriptions_summary"]["lacking_description"]
+    assert len(_read_fake_host_calls(seed_log)) == 2
+
+    # Now replace the runner with one that records every invocation (model calls AND policy probes).
+    zero_invocations: list[list[str]] = []
+
+    def _forbidden_runner(argv, _cwd, _stdin, _env, _timeout):
+        zero_invocations.append(list(argv))
+        raise AssertionError(
+            f"Runner must not be invoked under --describe-limit 0, got {argv!r}"
+        )
+
+    _install_fake_host_into_cli(monkeypatch, _forbidden_runner, mode="v2")
+    rc_zero, out_zero, err_zero = _run_cli_inproc(
+        repo,
+        ["migrate", "metadata", "--dry-run", "--describe-limit", "0", "--json"],
+        aw_home=aw_home,
+    )
+    assert rc_zero == 0, err_zero or out_zero
+    zero_payload = json.loads(out_zero)
+    zero_summary = zero_payload["descriptions_summary"]
+    assert zero_invocations == []
+    assert zero_summary["reused"] == 2
+    assert zero_summary["generated"] == 0
+    assert zero_summary["limit_skipped"] == 1
+    assert zero_summary["lacking_description"] == expected_uncached
+
+
+def test_describe_limit_negative_and_bool_refused(tmp_path: Path) -> None:
+    """Describer accepts limit=0 and refuses negative or bool limits; CLI refuses --describe-limit -1."""
+    assert m0001_describe.Describer(limit=0).limit == 0
+
+    with pytest.raises(
+        ValueError, match="--describe-limit must be a non-negative integer"
+    ):
+        m0001_describe.Describer(limit=-1)
+
+    with pytest.raises(
+        ValueError, match="--describe-limit must be a non-negative integer"
+    ):
+        m0001_describe.Describer(limit=False)
+
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir(exist_ok=True)
+    rc_neg, out_neg, err_neg = _run_cli_inproc(
+        tmp_path,
+        ["migrate", "metadata", "--dry-run", "--describe-limit", "-1"],
+        aw_home=aw_home,
+    )
+    assert rc_neg != 0
+    combined = out_neg + err_neg
+    assert "--describe-limit" in combined
+    assert "non-negative integer" in combined

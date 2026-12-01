@@ -15,7 +15,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from agent_workflows import artifact_meta
+from agent_workflows import artifact_meta, layout_migration
 from agent_workflows.migrations import m0001_convert, m0001_metadata_v2
 
 pytestmark = pytest.mark.core
@@ -935,3 +935,143 @@ def test_excluded_comms_data_readmes_non_5_trees_and_six_templates_byte_identica
         snap[".aw/records/comms/shared/inbox/20261106-msg.md"]
         == before_hashes[".aw/records/comms/shared/inbox/20261106-msg.md"]
     )
+
+
+def test_inline_short_description_preserved_verbatim_across_all_three_formats(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bullet-block, prompt-comment, and research-YAML inline short descriptions are kept verbatim without provenance fields."""
+    repo = _init_repo(tmp_path, monkeypatch, name="inline_sd_all_formats")
+    rec = repo / ".aw" / "records"
+
+    bullet_path = rec / "plans" / "pending" / "20261130-demo-01-in0001-bullet.ipd.md"
+    bullet_path.parent.mkdir(parents=True, exist_ok=True)
+    bullet_text = (
+        "# IPD: Bullet Record\n\n"
+        "- Id: in0001\n"
+        "- Status: approved\n"
+        "- Set: demo\n"
+        "- Order: 1\n"
+        "- Short-Description: Inline bullet description kept verbatim.\n\n"
+        "## Goal\n\nGoal body.\n"
+    )
+    bullet_path.write_text(bullet_text, encoding="utf-8")
+
+    prompt_path = (
+        rec / "prompts" / "pending" / "20261130-demo-02-in0002-prompt.prompt.md"
+    )
+    prompt_path.parent.mkdir(parents=True, exist_ok=True)
+    prompt_text = (
+        "<!-- aw-prompt: Kind: research | Id: in0002 | Status: pending | Set: demo | "
+        "Short-Description: Inline prompt comment description kept verbatim. -->\n"
+        "# Prompt Body\n\nTask details.\n"
+    )
+    prompt_path.write_text(prompt_text, encoding="utf-8")
+
+    research_path = (
+        rec / "research" / "findings" / "20261130-demo-03-in0003-study.research.md"
+    )
+    research_path.parent.mkdir(parents=True, exist_ok=True)
+    research_text = (
+        "---\n"
+        "id: in0003\n"
+        "status: complete\n"
+        "kind: study\n"
+        "short-description: Inline research YAML description kept verbatim.\n"
+        "---\n\n"
+        "# Research Study\n\nFindings.\n"
+    )
+    research_path.write_text(research_text, encoding="utf-8")
+
+    conflicting_descriptions = {
+        "in0001": {
+            "short_description": "Conflicting journal bullet description.",
+            "description_source": "generated",
+            "description_model": "fake/model",
+            "description_prompt_version": "v1",
+        },
+        "in0002": {
+            "short_description": "Conflicting journal prompt description.",
+            "description_source": "generated",
+            "description_model": "fake/model",
+            "description_prompt_version": "v1",
+        },
+        "in0003": {
+            "short_description": "Conflicting journal research description.",
+            "description_source": "generated",
+            "description_model": "fake/model",
+            "description_prompt_version": "v1",
+        },
+    }
+    describer_calls: List[str] = []
+
+    def _counting_describer(id6: str, art_type: str, rel_path: str, text: str) -> str:
+        describer_calls.append(id6)
+        return f"Model description for {id6}"
+
+    cases = [
+        (bullet_path, "ipd", bullet_text, "Inline bullet description kept verbatim."),
+        (
+            prompt_path,
+            "prompt",
+            prompt_text,
+            "Inline prompt comment description kept verbatim.",
+        ),
+        (
+            research_path,
+            "research",
+            research_text,
+            "Inline research YAML description kept verbatim.",
+        ),
+    ]
+    for path, expected_type, text, expected_sd in cases:
+        assert (
+            m0001_convert.extract_inline_short_description(text, expected_type)
+            == expected_sd
+        )
+        _id6, art_type, events, _meta = m0001_convert.build_record_log(
+            path,
+            rec,
+            describer=_counting_describer,
+            descriptions=conflicting_descriptions,
+            repo_root=repo,
+            text=text,
+        )
+        assert art_type == expected_type
+        cp_fields = events[0]["fields"]
+        assert cp_fields["short_description"] == expected_sd
+        assert "description_source" not in cp_fields
+        assert "description_model" not in cp_fields
+        assert "description_prompt_version" not in cp_fields
+
+    assert describer_calls == []
+
+
+def test_invalid_inline_short_description_over_300_chars_raises_migration_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An inline Short-Description exceeding 300 characters makes conversion raise MigrationError naming the record."""
+    repo = _init_repo(tmp_path, monkeypatch, name="invalid_inline_sd")
+    rec = repo / ".aw" / "records"
+
+    bad_rel = "plans/pending/20261130-demo-01-bd0001-too-long.ipd.md"
+    bad_path = rec / bad_rel
+    bad_path.parent.mkdir(parents=True, exist_ok=True)
+    too_long = "x" * 301
+    bad_path.write_text(
+        "# IPD: Too Long Inline Description\n\n"
+        "- Id: bd0001\n"
+        "- Status: approved\n"
+        "- Set: demo\n"
+        "- Order: 1\n"
+        f"- Short-Description: {too_long}\n\n"
+        "## Goal\n\nGoal body.\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(layout_migration.MigrationError) as exc_info:
+        m0001_convert.build_record_log(bad_path, rec, repo_root=repo)
+
+    err_msg = str(exc_info.value)
+    assert bad_rel in err_msg
+    assert "300" in err_msg

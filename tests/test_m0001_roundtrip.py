@@ -25,6 +25,8 @@ from agent_workflows import (
 )
 from agent_workflows.migrations import (
     chain,
+    m0001_convert,
+    m0001_describe,
     m0001_metadata_v2,
     m0001_verify,
 )
@@ -565,3 +567,133 @@ def test_roundtrip_step3_rewritten_citations_and_prompt_hr(
         records_root=rec,
     )
     assert any(new_spec_name in sp for sp in replayed_state.fields["scope_paths"])
+
+
+def test_roundtrip_preserves_inline_short_description_against_conflicting_journal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """verify_round_trip reports zero short_description mismatches when bullet, prompt, and research records have inline descriptions and conflicting journal entries."""
+    repo = _init_git_repo(tmp_path, monkeypatch, name="rt_inline_sd")
+    rec = repo / ".aw" / "records"
+    (rec / "plans" / "pending").mkdir(parents=True)
+    (rec / "prompts" / "pending").mkdir(parents=True)
+    (rec / "research" / "findings").mkdir(parents=True)
+
+    plan_text = (
+        "# IPD: Inline Round-Trip Plan\n\n"
+        "- Id: rt1001\n"
+        "- Status: approved\n"
+        "- Set: demo\n"
+        "- Order: 1\n"
+        "- Short-Description: Plan inline short description.\n\n"
+        "## Goal\n\nVerify round-trip keeps inline description.\n"
+    )
+    prompt_text = (
+        "<!-- aw-prompt: Kind: research | Id: rt1002 | Status: pending | Set: demo | "
+        "Short-Description: Prompt inline short description. -->\n"
+        "# Prompt Body\n\nPrompt body text.\n"
+    )
+    research_text = (
+        "---\n"
+        "id: rt1003\n"
+        "status: complete\n"
+        "kind: study\n"
+        "short-description: Research inline short description.\n"
+        "---\n\n"
+        "# Research Body\n\nResearch findings.\n"
+    )
+
+    plan_path = rec / "plans" / "pending" / "20261130-demo-01-rt1001-inline.ipd.md"
+    prompt_path = (
+        rec / "prompts" / "pending" / "20261130-demo-02-rt1002-inline.prompt.md"
+    )
+    research_path = (
+        rec / "research" / "findings" / "20261130-demo-03-rt1003-inline.research.md"
+    )
+    plan_path.write_text(plan_text, encoding="utf-8")
+    prompt_path.write_text(prompt_text, encoding="utf-8")
+    research_path.write_text(research_text, encoding="utf-8")
+    _commit_all(repo, "seed inline short descriptions across three formats")
+
+    # Pre-seed conflicting entries in descriptions.jsonl with matching source digests.
+    import hashlib
+
+    journal = m0001_describe.DescriptionJournal.for_repo(repo)
+    for key, text in (
+        ("rt1001", plan_text),
+        ("rt1002", prompt_text),
+        ("rt1003", research_text),
+    ):
+        journal.append(
+            {
+                "v": 1,
+                "key": key,
+                "status": "ok",
+                "text": f"Conflicting cached description for {key}.",
+                "model": "fake/model",
+                "prompt_version": 1,
+                "prompt_digest": m0001_describe.load_prompt()[1],
+                "source_digest": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+                "at": "2026-11-30T00:00:00Z",
+            }
+        )
+
+    # Full dry run must preserve inline values and pass step-6 round-trip with 0 mismatches.
+    dry = m0001_metadata_v2.run(
+        repo,
+        apply=False,
+        describer=m0001_describe.Describer(limit=0),
+    )
+    assert dry["round_trip"]["round_trip_passed"] is True, dry["round_trip"]["errors"]
+    assert dry["round_trip"]["replayed_count"] == 3
+    assert dry["descriptions_summary"]["inline_kept"] == 3
+    assert dry["descriptions_summary"]["reused"] == 0
+
+    # Also verify m0001_verify.verify_round_trip directly after convert_records with conflicting descriptions.
+    pre_copy = tmp_path / "pre_records"
+    import shutil
+
+    shutil.copytree(rec, pre_copy)
+    conflicting = {
+        "rt1001": {
+            "text": "Conflicting plan desc.",
+            "model": "m",
+            "prompt_version": "1",
+        },
+        "rt1002": {
+            "text": "Conflicting prompt desc.",
+            "model": "m",
+            "prompt_version": "1",
+        },
+        "rt1003": {
+            "text": "Conflicting research desc.",
+            "model": "m",
+            "prompt_version": "1",
+        },
+    }
+    m0001_convert.convert_records(
+        repo,
+        records_root=rec,
+        pre_step3_records_root=pre_copy,
+        repo_root=repo,
+        descriptions=conflicting,
+        record_types=m0001_convert.ALL_RECORD_TYPES,
+        include_reviews=True,
+    )
+    rt = m0001_verify.verify_round_trip(
+        repo,
+        pre_conversion_records_root=pre_copy,
+        converted_records_root=rec,
+    )
+    assert rt["round_trip_passed"] is True, rt["errors"]
+    assert not any("short_description" in err for err in rt["errors"])
+    for id6, expected_sd in (
+        ("rt1001", "Plan inline short description."),
+        ("rt1002", "Prompt inline short description."),
+        ("rt1003", "Research inline short description."),
+    ):
+        cp_fields = _read_jsonl(rec / "meta" / f"{id6}.jsonl")[0]["fields"]
+        assert cp_fields["short_description"] == expected_sd
+        assert "description_source" not in cp_fields
+        assert "description_model" not in cp_fields
+        assert "description_prompt_version" not in cp_fields

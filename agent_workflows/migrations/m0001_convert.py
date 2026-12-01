@@ -29,7 +29,7 @@ from agent_workflows import (
     project_context,
     review_findings,
 )
-from agent_workflows.migrations import m0001_discover, m0001_renames
+from agent_workflows.migrations import m0001_describe, m0001_discover, m0001_renames
 
 FIVE_RECORD_TYPES: Tuple[str, ...] = ("ipd", "backlog", "release", "spec", "prompt")
 REMAINING_RECORD_TYPES: Tuple[str, ...] = ("research", "walkthrough", "roadmap")
@@ -914,6 +914,41 @@ def _resolve_describer_result(
     return None
 
 
+def extract_inline_short_description(text: str, art_type: str) -> Optional[str]:
+    """Return the stripped inline short description from legacy record ``text``, or None.
+
+    Uses the same source parser as ``build_record_log`` without calling
+    ``artifact_meta.load_legacy_artifact``:
+    - staged prompts (``art_type == "prompt"``): ``Short-Description`` in the leading
+      ``aw-prompt`` HTML comment via ``_parse_prompt_comment``;
+    - research records (``art_type == "research"``): ``short-description`` or
+      ``Short-Description`` in YAML front matter via ``artifact_meta.front_matter_mapping`` /
+      ``artifact_meta._parse_yaml_front_matter``;
+    - all other record types: ``Short-Description`` bullet via ``_parse_multiline_bullets``.
+    """
+    val: Any
+    if art_type == "prompt":
+        raw_fields = _parse_prompt_comment(text)
+        val = raw_fields.get("Short-Description")
+    elif art_type == "research":
+        parsed_fm = artifact_meta.front_matter_mapping(text)
+        if parsed_fm is None:
+            yaml_map, _ = artifact_meta._parse_yaml_front_matter(text)
+            raw_fm: Mapping[str, Any] = yaml_map
+        else:
+            raw_fm = parsed_fm
+        val = raw_fm.get("short-description")
+        if val is None or (isinstance(val, str) and not val.strip()):
+            val = raw_fm.get("Short-Description")
+    else:
+        raw_fields, _, _ = _parse_multiline_bullets(text)
+        val = raw_fields.get("Short-Description")
+    if not isinstance(val, str):
+        return None
+    cleaned = val.strip()
+    return cleaned if cleaned else None
+
+
 def _coerce_list_value(raw_val: Any, *, split_commas: bool) -> List[str]:
     """Convert a metadata value to a list of stripped non-empty strings."""
     if isinstance(raw_val, list):
@@ -1353,26 +1388,40 @@ def build_record_log(
             if lhd:
                 fields["last_history_day"] = lhd
 
-    # Describer seam: populate description_source/model/prompt_version only when returned
-    desc_info = _resolve_describer_result(
-        describer,
-        descriptions,
-        id6=id6,
-        art_type=art_type,
-        rel_path=rel_path,
-        old_rel=old_rel,
-        text=hist_source_text,
-    )
-    if desc_info is not None:
-        fields["short_description"] = desc_info["short_description"]
-        if desc_info.get("description_source"):
-            fields["description_source"] = desc_info["description_source"]
-        if desc_info.get("description_model"):
-            fields["description_model"] = desc_info["description_model"]
-        if desc_info.get("description_prompt_version"):
-            fields["description_prompt_version"] = desc_info[
-                "description_prompt_version"
-            ]
+    # Preserve a valid inline Short-Description verbatim without model provenance;
+    # refuse an invalid inline value instead of truncating, replacing, or dropping it.
+    existing_sd = fields.get("short_description")
+    if isinstance(existing_sd, str) and existing_sd.strip():
+        refusal = m0001_describe.validate(
+            existing_sd, repo_root or records_root, ruleset=ruleset
+        )
+        if refusal is not None:
+            raise layout_migration.MigrationError(
+                f"Invalid inline Short-Description in {rel_path}: {refusal}"
+            )
+    else:
+        if isinstance(existing_sd, str):
+            fields.pop("short_description", None)
+        # Describer seam: populate description_source/model/prompt_version only when returned
+        desc_info = _resolve_describer_result(
+            describer,
+            descriptions,
+            id6=id6,
+            art_type=art_type,
+            rel_path=rel_path,
+            old_rel=old_rel,
+            text=hist_source_text,
+        )
+        if desc_info is not None:
+            fields["short_description"] = desc_info["short_description"]
+            if desc_info.get("description_source"):
+                fields["description_source"] = desc_info["description_source"]
+            if desc_info.get("description_model"):
+                fields["description_model"] = desc_info["description_model"]
+            if desc_info.get("description_prompt_version"):
+                fields["description_prompt_version"] = desc_info[
+                    "description_prompt_version"
+                ]
 
     at_ts = migration_at or _utc_now_rfc3339()
     actor = {"tool": "aw migrate metadata"}

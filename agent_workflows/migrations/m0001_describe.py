@@ -1149,9 +1149,9 @@ class Describer:
         major: int | None = None,
         progress_fn: Callable[[str], None] | None = None,
     ) -> None:
-        if limit is not None and (isinstance(limit, bool) or int(limit) <= 0):
+        if limit is not None and (isinstance(limit, bool) or int(limit) < 0):
             raise ValueError(
-                f"--describe-limit must be a positive integer, got {limit!r}"
+                f"--describe-limit must be a non-negative integer, got {limit!r}"
             )
         self.host = host
         self.model = model.strip() if isinstance(model, str) and model.strip() else None

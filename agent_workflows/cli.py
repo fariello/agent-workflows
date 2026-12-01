@@ -1198,6 +1198,18 @@ def _positive_int(value: str) -> int:
     return val
 
 
+def _non_negative_int(value: str) -> int:
+    try:
+        val = int(value)
+    except (ValueError, TypeError):
+        raise argparse.ArgumentTypeError(f"'{value}' is not a valid integer")
+    if val < 0:
+        raise argparse.ArgumentTypeError(
+            f"'{value}' must be a non-negative integer (>= 0)"
+        )
+    return val
+
+
 def _add_commit_flags(parser: argparse.ArgumentParser) -> None:
     """selfcommit jgcm68 E-01: register the SHARED ``--commit``/``--no-commit`` arg group on a
     records-mutating parser. ``--commit`` commits the verb's own path-scoped changes without
@@ -6097,10 +6109,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_migrate_metadata.add_argument(
         "--describe-limit",
-        type=_positive_int,
+        type=_non_negative_int,
         default=None,
         metavar="N",
-        help="Describe at most N uncached records this run; remaining uncached records are listed as still lacking a description.",
+        help="Describe at most N uncached records this run (0 reuses cached descriptions only and makes no model call); remaining uncached records are listed as still lacking a description.",
     )
     p_migrate_metadata.add_argument(
         "--include-paths",
