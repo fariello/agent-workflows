@@ -6,7 +6,7 @@
 - Scope: Remove live spec `4sd62s` AC-1 and AC-9 violations across three `main` strings (`agent_workflows/agy_runipd.py`, `agent_workflows/oc_runipd.py`, `agent_workflows/completion.py`), `.aw/system/cutover/metastore-docs.cutover.patch`, and `.aw/system/cutover/metastore-code.cutover.patch` (regenerating both stacked patches cleanly in a `HEAD`-based scratch worktree); update `.aw/system/cutover/metastore-acceptance-demo.sh` so AC-1 aligns with spec `4sd62s` AC-1, AC-1b is fence-aware and record-format-aware, and AC-9 excludes all three legacy-upgrade cleanup modules (`agent_workflows/migrations/chain.py`, `agent_workflows/layout_migration.py`, `agent_workflows/placement_switch.py`); and verify AC-1, AC-1b, AC-9, `aw doctor`, and switched-tree tests in the scratch tree.
 - Scope-Paths: .aw/records/plans/pending/20261130-metastore-344-i1gsan-clear-post-migration-ac-1-ac-1b-and-ac-9-failures-across-cut.ipd.md, agent_workflows/agy_runipd.py, agent_workflows/oc_runipd.py, agent_workflows/completion.py, .aw/system/cutover/metastore-code.cutover.patch, .aw/system/cutover/metastore-docs.cutover.patch, .aw/system/cutover/metastore-acceptance-demo.sh
 - Item-Dependencies: executed:n8c11t
-- Status: approved
+- Status: executed
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - Short-Description: Resolve post-migration AC-1, AC-1b, and AC-9 failures in cutover code/docs patches, 3 main strings, and metastore-acceptance-demo.sh
@@ -20,12 +20,12 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: i1gsan
-- Approval: 2026-12-01, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-12-01 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: i1gsan verified (set metastore, attempt 1).
 - 2026-12-01 approved (aw set): status set to approved
 - 2026-12-01 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
 - 2026-12-01 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
