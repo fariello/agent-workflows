@@ -1,5 +1,5 @@
 - Id: xlensb
-- Status: graduated
+- Status: done
 - Graduated-To: metastore
 - Set: metastore
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-01 done (aw backlog): closed by aw agy run: IPD wej4v0 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261130-metastore-342-wej4v0-preserve-inline-short-description-in-m0001-and-allow-cached.ipd.md); evidence .aw/records/plans/executed/20261130-metastore-342-wej4v0-preserve-inline-short-description-in-m0001-and-allow-cached.ipd.md
 - 2026-12-01 graduated (aw set): Graduated to metastore Order 342 (wej4v0)
 - 2026-12-01 created (aw backlog): Stop m0001_convert from overwriting existing inline Short-Description fields with descriptions.jsonl entries and add cached-only journal reuse
 
