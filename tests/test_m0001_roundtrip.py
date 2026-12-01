@@ -86,6 +86,7 @@ def _install_precommit_gates_hook(repo: Path) -> Path:
         "set -eu\n"
         f'export PYTHONPATH="{pkg_root}${{PYTHONPATH:+:$PYTHONPATH}}"\n'
         f'"{py_exe}" -m agent_workflows ipd-executed-gate\n'
+        f'"{py_exe}" -m agent_workflows ipd-status-untooled-gate\n'
         f'"{py_exe}" -m agent_workflows backlog-blocking-close-gate\n',
         encoding="utf-8",
     )
@@ -404,6 +405,7 @@ def test_step7_commit_with_installed_precommit_hooks_and_second_apply_idempotenc
     repo = _init_git_repo(tmp_path, monkeypatch, name="e2e_hooks_commit")
     rec = repo / ".aw" / "records"
     (rec / "plans" / "executed").mkdir(parents=True)
+    (rec / "plans" / "not-executed").mkdir(parents=True)
     (rec / "backlog" / "done").mkdir(parents=True)
     (rec / "config").mkdir(parents=True, exist_ok=True)
     cfg_dir = repo / ".aw" / "config"
@@ -413,7 +415,8 @@ def test_step7_commit_with_installed_precommit_hooks_and_second_apply_idempotenc
         encoding="utf-8",
     )
 
-    # Legacy-timestamp executed plan + release-blocking done backlog item
+    # Legacy-timestamp executed plan, legacy not-executed plan without matching history line,
+    # and release-blocking done backlog item
     exec_plan = rec / "plans" / "executed" / "20261101-0900-01-legacy-exec.ipd.md"
     exec_plan.write_text(
         "# IPD: Legacy Executed\n\n"
@@ -424,6 +427,20 @@ def test_step7_commit_with_installed_precommit_hooks_and_second_apply_idempotenc
         "- Short-Description: Executed legacy plan\n\n"
         "## Workflow history\n\n"
         "- 2026-11-01 executed (tester): done\n",
+        encoding="utf-8",
+    )
+    retired_plan = (
+        rec / "plans" / "not-executed" / "20261101-0900-02-legacy-retired.ipd.md"
+    )
+    retired_plan.write_text(
+        "# IPD: Legacy Retired\n\n"
+        "- Id: pl9002\n"
+        "- Status: not-executed\n"
+        "- Set: demo\n"
+        "- Order: 2\n"
+        "- Short-Description: Retired legacy plan without terminal history line\n\n"
+        "## Workflow history\n\n"
+        "- 2026-11-01 draft (tester): created\n",
         encoding="utf-8",
     )
     done_bk = rec / "backlog" / "done" / "20261101-demo-01-bk9001-blocking.backlog.md"
@@ -697,3 +714,49 @@ def test_roundtrip_preserves_inline_short_description_against_conflicting_journa
         assert "description_source" not in cp_fields
         assert "description_model" not in cp_fields
         assert "description_prompt_version" not in cp_fields
+
+
+def test_apply_and_rollback_preserve_executable_file_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """m0001 preserves POSIX 0755 file mode across apply and rollback with clean git status."""
+    if os.name != "posix":
+        pytest.skip("POSIX file modes required")
+
+    repo = _init_git_repo(tmp_path, monkeypatch, name="mode_preserve_0755")
+    rec = repo / ".aw" / "records"
+    (rec / "research").mkdir(parents=True)
+
+    res_path = rec / "research" / "20261101-demo-01-rs7550-exec-research.findings.md"
+    orig_text = (
+        "---\n"
+        "id: rs7550\n"
+        "status: complete\n"
+        "created: 2026-11-01\n"
+        "kind: findings\n"
+        "set: demo\n"
+        "order: 1\n"
+        "summary: Executable research note\n"
+        "short-description: Executable research record mode test\n"
+        "---\n\n"
+        "# Executable Research\n\n"
+        "Body text.\n"
+    )
+    res_path.write_text(orig_text, encoding="utf-8")
+    os.chmod(res_path, 0o755)
+    assert stat.S_IMODE(res_path.stat().st_mode) == 0o755
+    _commit_all(repo, "seed executable 0755 research record")
+
+    rel = res_path.relative_to(repo).as_posix()
+    assert _git(repo, "ls-files", "--stage", "--", rel).stdout.startswith("100755 ")
+
+    applied = m0001_metadata_v2.run(repo, apply=True, commit=False)
+    assert applied["status"] == "applied"
+    assert stat.S_IMODE(res_path.stat().st_mode) == 0o755
+    assert _git(repo, "ls-files", "--stage", "--", rel).stdout.startswith("100755 ")
+
+    rb = m0001_metadata_v2.rollback(repo)
+    assert rb["status"] == "rolled_back"
+    assert stat.S_IMODE(res_path.stat().st_mode) == 0o755
+    assert res_path.read_text(encoding="utf-8") == orig_text
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""

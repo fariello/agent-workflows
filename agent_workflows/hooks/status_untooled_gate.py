@@ -42,6 +42,13 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
     drift = _ce.check_status_untooled(root)
     if not drift:
         return 0, []  # fast no-op: no untooled plan status change staged
+    from agent_workflows.hooks.executed_transition_gate import (
+        _migration_marker_accepts,
+        _repo_root,
+    )
+
+    if _migration_marker_accepts(_repo_root(root)):
+        return 0, []
     return 1, [f"{d.location}: {d.detail}" for d in drift]
 
 

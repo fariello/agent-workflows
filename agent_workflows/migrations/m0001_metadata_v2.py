@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import time
 from pathlib import Path
@@ -472,6 +473,7 @@ def _step_5_cleanup(
 
         for idx_num, target in enumerate([*status_files, *index_files]):
             op_id = f"step5_delete:{idx_num}:{target.name}"
+            target_mode = _file_mode_or_none(target)
             existed, backup_name = _save_backup_bytes(backups_dir, op_id, target)
             tx_data["backups"].append(
                 {
@@ -480,6 +482,7 @@ def _step_5_cleanup(
                     "target": str(target),
                     "existed": existed,
                     "backup_file": backup_name,
+                    "mode": target_mode,
                 }
             )
             target.unlink(missing_ok=True)
@@ -493,6 +496,7 @@ def _step_5_cleanup(
 
         for gi_num, (gi_path, cleaned_text, _removed) in enumerate(gitignore_updates):
             op_id = f"step5_gitignore:{gi_num}:{gi_path.parent.name}"
+            gi_mode = _file_mode_or_none(gi_path)
             existed, backup_name = _save_backup_bytes(backups_dir, op_id, gi_path)
             tx_data["backups"].append(
                 {
@@ -501,9 +505,10 @@ def _step_5_cleanup(
                     "target": str(gi_path),
                     "existed": existed,
                     "backup_file": backup_name,
+                    "mode": gi_mode,
                 }
             )
-            _write_bytes_atomic(gi_path, cleaned_text.encode("utf-8"))
+            _write_bytes_atomic(gi_path, cleaned_text.encode("utf-8"), mode=gi_mode)
             tx_data["applied_files"].append(
                 {
                     "op_id": op_id,
@@ -786,9 +791,26 @@ def _save_backup_bytes(
     return existed, safe_name
 
 
-def _write_bytes_atomic(target: Path, data: bytes, *, fsync: bool = True) -> None:
-    """Atomically write ``data`` to ``target`` via a sibling temp file."""
+def _file_mode_or_none(target: Path) -> Optional[int]:
+    """Return POSIX permission bits for an existing non-symlink file, else None."""
+    try:
+        if target.is_symlink() or not target.is_file():
+            return None
+        return stat.S_IMODE(target.stat().st_mode)
+    except OSError:
+        return None
+
+
+def _write_bytes_atomic(
+    target: Path,
+    data: bytes,
+    *,
+    fsync: bool = True,
+    mode: Optional[int] = None,
+) -> None:
+    """Atomically write ``data`` to ``target`` via a sibling temp file, preserving POSIX mode."""
     target.parent.mkdir(parents=True, exist_ok=True)
+    eff_mode = mode if mode is not None else _file_mode_or_none(target)
     tmp_path = target.parent / f".aw-tmp-{target.name}-{os.getpid()}"
     try:
         with open(tmp_path, "wb") as fh:
@@ -796,6 +818,8 @@ def _write_bytes_atomic(target: Path, data: bytes, *, fsync: bool = True) -> Non
             fh.flush()
             if fsync:
                 os.fsync(fh.fileno())
+        if eff_mode is not None and os.name == "posix":
+            os.chmod(tmp_path, stat.S_IMODE(eff_mode))
         os.replace(tmp_path, target)
     except Exception:
         if tmp_path.exists():
@@ -871,6 +895,7 @@ def _execute_planned_operations(
                                 src, repo_path=eff_repo, records_root=eff_records
                             )
                     else:
+                        src_mode = _file_mode_or_none(src)
                         existed, backup_name, root_kind, relpath = (
                             _save_backup_bytes_keyed(
                                 backups_dir,
@@ -889,6 +914,7 @@ def _execute_planned_operations(
                             "moved_to": str(dst),
                             "existed": existed,
                             "backup_file": backup_name,
+                            "mode": src_mode,
                         }
                         tx_data["backups"].append(backup_entry)
                         backed_up_by_id[op_id] = backup_entry
@@ -912,11 +938,19 @@ def _execute_planned_operations(
                     if existing_backup is not None:
                         root_kind = str(existing_backup.get("root_kind") or "")
                         relpath = str(existing_backup.get("relpath") or "")
+                        raw_mode = existing_backup.get("mode")
+                        target_mode = (
+                            raw_mode
+                            if isinstance(raw_mode, int)
+                            and not isinstance(raw_mode, bool)
+                            else None
+                        )
                         if not root_kind:
                             root_kind, relpath = _root_kind_and_rel(
                                 target, repo_path=eff_repo, records_root=eff_records
                             )
                     else:
+                        target_mode = _file_mode_or_none(target)
                         existed, backup_name, root_kind, relpath = (
                             _save_backup_bytes_keyed(
                                 backups_dir,
@@ -934,6 +968,7 @@ def _execute_planned_operations(
                             "target": str(target),
                             "existed": existed,
                             "backup_file": backup_name,
+                            "mode": target_mode,
                         }
                         tx_data["backups"].append(backup_entry)
                         backed_up_by_id[op_id] = backup_entry
@@ -941,7 +976,9 @@ def _execute_planned_operations(
                     # Bulk apply loop: atomic temp-file + os.replace per file; durability is
                     # anchored by backups + progress log + transaction commit rather than
                     # thousands of synchronous per-file fsync barriers.
-                    _write_bytes_atomic(target, scratch_src.read_bytes(), fsync=False)
+                    _write_bytes_atomic(
+                        target, scratch_src.read_bytes(), fsync=False, mode=target_mode
+                    )
                     applied_entry = {
                         "op_id": op_id,
                         "kind": kind,
@@ -961,6 +998,7 @@ def _execute_planned_operations(
                                 target, repo_path=eff_repo, records_root=eff_records
                             )
                     else:
+                        del_mode = _file_mode_or_none(target)
                         existed, backup_name, root_kind, relpath = (
                             _save_backup_bytes_keyed(
                                 backups_dir,
@@ -978,6 +1016,7 @@ def _execute_planned_operations(
                             "target": str(target),
                             "existed": existed,
                             "backup_file": backup_name,
+                            "mode": del_mode,
                         }
                         tx_data["backups"].append(backup_entry)
                         backed_up_by_id[op_id] = backup_entry
@@ -1378,6 +1417,7 @@ def _apply_step6_stamp(
     proj_json_path = chain._resolve_project_json(repo_path)
     if "step6_metadata_schema" not in done_ids:
         backups_dir = journal_dir / "backups"
+        proj_mode = _file_mode_or_none(proj_json_path)
         existed, backup_name = _save_backup_bytes(
             backups_dir, "step6_metadata_schema", proj_json_path
         )
@@ -1388,6 +1428,7 @@ def _apply_step6_stamp(
                 "target": str(proj_json_path),
                 "existed": existed,
                 "backup_file": backup_name,
+                "mode": proj_mode,
             }
         )
         chain.write_metadata_schema(repo_path, 2)
@@ -1612,7 +1653,14 @@ def _rollback_all_locked(
 
         if existed and backup_file:
             raw_bytes = (backups_dir / backup_file).read_bytes()
-            _write_bytes_atomic(target, raw_bytes)
+            entry_mode = entry.get("mode")
+            _write_bytes_atomic(
+                target,
+                raw_bytes,
+                mode=entry_mode
+                if isinstance(entry_mode, int) and not isinstance(entry_mode, bool)
+                else None,
+            )
         else:
             target.unlink(missing_ok=True)
 

@@ -16,6 +16,7 @@ from agent_workflows import layout_migration
 from agent_workflows.hooks import (
     backlog_blocking_close_gate,
     executed_transition_gate,
+    status_untooled_gate,
 )
 from agent_workflows.migrations import m0001_metadata_v2
 
@@ -470,6 +471,162 @@ class TestStep5Cleanup:
         journal_dir = repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
         assert not (journal_dir / "terminal_commit_marker.json").exists()
         assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+
+
+# --------------------------------------------------------------------------------------
+# Status-untooled gate marker acceptance
+# --------------------------------------------------------------------------------------
+
+
+def _stage_plan_untooled_status_change(repo: Path) -> Tuple[Path, Path]:
+    """Commit a draft plan, then stage a hand-edited status flip with no history line."""
+    pending_dir = repo / ".aw" / "records" / "plans" / "pending"
+    pending_dir.mkdir(parents=True, exist_ok=True)
+
+    plan_path = pending_dir / "20261101-demo-01-pl0004-untooled.ipd.md"
+    plan_path.write_text(
+        "# IPD: Untooled\n\n"
+        "- Id: pl0004\n"
+        "- Status: draft\n"
+        "- Set: demo\n"
+        "- Order: 1\n\n"
+        "## Workflow history\n\n"
+        "- 2026-11-01 draft (tester): created.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "seed draft plan")
+
+    plan_path.write_text(
+        "# IPD: Untooled\n\n"
+        "- Id: pl0004\n"
+        "- Status: approved\n"
+        "- Set: demo\n"
+        "- Order: 1\n\n"
+        "## Workflow history\n\n"
+        "- 2026-11-01 draft (tester): created.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", plan_path.relative_to(repo).as_posix())
+    journal_dir = repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
+    return plan_path, journal_dir
+
+
+class TestStatusUntooledGateMarker:
+    """Marker validation behavior for ``status_untooled_gate.check``."""
+
+    def test_refused_without_marker(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        repo = _init_git_repo(tmp_path, monkeypatch, name="su_no_marker")
+        _stage_plan_untooled_status_change(repo)
+
+        rc, msgs = status_untooled_gate.check(repo)
+        assert rc == 1
+        assert msgs and "pl0004" in msgs[0]
+
+    def test_accepted_with_matching_marker(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        repo = _init_git_repo(tmp_path, monkeypatch, name="su_match")
+        plan_path, journal_dir = _stage_plan_untooled_status_change(repo)
+
+        marker_path = m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
+        assert marker_path.is_file()
+        marker_data = json.loads(marker_path.read_text(encoding="utf-8"))
+        assert marker_data["migration_id"] == "m0001"
+        assert marker_data["tree_id"] == _git(repo, "write-tree").stdout.strip()
+
+        rc, msgs = status_untooled_gate.check(repo)
+        assert rc == 0
+        assert msgs == []
+
+        # Also verify checkout_control_root fallback from a detached linked worktree
+        # (matching commit_lock.commit_isolated's detached .aw-isocommit-* worktree).
+        wt = tmp_path / "su_linked_wt"
+        head_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+        _git(repo, "worktree", "add", "--detach", str(wt), head_sha)
+        try:
+            wt_plan = wt / plan_path.relative_to(repo)
+            wt_plan.write_text(plan_path.read_text(encoding="utf-8"), encoding="utf-8")
+            _git(wt, "add", wt_plan.relative_to(wt).as_posix())
+            assert _git(wt, "write-tree").stdout.strip() == marker_data["tree_id"]
+            wt_rc, wt_msgs = status_untooled_gate.check(wt)
+            assert wt_rc == 0
+            assert wt_msgs == []
+        finally:
+            _git(repo, "worktree", "remove", "--force", str(wt), check=False)
+
+        # Also verify journal.json fallback when standalone marker file is absent.
+        marker_path.unlink()
+        rc_j, msgs_j = status_untooled_gate.check(repo)
+        assert rc_j == 0
+        assert msgs_j == []
+
+    def test_refused_after_extra_staged_edit(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        repo = _init_git_repo(tmp_path, monkeypatch, name="su_extra_edit")
+        _plan_path, journal_dir = _stage_plan_untooled_status_change(repo)
+        m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
+
+        (repo / "extra.txt").write_text("unrelated change\n", encoding="utf-8")
+        _git(repo, "add", "extra.txt")
+
+        rc, msgs = status_untooled_gate.check(repo)
+        err = capsys.readouterr().err
+        assert rc == 1
+        assert msgs
+        assert "mismatch" in err.lower()
+        assert len([ln for ln in err.splitlines() if ln.strip()]) == 1
+
+    def test_refused_after_marker_consumed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        repo = _init_git_repo(tmp_path, monkeypatch, name="su_consumed")
+        _plan_path, journal_dir = _stage_plan_untooled_status_change(repo)
+        marker_path = m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
+        assert marker_path.is_file()
+
+        m0001_metadata_v2._cleanup_marker(journal_dir, repo=repo)
+        assert not marker_path.exists()
+        journal_data = json.loads(
+            (journal_dir / "journal.json").read_text(encoding="utf-8")
+        )
+        assert journal_data["terminal_commit_marker"] is None
+
+        rc, msgs = status_untooled_gate.check(repo)
+        assert rc == 1
+        assert msgs
+
+    def test_no_spurious_mismatch_warning_on_clean_non_status_commit(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        repo = _init_git_repo(tmp_path, monkeypatch, name="su_clean_non_status")
+        (repo / "seed.txt").write_text("seed\n", encoding="utf-8")
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-q", "-m", "seed repo")
+
+        journal_dir = repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
+        journal_dir.mkdir(parents=True, exist_ok=True)
+        (journal_dir / "terminal_commit_marker.json").write_text(
+            json.dumps({"migration_id": "m0001", "tree_id": "0" * 40}),
+            encoding="utf-8",
+        )
+        (repo / "notes.txt").write_text("ordinary non-plan edit\n", encoding="utf-8")
+        _git(repo, "add", "notes.txt")
+
+        rc, msgs = status_untooled_gate.check(repo)
+        err = capsys.readouterr().err
+        assert rc == 0
+        assert msgs == []
+        assert err == ""
 
 
 # --------------------------------------------------------------------------------------
