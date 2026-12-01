@@ -1,5 +1,5 @@
 - Id: o97nzp
-- Status: graduated
+- Status: done
 - Graduated-To: i7wzcf
 - Set: metastore
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-01 done (aw backlog): closed by aw agy run: IPD i7wzcf executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261127-o97nzp-01-i7wzcf-display-current-filenames-for-renamed-legacy-citations-in-aw.ipd.md); evidence .aw/records/plans/executed/20261127-o97nzp-01-i7wzcf-display-current-filenames-for-renamed-legacy-citations-in-aw.ipd.md
 - 2026-11-27 graduated (aw set): Graduated to review-ready IPD i7wzcf (Set o97nzp, depends on executed:0zylig) for spec 4sd62s AC-41 case 4.
 - 2026-11-27 created (aw backlog): Display current filenames for renamed legacy citations in aw show --history (spec 4sd62s AC-41 case 4)
 
