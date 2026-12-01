@@ -6,7 +6,7 @@
 - Scope: Amend spec `4sd62s` Section 4.2 and Section 5.2 step 4, add a shared `extract_inline_short_description` helper in `m0001_convert.py`, preserve inline `Short-Description` / `short-description` in `m0001_convert.build_record_log`, leave inline-described records out of the `m0001_describe.describe_all` targets in `m0001_metadata_v2._plan_and_apply_stage2_locked`, allow `--describe-limit 0` for cached-only journal reuse (zero policy probes, zero model calls) in `m0001_describe.Describer` and `cli.py`, and add behavioral regression tests.
 - Scope-Paths: .aw/records/plans/pending/20261130-metastore-342-wej4v0-preserve-inline-short-description-in-m0001-and-allow-cached.ipd.md, .aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md, agent_workflows/migrations/m0001_convert.py, agent_workflows/migrations/m0001_describe.py, agent_workflows/migrations/m0001_metadata_v2.py, agent_workflows/cli.py, tests/test_m0001_conversion.py, tests/test_m0001_describe.py, tests/test_m0001_roundtrip.py, CHANGELOG.md
 - Item-Dependencies: executed:0p4b6x
-- Status: reviewed
+- Status: approved
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - Short-Description: Preserve existing inline Short-Description in m0001_convert and m0001_describe, and allow --describe-limit 0 for cached-only reuse
@@ -20,11 +20,13 @@
 - Highest E allocated: 06
 - Author: antigravity/gemini
 - Id: wej4v0
+- Approval: 2026-12-01, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-12-01 approved (aw set): status set to approved
 - 2026-12-01 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
 - 2026-12-01 /plan-review (antigravity/claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006
 - 2026-12-01 to-review (aw set): Authored review-ready metastore cutover rehearsal prerequisite plan from 5qyba0 findings

@@ -6,7 +6,7 @@
 - Scope: Amend spec `4sd62s` section 5.2 step 1 and step 7, update `m0001_metadata_v2.normalize_include_paths`, `m0001_preflight.check_preflight` / `_check_uncommitted_records`, `m0001_metadata_v2.run`, and `cli.py` `--include-paths` help text so explicitly named non-directory, non-gitignored files under `.aw/records/` (excluding generated `meta/` logs) pass preflight without `--force` and are staged into the single cutover commit before step 4a writes `terminal_commit_marker.json`, while unlisted dirty `.aw/records/` files and `meta/` paths still fail closed. Add behavioral tests in `tests/test_m0001_extra_paths.py` and `tests/test_m0001_preflight.py`.
 - Scope-Paths: .aw/records/plans/pending/20261130-metastore-341-0p4b6x-allow-explicitly-named-records-paths-in-m0001-preflight-and.ipd.md, .aw/records/specs/approved/20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md, agent_workflows/migrations/m0001_metadata_v2.py, agent_workflows/migrations/m0001_preflight.py, agent_workflows/cli.py, tests/test_m0001_extra_paths.py, tests/test_m0001_preflight.py
 - Item-Dependencies: executed:0zylig
-- Status: reviewed
+- Status: approved
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - Short-Description: Allow explicitly included .aw/records/ paths (excluding meta/) in m0001 preflight, --include-paths, and spec 4sd62s 5.2
@@ -20,11 +20,13 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: 0p4b6x
+- Approval: 2026-12-01, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-12-01 approved (aw set): status set to approved
 - 2026-12-01 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
 - 2026-12-01 /plan-review (antigravity/claude-opus-5.5): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005
 - 2026-12-01 to-review (aw set): Authored review-ready metastore cutover rehearsal prerequisite plan from 5qyba0 findings
