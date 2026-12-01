@@ -10,14 +10,14 @@
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
 - Coverage: pass
-- Coverage-Fingerprint: a351b2acad298755c646bf46bdf2794f6522b7441bdf2e85e120947f1312d21c
-- Coverage-Checked: 2026-11-28 by host-default
+- Coverage-Fingerprint: a96867f7e158af5c5c08224112c10679c89ea9b554b35fee41ee4a91cac34a4c
+- Coverage-Checked: 2026-12-01 by host-default
 - Work-Kind: feature
 - Priority: high
 - Blocks-Release: next
 - Set: metastore
 - Order: 0
-- Highest E allocated: 249
+- Highest E allocated: 254
 - Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
 - Id: 63ib9r
 - Approval: 2026-11-16, recorded via aw ipd set: status set to approved
@@ -26,6 +26,8 @@
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-01 coverage pass (aw agy run): fingerprint a96867f7e158, model by host-default
+- 2026-12-01 note (antigravity/gemini): per maintainer direction after run-20261130T043438Z-3007337 5qyba0 proposal 9hkjcw, added Orders 341-345 ahead of 5qyba0 and cxxmyv: 0p4b6x (blnx50), wej4v0 (xlensb), n8c11t (w2g712), i1gsan (hei7g6), and 3xpxrk (lhwdtb); E-250..E-254 confirm them; E-182 (5qyba0) and E-13 (cxxmyv) depend on E-250..E-254.
 - 2026-11-28 coverage pass (aw agy run): fingerprint a351b2acad29, model by host-default
 - 2026-11-28 note (antigravity/gemini): goesob E-05 (research 6wh98r) added Orders 329-340 ahead of x1mmdp: 3ekfua (H1: fix mquirg, vmkwi7, jxfxhu, 0dfbki, 1aoth6), m5z8h9 (H2: fix 876ozw, uxbs0h, 65mw7f), and unmarked conversion batches U01-U10 (ucz8ng, jyadvf, g1hcns, qh6a6q, 5chdxb, 73tx2x, 9zkk8s, q0vo0y, 0udx0g, 8ath4d); E-238..E-249 confirm them; E-179 (x1mmdp) and E-13 (cxxmyv) depend on E-238..E-249.
 - 2026-11-28 note (antigravity/gemini): per maintainer Option 3 answer to run-20261128T034644Z-479405 question 06-x1mmdp-a1-x1mmdp-full-suite-unmarked-split, added Orders 325-328 ahead of x1mmdp: 0lt393 (fix ysg51c, xozued, tceuo7, do9t8w), pxg4li (missed core batch G1), rvwuqc (missed core batch G2 and 2 slow modules for 0 core failures), and goesob (chunked unmarked failure-class triage and follow-on batch plan authoring); E-234..E-237 confirm them; E-179 (x1mmdp) and E-13 (cxxmyv) depend on E-234..E-237.
@@ -140,7 +142,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 
 - [ ] E-13 CONFIRM cxxmyv REACHED executed
-  - Depends on: E-03, E-51, E-12, E-53, E-48, E-04, E-14, E-44, E-52, E-47, E-05, E-54, E-176, E-177, E-178, E-179, E-180, E-181, E-182, E-213, E-214, E-215, E-216, E-217, E-218, E-219, E-220, E-221, E-222, E-223, E-224, E-225, E-226, E-227, E-228, E-229, E-230, E-231, E-232, E-233, E-234, E-235, E-236, E-237, E-238, E-239, E-240, E-241, E-242, E-243, E-244, E-245, E-246, E-247, E-248, E-249
+  - Depends on: E-03, E-51, E-12, E-53, E-48, E-04, E-14, E-44, E-52, E-47, E-05, E-54, E-176, E-177, E-178, E-179, E-180, E-181, E-182, E-213, E-214, E-215, E-216, E-217, E-218, E-219, E-220, E-221, E-222, E-223, E-224, E-225, E-226, E-227, E-228, E-229, E-230, E-231, E-232, E-233, E-234, E-235, E-236, E-237, E-238, E-239, E-240, E-241, E-242, E-243, E-244, E-245, E-246, E-247, E-248, E-249, E-250, E-251, E-252, E-253, E-254
   - Expected outcome: `aw find plans cxxmyv` shows it under `executed/`.
   - Execution state: pending
 
@@ -984,7 +986,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 
 - [ ] E-182 CONFIRM 5qyba0 REACHED executed
-  - Depends on: E-03, E-51, E-12, E-53, E-48, E-04, E-14, E-44, E-52, E-47, E-05, E-54, E-176, E-180, E-181
+  - Depends on: E-03, E-51, E-12, E-53, E-48, E-04, E-14, E-44, E-52, E-47, E-05, E-54, E-176, E-180, E-181, E-250, E-251, E-252, E-253, E-254
   - Expected outcome: `aw find plans 5qyba0` shows it under `executed/`.
   - Execution state: pending
 
@@ -1323,6 +1325,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `aw find plans 8ath4d` shows it under `executed/`.
   - Execution state: pending
 
+- [ ] E-250 CONFIRM 0p4b6x REACHED executed
+  - Depends on: E-180
+  - Expected outcome: `aw find plans 0p4b6x` shows it under `executed/`.
+  - Execution state: pending
+
+- [ ] E-251 CONFIRM wej4v0 REACHED executed
+  - Depends on: E-250
+  - Expected outcome: `aw find plans wej4v0` shows it under `executed/`.
+  - Execution state: pending
+
+- [ ] E-252 CONFIRM n8c11t REACHED executed
+  - Depends on: E-251
+  - Expected outcome: `aw find plans n8c11t` shows it under `executed/`.
+  - Execution state: pending
+
+- [ ] E-253 CONFIRM i1gsan REACHED executed
+  - Depends on: E-252
+  - Expected outcome: `aw find plans i1gsan` shows it under `executed/`.
+  - Execution state: pending
+
+- [ ] E-254 CONFIRM 3xpxrk REACHED executed
+  - Depends on: E-253
+  - Expected outcome: `aw find plans 3xpxrk` shows it under `executed/`.
+  - Execution state: pending
+
 ## Child IPDs, sequence, and dependencies
 
 | Order | Id | File | What it does | Depends on |
@@ -1508,7 +1535,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | 257 | `x1mmdp` | `20261109-metastore-257-x1mmdp-add-the-log-format-test-builder-switch-to-the-cutover-code-p.ipd.md` | Add the log-format test builder switch to the cutover code patch. | `executed:1ajqaa`, `executed:87rvs2`, `executed:90iqr1`, `executed:aqc3m6`, `executed:clors0`, `executed:dcerjg`, `executed:g5hpbb`, `executed:iog3cw`, `executed:rdg0qv`, `executed:w13bkp`, `executed:ya4ee4`, `executed:zgyna1`, `executed:g45vyv`, `executed:hdwqex`, `executed:89mtbl`, `executed:nv3upa`, `executed:fljn9b`, `executed:cugg3w`, `executed:szykgd`, `executed:psm9ac`, `executed:otin36`, `executed:x8id25`, `executed:p109wy`, `executed:q6fiws`, `executed:e0g2gt`, `executed:j1f454`, `executed:lec341`, `executed:qi0kl6`, `executed:3e0vfy`, `executed:x3mig6`, `executed:6cltab`, `executed:ztvubn`, `executed:639g02`, `executed:0lt393`, `executed:pxg4li`, `executed:rvwuqc`, `executed:goesob`, `executed:3ekfua`, `executed:m5z8h9`, `executed:ucz8ng`, `executed:jyadvf`, `executed:g1hcns`, `executed:qh6a6q`, `executed:5chdxb`, `executed:73tx2x`, `executed:9zkk8s`, `executed:q0vo0y`, `executed:0udx0g`, `executed:8ath4d` |
 | 258 | `0zylig` | `20261109-metastore-258-0zylig-add-the-kind-option-renames-and-text-test-updates-to-the-cut.ipd.md` | Add the Kind option renames and text-test updates to the cutover code patch. | `executed:1ajqaa`, `executed:87rvs2`, `executed:90iqr1`, `executed:aqc3m6`, `executed:clors0`, `executed:dcerjg`, `executed:g5hpbb`, `executed:iog3cw`, `executed:rdg0qv`, `executed:w13bkp`, `executed:ya4ee4`, `executed:zgyna1`, `executed:x1mmdp` |
 | 259 | `33vxoi` | `20261109-metastore-259-33vxoi-write-the-post-cutover-acceptance-demonstration-script.ipd.md` | Write the post-cutover acceptance demonstration script. | `executed:1ajqaa`, `executed:87rvs2`, `executed:90iqr1`, `executed:aqc3m6`, `executed:clors0`, `executed:dcerjg`, `executed:g5hpbb`, `executed:iog3cw`, `executed:rdg0qv`, `executed:w13bkp`, `executed:ya4ee4`, `executed:zgyna1`, `executed:tub3ir` |
-| 260 | `5qyba0` | `20261109-metastore-260-5qyba0-rehearse-the-full-metadata-cutover-on-a-clone-with-the-prepa.ipd.md` | Rehearse the full metadata cutover on a clone with the prepared patches. | `executed:1ajqaa`, `executed:87rvs2`, `executed:90iqr1`, `executed:aqc3m6`, `executed:clors0`, `executed:dcerjg`, `executed:g5hpbb`, `executed:iog3cw`, `executed:rdg0qv`, `executed:w13bkp`, `executed:ya4ee4`, `executed:zgyna1`, `executed:tub3ir`, `executed:0zylig`, `executed:33vxoi` |
+| 260 | `5qyba0` | `20261109-metastore-260-5qyba0-rehearse-the-full-metadata-cutover-on-a-clone-with-the-prepa.ipd.md` | Rehearse the full metadata cutover on a clone with the prepared patches. | `executed:0p4b6x`, `executed:0zylig`, `executed:1ajqaa`, `executed:33vxoi`, `executed:3xpxrk`, `executed:60mazt`, `executed:87rvs2`, `executed:90iqr1`, `executed:aqc3m6`, `executed:clors0`, `executed:dcerjg`, `executed:g5hpbb`, `executed:i1gsan`, `executed:i7wzcf`, `executed:iog3cw`, `executed:n8c11t`, `executed:rdg0qv`, `executed:tub3ir`, `executed:w13bkp`, `executed:wej4v0`, `executed:ya4ee4`, `executed:zgyna1` |
 | 261 | `j5fqax` | `20261109-metastore-261-j5fqax-add-the-format-aware-field-assertion-helper-and-move-batch-s.ipd.md` | Add the format-aware field assertion helper and move batch S04 onto it. | `executed:1ajqaa`, `executed:59aiyh`, `executed:90iqr1`, `executed:dcerjg`, `executed:g5hpbb`, `executed:ya4ee4` |
 | 262 | `545ag7` | `20261109-metastore-262-545ag7-move-setter-byte-assertions-of-batch-s01-onto-the-format-awa.ipd.md` | Move setter-byte assertions of batch S01 onto the format-aware helper. | `executed:1ajqaa`, `executed:59aiyh`, `executed:90iqr1`, `executed:dcerjg`, `executed:g5hpbb`, `executed:ya4ee4`, `executed:j5fqax` |
 | 263 | `qtvk2q` | `20261109-metastore-263-qtvk2q-move-setter-byte-assertions-of-batch-s11-except-question-vis.ipd.md` | Move setter-byte assertions of batch S11 except question visibility onto the helper. | `executed:1ajqaa`, `executed:59aiyh`, `executed:90iqr1`, `executed:dcerjg`, `executed:g5hpbb`, `executed:iog3cw`, `executed:ya4ee4` |
@@ -1579,6 +1606,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | 338 | `q0vo0y` | `20261128-metastore-338-q0vo0y-convert-unmarked-test-batch-u08-25-modules-receipt-lane-reco.ipd.md` | Convert unmarked test batch U08 (25 modules, 154 class-(b) nodes; dx2zh7, research 6wh98r) in the cutover code patch. | `executed:9zkk8s` |
 | 339 | `0udx0g` | `20261128-metastore-339-0udx0g-convert-unmarked-test-batch-u09-22-modules-runner-active-con.ipd.md` | Convert unmarked test batch U09 (22 modules, 141 class-(b) nodes; dx2zh7, research 6wh98r) in the cutover code patch. | `executed:q0vo0y` |
 | 340 | `8ath4d` | `20261128-metastore-340-8ath4d-convert-unmarked-test-batch-u10-25-modules-spec-review-attes.ipd.md` | Convert unmarked test batch U10 (25 modules, 109 class-(b) nodes; dx2zh7, research 6wh98r) in the cutover code patch. | `executed:0udx0g` |
+| 341 | `0p4b6x` | `20261130-metastore-341-0p4b6x-allow-explicitly-named-records-paths-in-m0001-preflight-and.ipd.md` | Allow explicitly included .aw/records/ paths (excluding meta/) in m0001 preflight, --include-paths, and spec 4sd62s 5.2 (blnx50). | `executed:0zylig` |
+| 342 | `wej4v0` | `20261130-metastore-342-wej4v0-preserve-inline-short-description-in-m0001-and-allow-cached.ipd.md` | Preserve existing inline Short-Description in m0001_convert and m0001_describe, and allow --describe-limit 0 for cached-only reuse (xlensb). | `executed:0p4b6x` |
+| 343 | `n8c11t` | `20261130-metastore-343-n8c11t-clear-21-post-migration-aw-check-meta-findings-across-m0001.ipd.md` | Resolve all 21 post-migration aw check meta findings in m0001_convert, artifact_meta, meta_cli, cutover code patch, and 4 source records (w2g712). | `executed:wej4v0` |
+| 344 | `i1gsan` | `20261130-metastore-344-i1gsan-clear-post-migration-ac-1-ac-1b-and-ac-9-failures-across-cut.ipd.md` | Resolve post-migration AC-1, AC-1b, and AC-9 failures in cutover code/docs patches, 3 main strings, and metastore-acceptance-demo.sh (hei7g6). | `executed:n8c11t` |
+| 345 | `3xpxrk` | `20261130-metastore-345-3xpxrk-honor-m0001-marker-in-status-untooled-gate-preserve-file-mod.ipd.md` | Honor m0001 terminal_commit_marker in ipd-status-untooled-gate, preserve file modes in m0001, and format/lint cutover code patch under ruff 0.4.4 (lhwdtb). | `executed:i1gsan` |
 
 SPLIT 2026-11-07 and again 2026-11-09 (maintainer step-complexity rule, then research `nj8zdp` followability guidance: a modest agent must be able to execute each plan). Orders 15 to 299 are parts split out of Orders 04, 05, 07, 08, 09, 10, 11, 12, 13 and 14; each original keeps its id6 as its family's final capstone and depends on every part in its family, so an `executed:<original>` edge still means the whole family is done. Order numbers past 14 are only the next free numbers: the runner orders by the dependency edges in this table (`dependency_depth` first), not by `Order`.
 
@@ -2933,6 +2965,31 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 - [ ] V-249 validates E-249
   - Required evidence: paste `aw find plans 8ath4d` output showing the plan under `.aw/records/plans/executed/`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-250 validates E-250
+  - Required evidence: paste `aw find plans 0p4b6x` output showing the plan under `.aw/records/plans/executed/`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-251 validates E-251
+  - Required evidence: paste `aw find plans wej4v0` output showing the plan under `.aw/records/plans/executed/`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-252 validates E-252
+  - Required evidence: paste `aw find plans n8c11t` output showing the plan under `.aw/records/plans/executed/`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-253 validates E-253
+  - Required evidence: paste `aw find plans i1gsan` output showing the plan under `.aw/records/plans/executed/`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-254 validates E-254
+  - Required evidence: paste `aw find plans 3xpxrk` output showing the plan under `.aw/records/plans/executed/`.
   - Observed evidence:
   - Result: pending
 
