@@ -1,5 +1,5 @@
 - Id: owalp5
-- Status: graduated
+- Status: done
 - Graduated-To: metastore
 - Set: metastore
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-02 done (aw backlog): closed by aw agy run: IPD 4xjdl3 executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261201-metastore-348-4xjdl3-replace-retired-index-md-allowlist-fixture-in-test-agents-bl.ipd.md); evidence .aw/records/plans/executed/20261201-metastore-348-4xjdl3-replace-retired-index-md-allowlist-fixture-in-test-agents-bl.ipd.md
 - 2026-12-02 graduated (aw set): Graduated to metastore Order 348 (4xjdl3)
 - 2026-12-02 created (aw backlog): Replace retired INDEX.md allowlist fixture in tests/test_agents_block_target_neutral.py inside metastore-code.cutover.patch
 
