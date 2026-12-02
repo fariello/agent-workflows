@@ -25511,6 +25511,19 @@ index 84fb5c374..ab10a69ff 100644
          cwd=cov_repo,
          check=True,
      )
+diff --git a/tests/test_agents_block_target_neutral.py b/tests/test_agents_block_target_neutral.py
+index 43514add1..a4a428e29 100644
+--- a/tests/test_agents_block_target_neutral.py
++++ b/tests/test_agents_block_target_neutral.py
+@@ -245,7 +245,7 @@ class AgentsBlockTargetNeutralTests(unittest.TestCase):
+                 "Refers to missing `.aw/nope/README.md`.\n"
+                 "Contains placeholder `<id6>` and glob `*.py`.\n"
+                 "Contains slash command `/setup-repo`.\n"
+-                "Contains allowlisted `TODO.md` and `INDEX.md`.\n"
++                "Contains allowlisted `TODO.md` and `CONTRIBUTING.md`.\n"
+                 "<!-- /aw:block -->\n"
+             )
+             (target / "AGENTS.md").write_text(agents_text, encoding="utf-8")
 diff --git a/tests/test_agy_runipd_cli.py b/tests/test_agy_runipd_cli.py
 index a34b983d9..44ec7c453 100644
 --- a/tests/test_agy_runipd_cli.py
