@@ -15,8 +15,19 @@ import shutil
 import stat
 import subprocess
 import time
-from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
+from pathlib import Path, PureWindowsPath
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+    Union,
+)
 
 from agent_workflows import (
     artifact_core,
@@ -1329,13 +1340,17 @@ def _unstage_migration_paths(repo_path: Path, paths: Sequence[str]) -> None:
 
 
 def _step_4a_write_marker(
-    repo: Union[str, Path], journal_dir: Union[str, Path]
+    repo: Union[str, Path],
+    journal_dir: Union[str, Path],
+    *,
+    tree_repo: Optional[Union[str, Path]] = None,
 ) -> Path:
     """Capture staged ``git write-tree`` id and write ``terminal_commit_marker.json`` (5.2 step 4a)."""
     repo_path = Path(repo)
+    tree_path = Path(tree_repo) if tree_repo is not None else repo_path
     jdir = Path(journal_dir)
     proc = subprocess.run(
-        ["git", "-C", str(repo_path), "write-tree"],
+        ["git", "-C", str(tree_path), "write-tree"],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -1453,6 +1468,116 @@ def _apply_step6_stamp(
     return proj_json_path
 
 
+def _is_path_outside_records(
+    repo_path: Path,
+    records_root: Path,
+    rel_path: str,
+    *,
+    wt: Optional[Path] = None,
+) -> bool:
+    """Return True iff ``rel_path`` is a safe repo-relative path strictly outside ``records_root``."""
+    if not isinstance(rel_path, str) or not rel_path or not rel_path.strip():
+        return False
+    if "\x00" in rel_path:
+        return False
+    if rel_path.startswith(("/", "\\")):
+        return False
+    if (
+        Path(rel_path).is_absolute()
+        or PureWindowsPath(rel_path).is_absolute()
+        or bool(PureWindowsPath(rel_path).drive)
+    ):
+        return False
+
+    norm_str = rel_path.replace("\\", "/")
+    raw_parts = norm_str.split("/")
+    if ".." in raw_parts:
+        return False
+    parts = [part for part in raw_parts if part and part != "."]
+    if not parts:
+        return False
+
+    cur_repo = repo_path
+    for part in parts:
+        cur_repo = cur_repo / part
+        if cur_repo.is_symlink():
+            return False
+    if wt is not None:
+        cur_wt = wt
+        for part in parts:
+            cur_wt = cur_wt / part
+            if cur_wt.is_symlink():
+                return False
+
+    norm_posix = "/".join(parts)
+    try:
+        repo_res = repo_path.resolve()
+        rec_res = records_root.resolve()
+        cand_res = (repo_path / norm_posix).resolve()
+    except OSError:
+        return False
+    if cand_res == repo_res or not cand_res.is_relative_to(repo_res):
+        return False
+    if cand_res.is_relative_to(rec_res):
+        return False
+
+    if wt is not None:
+        try:
+            wt_res = wt.resolve()
+            wt_cand_res = (wt / norm_posix).resolve()
+        except OSError:
+            return False
+        if wt_cand_res == wt_res or not wt_cand_res.is_relative_to(wt_res):
+            return False
+        if wt_cand_res.is_relative_to(rec_res):
+            return False
+
+    if rec_res.is_relative_to(repo_res):
+        rec_rel = rec_res.relative_to(repo_res).as_posix()
+        if rec_rel in ("", "."):
+            return False
+        if norm_posix == rec_rel or norm_posix.startswith(rec_rel + "/"):
+            return False
+
+    return True
+
+
+def _restore_marker_snapshot(
+    repo_path: Path,
+    journal_dir: Path,
+    *,
+    prior_marker_bytes: Optional[bytes],
+    prior_journal_existed: bool,
+    prior_journal_marker_present: bool,
+    prior_journal_marker: Any,
+) -> None:
+    """Atomically restore ``terminal_commit_marker.json`` and ``journal.json`` marker state."""
+    marker_file = journal_dir / "terminal_commit_marker.json"
+    if prior_marker_bytes is not None:
+        _write_bytes_atomic(marker_file, prior_marker_bytes)
+    else:
+        marker_file.unlink(missing_ok=True)
+
+    journal_file = journal_dir / "journal.json"
+    if not prior_journal_existed:
+        journal_file.unlink(missing_ok=True)
+        return
+    if not journal_file.is_file():
+        return
+    cur_tx = _peek_journal(journal_dir)
+    if cur_tx is None:
+        return
+    if prior_journal_marker_present:
+        cur_tx["terminal_commit_marker"] = prior_journal_marker
+    else:
+        cur_tx.pop("terminal_commit_marker", None)
+    cur_tx.setdefault(
+        "timestamps", {"started_at": _utc_now(), "updated_at": _utc_now()}
+    )
+    mgr = _make_rebound_manager(repo_path, journal_dir)
+    mgr._save_transaction(cur_tx)
+
+
 def commit_staged(
     repo: Union[str, Path],
     paths: Optional[Sequence[str]] = None,
@@ -1460,8 +1585,10 @@ def commit_staged(
     message: str = "chore(migrate): apply m0001 metadata-v2 migration",
 ) -> git_commit_helper.CommitOutcome:
     """Execute step-7 path-scoped commit via ``git_commit_helper.offer_commit`` and clean marker."""
+    from agent_workflows.hooks import executed_transition_gate
+
     repo_path = Path(repo)
-    journal_dir, _records_root = _journal_dir_for(repo_path)
+    journal_dir, records_root = _journal_dir_for(repo_path)
     tx_data = _peek_journal(journal_dir) or {}
     target_paths = (
         list(paths) if paths is not None else list(tx_data.get("staged_paths") or [])
@@ -1478,18 +1605,86 @@ def commit_staged(
         if proc.returncode == 0 and proc.stdout.strip():
             target_paths = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
 
+    guarded_records_roots: List[Path] = [records_root]
+    tx_records_raw = tx_data.get("records_root")
+    if isinstance(tx_records_raw, str) and tx_records_raw.strip():
+        tx_records = Path(tx_records_raw.strip())
+        try:
+            if tx_records.resolve() != records_root.resolve():
+                guarded_records_roots.append(tx_records)
+        except OSError:
+            if tx_records != records_root:
+                guarded_records_roots.append(tx_records)
+
+    marker, marker_invalid = executed_transition_gate._read_m0001_marker(journal_dir)
+    expected_tree = ""
+    if (
+        not marker_invalid
+        and marker is not None
+        and marker.get("migration_id") == "m0001"
+        and isinstance(marker.get("tree_id"), str)
+    ):
+        expected_tree = marker["tree_id"].strip()
+
+    marker_file = journal_dir / "terminal_commit_marker.json"
+    prior_marker_bytes: Optional[bytes] = (
+        marker_file.read_bytes() if marker_file.is_file() else None
+    )
+    journal_file = journal_dir / "journal.json"
+    prior_journal_existed = journal_file.is_file()
+    prior_journal_marker_present = "terminal_commit_marker" in tx_data
+    prior_raw_jmarker = tx_data.get("terminal_commit_marker")
+    prior_journal_marker: Any = (
+        dict(prior_raw_jmarker)
+        if isinstance(prior_raw_jmarker, dict)
+        else prior_raw_jmarker
+    )
+    marker_refreshed = False
+
+    on_retry_restaged: Optional[Callable[[Path, Tuple[str, ...], str], None]] = None
+    if expected_tree:
+
+        def _refresh_marker_on_retry(
+            wt: Path, hook_fixed: Tuple[str, ...], pre_tree: str
+        ) -> None:
+            nonlocal marker_refreshed
+            if not pre_tree or pre_tree != expected_tree:
+                return
+            if not hook_fixed:
+                return
+            for rel_path in hook_fixed:
+                for rec_root in guarded_records_roots:
+                    if not _is_path_outside_records(
+                        repo_path, rec_root, rel_path, wt=wt
+                    ):
+                        return
+            marker_refreshed = True
+            _step_4a_write_marker(repo_path, journal_dir, tree_repo=wt)
+
+        on_retry_restaged = _refresh_marker_on_retry
+
     outcome = git_commit_helper.offer_commit(
         repo_path,
         target_paths,
         message=message,
         assume_yes=True,
         runner=git_commit_helper.RUNNER_AW_COMMIT,
+        on_retry_restaged=on_retry_restaged,
     )
     if outcome.status in (
         git_commit_helper.STATUS_COMMITTED,
         git_commit_helper.STATUS_NOTHING_TO_COMMIT,
     ):
         _cleanup_marker(journal_dir, repo=repo_path)
+    elif marker_refreshed:
+        _restore_marker_snapshot(
+            repo_path,
+            journal_dir,
+            prior_marker_bytes=prior_marker_bytes,
+            prior_journal_existed=prior_journal_existed,
+            prior_journal_marker_present=prior_journal_marker_present,
+            prior_journal_marker=prior_journal_marker,
+        )
     return outcome
 
 

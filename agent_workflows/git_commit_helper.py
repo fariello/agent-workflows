@@ -38,7 +38,17 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, NamedTuple, Optional, Sequence, Tuple
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 # Keep an unpatched reference to subprocess.Popen so internal git-config probes
 # inside agent_commit_identity are unaffected when unit tests mock subprocess.Popen
@@ -1052,6 +1062,7 @@ def offer_commit(
     runner: Optional[str] = None,
     run_id: Optional[str] = None,
     item_id6: Optional[str] = None,
+    on_retry_restaged: Optional[Callable[[Path, Tuple[str, ...], str], None]] = None,
 ) -> CommitOutcome:
     """Offer to commit ONLY ``paths`` (path-scoped), enforcing the repo contract.
 
@@ -1349,19 +1360,19 @@ def offer_commit(
             full_message = ident.message
 
             def _call_commit_isolated() -> Any:
+                kwargs: Dict[str, Any] = {"message": full_message}
                 if _accepts_kwarg(_lock.commit_isolated, "model"):
-                    return _lock.commit_isolated(
-                        repo_root,
-                        our_staged,
-                        message=full_message,
+                    kwargs.update(
                         model=model,
                         runner=runner,
                         run_id=run_id,
                         item_id6=item_id6,
                     )
-                return _lock.commit_isolated(
-                    repo_root, our_staged, message=full_message
-                )
+                if on_retry_restaged is not None and _accepts_kwarg(
+                    _lock.commit_isolated, "on_retry_restaged"
+                ):
+                    kwargs["on_retry_restaged"] = on_retry_restaged
+                return _lock.commit_isolated(repo_root, our_staged, **kwargs)
 
             iso = _call_commit_isolated()
 

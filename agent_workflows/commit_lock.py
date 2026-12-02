@@ -55,7 +55,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, NamedTuple, Optional
+from typing import Any, Callable, Dict, Iterator, NamedTuple, Optional, Tuple
 
 # The lock file is SHARED with `ipd_lifecycle.finalize_lock_path`. Kept as a literal here rather than
 # imported to avoid a module cycle (`ipd_lifecycle` -> `git_commit_helper` -> here); a test asserts
@@ -241,6 +241,7 @@ def commit_isolated(
     runner: Optional[str] = None,
     run_id: Optional[str] = None,
     item_id6: Optional[str] = None,
+    on_retry_restaged: Optional[Callable[[Path, Tuple[str, ...], str], None]] = None,
 ) -> IsolatedCommitResult:
     """Commit ``paths`` WITHOUT letting ``pre-commit`` stash the shared working tree.
 
@@ -392,6 +393,12 @@ def commit_isolated(
                 ISO_NOTHING, None, "requested paths have no staged changes"
             )
 
+        pre_tree = ""
+        if on_retry_restaged is not None:
+            rc_wt, tree_out, _e_wt = _git(wt, ["write-tree"])
+            if rc_wt == 0 and tree_out.strip():
+                pre_tree = tree_out.strip()
+
         # Baseline the WORKTREE copies (not `repo_root / r`: hashing the shared tree is exactly the
         # mistake that makes a hook's rewrite undetectable, since the rewrite happens in here). Taken
         # AFTER the `add`, because `shutil.copy2` above is what put our content there.
@@ -465,6 +472,16 @@ def commit_isolated(
                     ),
                     hook_fixed,
                 )
+            if rc == 0 and on_retry_restaged is not None:
+                try:
+                    on_retry_restaged(wt, hook_fixed, pre_tree)
+                except Exception as exc:
+                    return IsolatedCommitResult(
+                        ISO_ERROR,
+                        None,
+                        f"on_retry_restaged callback failed: {exc}",
+                        hook_fixed,
+                    )
             rc, out, err = _gch.call_git_with_env(
                 _git, wt, ["commit", "-m", commit_message, "--", *rel], ident.env
             )
