@@ -1,5 +1,5 @@
 - Id: kljpwc
-- Status: graduated
+- Status: done
 - Graduated-To: metastore
 - Set: metastore
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-02 done (aw backlog): closed by aw agy run: IPD 9ho69g executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261201-metastore-346-9ho69g-refresh-m0001-terminal-commit-marker-on-non-record-hook-retr.ipd.md); evidence .aw/records/plans/executed/20261201-metastore-346-9ho69g-refresh-m0001-terminal-commit-marker-on-non-record-hook-retr.ipd.md
 - 2026-12-02 graduated (aw set): Graduated to metastore Order 346 (9ho69g)
 - 2026-12-02 created (aw backlog): Refresh m0001 terminal_commit_marker tree_id on commit_isolated retry when mutating hooks rewrite only non-record files
 
