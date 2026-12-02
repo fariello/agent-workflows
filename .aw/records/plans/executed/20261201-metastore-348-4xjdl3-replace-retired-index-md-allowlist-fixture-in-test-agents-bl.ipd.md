@@ -6,7 +6,7 @@
 - Scope: Inside an isolated `HEAD`-based scratch worktree (`.aw/state/4xjdl3/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied, update the fixture string in `tests/test_agents_block_target_neutral.py::AgentsBlockTargetNeutralTests.test_probe_filtering_and_edge_cases` from `` `INDEX.md` `` to `` `CONTRIBUTING.md` `` (an active member of the post-cutover `agent_workflows/doctor.py::_DANGLING_REF_ALLOWLIST`). Verify formatting and linting under pre-commit-cache `ruff 0.4.4`, verify all collected tests in `tests/test_agents_block_target_neutral.py` pass inside scratch, regenerate `.aw/system/cutover/metastore-code.cutover.patch` cleanly against `$BASE` (confirming only the 1-line hunk for `tests/test_agents_block_target_neutral.py` was added), remove the scratch worktree, and verify live `tests/test_agents_block_target_neutral.py`, cutover patch guards, and bare core `pytest` on `main`. Make no live edits to `tests/test_agents_block_target_neutral.py` on `main`.
 - Scope-Paths: .aw/records/plans/pending/20261201-metastore-348-4xjdl3-replace-retired-index-md-allowlist-fixture-in-test-agents-bl.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:696d5y
-- Status: approved
+- Status: executed
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - Short-Description: Replace retired INDEX.md allowlist fixture with CONTRIBUTING.md in tests/test_agents_block_target_neutral.py inside metastore-code.cutover.patch
@@ -20,12 +20,12 @@
 - Highest E allocated: 04
 - Author: antigravity/gemini
 - Id: 4xjdl3
-- Approval: 2026-12-02, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-12-02 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 4xjdl3 verified (set metastore, attempt 1).
 - 2026-12-02 approved (aw set): status set to approved
 - 2026-12-02 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002
 - 2026-12-02 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002 FIXED
