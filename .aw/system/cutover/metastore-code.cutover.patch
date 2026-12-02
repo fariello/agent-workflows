@@ -12009,10 +12009,10 @@ index 26f05edf2..4f61ab960 100644
          )
          id6_probe = str(art_probe["id6"])
 diff --git a/agent_workflows/migrations/m0001_metadata_v2.py b/agent_workflows/migrations/m0001_metadata_v2.py
-index d01ef1816..e757980c1 100644
+index 64bfb9e8e..44375b9f4 100644
 --- a/agent_workflows/migrations/m0001_metadata_v2.py
 +++ b/agent_workflows/migrations/m0001_metadata_v2.py
-@@ -2654,3 +2654,579 @@ def rollback(repo: Union[str, Path]) -> Dict[str, Any]:
+@@ -2849,3 +2849,579 @@ def rollback(repo: Union[str, Path]) -> Dict[str, Any]:
          }
      finally:
          mgr._release_lock()
