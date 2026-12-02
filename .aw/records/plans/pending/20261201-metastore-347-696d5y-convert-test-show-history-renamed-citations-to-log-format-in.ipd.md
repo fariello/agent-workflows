@@ -6,7 +6,7 @@
 - Scope: Inside an isolated `HEAD`-based scratch worktree (`.aw/state/696d5y/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied, convert `tests/test_show_history_renamed_citations.py` to schema-2 log format using `_write_log_artifact` with a `checkpoint` event (seq 0) plus imported `op: "legacy"` history events (matching `agent_workflows/migrations/m0001_convert.py::build_record_log` and `tests/test_show_history.py`), and update the storage, JSON, agent, and no-rename assertions accordingly. Format and lint the edited module under pre-commit-cache `ruff 0.4.4`, verify all collected tests in `tests/test_show_history_renamed_citations.py` pass inside scratch, regenerate `.aw/system/cutover/metastore-code.cutover.patch` cleanly against `$BASE` (confirming only `tests/test_show_history_renamed_citations.py` changes in the patch diff), remove the scratch worktree, and verify cutover patch guards and bare core `pytest` on `main`. Make no live edits to `tests/test_show_history_renamed_citations.py` on `main`.
 - Scope-Paths: .aw/records/plans/pending/20261201-metastore-347-696d5y-convert-test-show-history-renamed-citations-to-log-format-in.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:9ho69g
-- Status: reviewed
+- Status: approved
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - Short-Description: Convert tests/test_show_history_renamed_citations.py to log format in metastore-code.cutover.patch under ruff 0.4.4
@@ -20,11 +20,13 @@
 - Highest E allocated: 04
 - Author: antigravity/gemini
 - Id: 696d5y
+- Approval: 2026-12-02, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-12-02 approved (aw set): status set to approved
 - 2026-12-02 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-12-02 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003 FIXED
 - 2026-12-02 to-review (aw set): Authored review-ready metastore cutover rehearsal prerequisite plan from 5qyba0 run-20261201T214211Z-960006 findings
