@@ -42,12 +42,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: prepare scratch worktree and convert `tests/test_show_history_renamed_citations.py`
 
-- [ ] E-01 Create a detached scratch worktree at `.aw/state/696d5y/scratch` following the `2k5t16` scratch procedure: run `git worktree add --detach .aw/state/696d5y/scratch HEAD`, apply `.aw/system/cutover/metastore-docs.cutover.patch` via `git apply --index`, record `BASE=$(git write-tree)`, and apply `.aw/system/cutover/metastore-code.cutover.patch` via `git apply --index`. Confirm `tests/test_show_history_renamed_citations.py` reproduces the baseline `orphan: no metadata log meta/hx0001.jsonl` failures on the switched scratch tree before editing (10 of 15 failing at authoring).
+- [x] E-01 Create a detached scratch worktree at `.aw/state/696d5y/scratch` following the `2k5t16` scratch procedure: run `git worktree add --detach .aw/state/696d5y/scratch HEAD`, apply `.aw/system/cutover/metastore-docs.cutover.patch` via `git apply --index`, record `BASE=$(git write-tree)`, and apply `.aw/system/cutover/metastore-code.cutover.patch` via `git apply --index`. Confirm `tests/test_show_history_renamed_citations.py` reproduces the baseline `orphan: no metadata log meta/hx0001.jsonl` failures on the switched scratch tree before editing (10 of 15 failing at authoring).
   - Depends on: none
   - Expected outcome: Scratch worktree holds `HEAD` plus docs patch (`BASE`) plus code patch cleanly, and running `python3 -m pytest -o addopts="" -m "" tests/test_show_history_renamed_citations.py` inside scratch reproduces the baseline `orphan: no metadata log meta/hx0001.jsonl` failures.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Edit `tests/test_show_history_renamed_citations.py` strictly inside `.aw/state/696d5y/scratch` so every collected test exercises the schema-2 log format faithfully without weakening any specification `4sd62s` AC-41 case-4 assertion:
+- [x] E-02 Edit `tests/test_show_history_renamed_citations.py` strictly inside `.aw/state/696d5y/scratch` so every collected test exercises the schema-2 log format faithfully without weakening any specification `4sd62s` AC-41 case-4 assertion:
   1. Update `tests/test_show_history_renamed_citations.py::_write_citer` (`_write_citer(repo: Path, lines: List[str]) -> Path`) to write a schema-2 log artifact via `_write_log_artifact`: a `seq=0` `"checkpoint"` event at `path=f"plans/pending/{CITER_NAME}"` with `fields={"id": CITER_ID, "type": "ipd", "status": "approved", "set": "hxset", "order": 1, "title": "Legacy plan"}`, followed by `seq=1..N` `"legacy"` events (`op="legacy"`, `source="history"`, `position=i-1`, `ordering_confidence="unknown"`, `line=raw_line`, matching `agent_workflows/migrations/m0001_convert.py::build_record_log`), and return `_records(repo) / "plans" / "pending" / CITER_NAME`. Keep `append` and `at` consistent with `agent_workflows/artifact_meta.py::replay`: either keep `_ev(i, "legacy", ...)`'s default `append=seq`, or pass both `append=0` and the checkpoint's shared `at` timestamp (passing `append=0` with distinct per-seq `at` values raises `append-mismatch`). Remove the unused `RecordBuilder` import if no longer referenced.
   2. Update `tests/test_show_history_renamed_citations.py::test_stored_history_keeps_raw_legacy_filenames` to verify both the Markdown file bytes and `.aw/records/meta/{CITER_ID}.jsonl` bytes remain unchanged after `_run(repo, [CITER_ID, "--history"])`, and assert `[r.get("line") for r in rows if r.get("op") == "legacy"] == CITER_LINES`.
   3. Update `tests/test_show_history_renamed_citations.py::test_json_outputs_keep_raw_message_and_schema` and `tests/test_show_history_renamed_citations.py::test_show_history_data_carries_no_rename_map` to assert `[e["message"] for e in rec["history"] if e.get("op") == "legacy"] == CITER_LINES` (accounting for the `seq=0` checkpoint event) while still asserting `SPEC_NEW not in out and PLAN_NEW not in out`.
@@ -55,19 +55,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Keep `tests/test_show_history_renamed_citations.py::test_map_on_unmigrated_legacy_repo_is_empty_and_creates_no_cache` and `tests/test_show_history_renamed_citations.py::test_unmigrated_legacy_repo_history_renders_verbatim` exercising a schema-2 repository with imported legacy history events and zero rename events (confirming `agent_workflows/meta_cli.py::_historical_filename_map` returns `{}` without creating `.aw/state/index.db`, and `aw show --history` renders every `CITER_LINES` entry verbatim; update their docstrings/names only if needed while keeping every test scenario covered).
   - Depends on: E-01
   - Expected outcome: Every collected test in `tests/test_show_history_renamed_citations.py` verifies AC-41 case 4 on schema-2 log fixtures, preserving every display-replacement, control-character neutralization, raw-storage, JSON, agent, non-renamed/lookalike/ambiguous, and no-rename verbatim assertion.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: verify under `ruff 0.4.4`, regenerate code patch, and run final validation
 
-- [ ] E-03 Inside `.aw/state/696d5y/scratch`, format and lint `tests/test_show_history_renamed_citations.py` using pre-commit-cache **`ruff 0.4.4`** (matching `.pre-commit-config.yaml` `rev: v0.4.4`, not venv `ruff 0.16.3`), verifying `ruff check`, `ruff check --select F811 --target-version py312`, `ruff format --check`, end-of-file (EOF) newline, and trailing-whitespace all pass with 0 findings. Run `python3 -m pytest -o addopts="" -m "" -v tests/test_show_history_renamed_citations.py` inside scratch (all collected tests pass, 0 failed). Stage all scratch changes (`git -C .aw/state/696d5y/scratch add -A`), regenerate `.aw/system/cutover/metastore-code.cutover.patch` via `git -C .aw/state/696d5y/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch`, verify `git diff -- .aw/system/cutover/metastore-code.cutover.patch` confirms only the `tests/test_show_history_renamed_citations.py` hunk was added (no unintended changes to other files in the code patch), and remove the scratch worktree via `git worktree remove --force .aw/state/696d5y/scratch`.
+- [x] E-03 Inside `.aw/state/696d5y/scratch`, format and lint `tests/test_show_history_renamed_citations.py` using pre-commit-cache **`ruff 0.4.4`** (matching `.pre-commit-config.yaml` `rev: v0.4.4`, not venv `ruff 0.16.3`), verifying `ruff check`, `ruff check --select F811 --target-version py312`, `ruff format --check`, end-of-file (EOF) newline, and trailing-whitespace all pass with 0 findings. Run `python3 -m pytest -o addopts="" -m "" -v tests/test_show_history_renamed_citations.py` inside scratch (all collected tests pass, 0 failed). Stage all scratch changes (`git -C .aw/state/696d5y/scratch add -A`), regenerate `.aw/system/cutover/metastore-code.cutover.patch` via `git -C .aw/state/696d5y/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch`, verify `git diff -- .aw/system/cutover/metastore-code.cutover.patch` confirms only the `tests/test_show_history_renamed_citations.py` hunk was added (no unintended changes to other files in the code patch), and remove the scratch worktree via `git worktree remove --force .aw/state/696d5y/scratch`.
   - Depends on: E-02
   - Expected outcome: All collected tests in `tests/test_show_history_renamed_citations.py` pass with 0 failures on the switched tree, pre-commit-cache `ruff 0.4.4` reports 0 lint/format issues, `.aw/system/cutover/metastore-code.cutover.patch` is regenerated cleanly against `$BASE` with only the `tests/test_show_history_renamed_citations.py` hunk added, and `.aw/state/696d5y/scratch` is removed.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 In the executing checkout, confirm `git status --short` shows only `- Scope-Paths:` modified (no live edit to `tests/test_show_history_renamed_citations.py`), and run `python3 -m pytest tests/test_show_history_renamed_citations.py tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py` followed by the bare core test suite (`python3 -m pytest`).
+- [x] E-04 In the executing checkout, confirm `git status --short` shows only `- Scope-Paths:` modified (no live edit to `tests/test_show_history_renamed_citations.py`), and run `python3 -m pytest tests/test_show_history_renamed_citations.py tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py` followed by the bare core test suite (`python3 -m pytest`).
   - Depends on: E-03
   - Expected outcome: All collected tests in live `tests/test_show_history_renamed_citations.py`, both cutover patch guard suites, and the bare core test suite exit 0 with 0 failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -119,25 +119,253 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the recorded `BASE` tree id and the baseline scratch-tree `python3 -m pytest -o addopts="" -m "" tests/test_show_history_renamed_citations.py` summary reproducing the `orphan: no metadata log meta/hx0001.jsonl` failures before edits (10 of 15 failing at authoring).
   - Observed evidence:
-  - Result: pending
+    ```text
+    BASE=54fca5c3481df643da01e4b76571244fd43963c8
+    ============================= test session starts ==============================
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0
+    Using --randomly-seed=2878968201
+    configfile: pyproject.toml
+    plugins: anyio-4.14.1, randomly-4.1.0, cov-7.1.0, xdist-3.8.0
+    collected 15 items
 
-- [ ] V-02 validates E-02
+    tests/test_show_history_renamed_citations.py F.FF..FF.FFFF.F             [100%]
+    ...
+    E       AssertionError: == plans/pending/20261106-hxset-01-hx0001-legacy-plan.ipd.md (hx0001, status -)
+    E            invalid record: invalid record hx0001: orphan: no metadata log meta/hx0001.jsonl
+    E         FAIL     1 invalid record(s) for 'hx0001'; fix the metadata, then rerun (no stale state is shown)
+    ...
+    E       ValueError: invalid record hx0001: orphan: no metadata log meta/hx0001.jsonl
+    =========================== short test summary info ============================
+    FAILED tests/test_show_history_renamed_citations.py::test_cli_history_displays_current_filenames_for_renamed_citations
+    FAILED tests/test_show_history_renamed_citations.py::test_json_outputs_keep_raw_message_and_schema[argv1]
+    FAILED tests/test_show_history_renamed_citations.py::test_show_history_data_carries_no_rename_map
+    FAILED tests/test_show_history_renamed_citations.py::test_json_outputs_keep_raw_message_and_schema[argv0]
+    FAILED tests/test_show_history_renamed_citations.py::test_display_replacement_is_neutralized
+    FAILED tests/test_show_history_renamed_citations.py::test_render_history_human_of_show_history_displays_current_filenames
+    FAILED tests/test_show_history_renamed_citations.py::test_unmigrated_legacy_repo_history_renders_verbatim
+    FAILED tests/test_show_history_renamed_citations.py::test_agent_output_is_unchanged_by_rename_display
+    FAILED tests/test_show_history_renamed_citations.py::test_stored_history_keeps_raw_legacy_filenames
+    FAILED tests/test_show_history_renamed_citations.py::test_non_renamed_moves_lookalikes_and_ambiguous_basenames_stay_verbatim
+    ========================= 10 failed, 5 passed in 1.02s =========================
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git -C .aw/state/696d5y/scratch diff -- tests/test_show_history_renamed_citations.py` (or the matching hunk from `.aw/system/cutover/metastore-code.cutover.patch`) showing `_write_citer` writing `checkpoint` plus `op: "legacy"` log events with valid `append`/`at` alignment and returning the plan path, plus the updated storage, JSON, agent, and no-rename assertions.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/tests/test_show_history_renamed_citations.py b/tests/test_show_history_renamed_citations.py
+    index 1d5440cba..6606ba77a 100644
+    --- a/tests/test_show_history_renamed_citations.py
+    +++ b/tests/test_show_history_renamed_citations.py
+    @@ -25,7 +25,6 @@ from unittest.mock import patch
+     import pytest
 
-- [ ] V-03 validates E-03
+     from agent_workflows import artifact_meta, cli, meta_cli
+    -from tests.record_builder import RecordBuilder
+
+     pytestmark = pytest.mark.core
+
+    @@ -210,21 +209,39 @@ def _write_ambiguous_specs(repo: Path) -> None:
+
+
+     def _write_citer(repo: Path, lines: List[str]) -> Path:
+    -    p = _records(repo) / "plans" / "pending" / CITER_NAME
+    -    p.write_text(
+    -        RecordBuilder().plan(
+    -            id6=CITER_ID,
+    -            title="Legacy plan",
+    -            status="approved",
+    -            set="hxset",
+    -            order=1,
+    -            history=lines,
+    -            body="## Goal\n\nBody.\n",
+    -            text_only=True,
+    -        ),
+    -        encoding="utf-8",
+    -    )
+    -    return p
+    +    at = "2026-11-09T12:00:00Z"
+    +    events: List[Dict[str, Any]] = [
+    +        _ev(
+    +            0,
+    +            "checkpoint",
+    +            append=0,
+    +            at=at,
+    +            path=f"plans/pending/{CITER_NAME}",
+    +            fields={
+    +                "id": CITER_ID,
+    +                "type": "ipd",
+    +                "status": "approved",
+    +                "set": "hxset",
+    +                "order": 1,
+    +                "title": "Legacy plan",
+    +            },
+    +        )
+    +    ]
+    +    for pos, raw_line in enumerate(lines):
+    +        events.append(
+    +            _ev(
+    +                pos + 1,
+    +                "legacy",
+    +                append=0,
+    +                at=at,
+    +                source="history",
+    +                position=pos,
+    +                ordering_confidence="unknown",
+    +                line=raw_line,
+    +            )
+    +        )
+    +    _write_log_artifact(repo, CITER_ID, events, "approved")
+    +    return _records(repo) / "plans" / "pending" / CITER_NAME
+
+
+     CITE_BASENAME = f"- 2026-11-03 approved (aw set): supersedes {SPEC_OLD} per review"
+    @@ -309,11 +326,15 @@ def test_display_replacement_is_neutralized(tmp_path: Path) -> None:
+     def test_stored_history_keeps_raw_legacy_filenames(tmp_path: Path) -> None:
+         repo = _renamed_repo(tmp_path)
+         citer = _records(repo) / "plans" / "pending" / CITER_NAME
+    -    before = citer.read_bytes()
+    -    _run(repo, [CITER_ID, "--history"])
+    -    assert citer.read_bytes() == before
+    +    log = _records(repo) / "meta" / f"{CITER_ID}.jsonl"
+    +    before_md = citer.read_bytes()
+    +    before_log = log.read_bytes()
+    +    rc, out, _ = _run(repo, [CITER_ID, "--history"])
+    +    assert rc == 0, out
+    +    assert citer.read_bytes() == before_md
+    +    assert log.read_bytes() == before_log
+         rows = artifact_meta.history(CITER_ID, project_context=meta_cli.meta_context(repo))
+    -    lines = [r.get("line") for r in rows]
+    +    lines = [r.get("line") for r in rows if r.get("op") == "legacy"]
+         assert lines == CITER_LINES
+
+
+    @@ -333,7 +354,9 @@ def test_json_outputs_keep_raw_message_and_schema(
+         doc = json.loads(out)
+         assert set(doc["data"]) == {"selector", "records"}
+         [rec] = doc["data"]["records"]
+    -    assert [e["message"] for e in rec["history"]] == CITER_LINES
+    +    assert [
+    +        e["message"] for e in rec["history"] if e.get("op") == "legacy"
+    +    ] == CITER_LINES
+         assert SPEC_NEW not in out and PLAN_NEW not in out
+
+
+    @@ -343,14 +366,18 @@ def test_show_history_data_carries_no_rename_map(tmp_path: Path) -> None:
+         assert set(res.data) == {"selector", "records"}
+         serialized = json.dumps(res.to_dict())
+         assert SPEC_NEW not in serialized and PLAN_NEW not in serialized
+    -    assert [e["message"] for e in res.data["records"][0]["history"]] == CITER_LINES
+    +    assert [
+    +        e["message"]
+    +        for e in res.data["records"][0]["history"]
+    +        if e.get("op") == "legacy"
+    +    ] == CITER_LINES
+
+
+     def test_agent_output_is_unchanged_by_rename_display(tmp_path: Path) -> None:
+         repo = _renamed_repo(tmp_path)
+         rc, out, _ = _run(repo, [CITER_ID, "--history", "--agent"])
+         assert rc == 0
+    -    assert f"{CITER_ID}-events:3" in out
+    +    assert f"{CITER_ID}-events:4" in out
+         assert SPEC_NEW not in out and PLAN_NEW not in out
+
+
+    @@ -432,7 +459,7 @@ def test_old_basename_still_current_for_another_artifact_is_not_mapped(
+
+
+     # ---------------------------------------------------------------------------------------------
+    -# (d) uninitialized, empty and unmigrated repositories
+    +# (d) uninitialized, empty, and no-rename repositories
+     # ---------------------------------------------------------------------------------------------
+
+
+    @@ -445,6 +472,7 @@ def test_map_on_empty_repo_is_empty_and_creates_no_cache(tmp_path: Path) -> None
+     def test_map_on_unmigrated_legacy_repo_is_empty_and_creates_no_cache(
+         tmp_path: Path,
+     ) -> None:
+    +    """Repository with imported legacy history events and zero rename events returns {}."""
+         repo = _repo(tmp_path)
+         _write_citer(repo, CITER_LINES)
+         assert meta_cli._historical_filename_map(meta_cli.meta_context(repo)) == {}
+    @@ -452,6 +480,7 @@ def test_map_on_unmigrated_legacy_repo_is_empty_and_creates_no_cache(
+
+
+     def test_unmigrated_legacy_repo_history_renders_verbatim(tmp_path: Path) -> None:
+    +    """Imported legacy history renders verbatim when no rename events exist."""
+         repo = _repo(tmp_path)
+         _write_citer(repo, CITER_LINES)
+         rc, out, _ = _run(repo, [CITER_ID, "--history"])
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste pre-commit-cache `ruff --version` (`0.4.4`), `ruff check`, `ruff check --select F811 --target-version py312`, `ruff format --check` outputs (all exit 0), scratch-tree `python3 -m pytest -o addopts="" -m "" -v tests/test_show_history_renamed_citations.py` output showing all collected tests passing with 0 failures (covering display replacement, control-character neutralization, raw-storage preservation, JSON/agent raw output, non-renamed/lookalike/ambiguous verbatim handling, and no-rename verbatim rendering), `git diff --stat -- .aw/system/cutover/metastore-code.cutover.patch` confirming only the `tests/test_show_history_renamed_citations.py` hunk was added, and `git worktree list` confirming `.aw/state/696d5y/scratch` was removed.
   - Observed evidence:
-  - Result: pending
+    ```text
+    ruff 0.4.4
+    All checks passed!
+    All checks passed!
+    1 file already formatted
+    EOF newline and trailing-whitespace checks passed
 
-- [ ] V-04 validates E-04
+    ============================= test session starts ==============================
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0
+    Using --randomly-seed=2681721579
+    configfile: pyproject.toml
+    plugins: anyio-4.14.1, randomly-4.1.0, cov-7.1.0, xdist-3.8.0
+    collected 15 items
+
+    tests/test_show_history_renamed_citations.py::test_unmigrated_legacy_repo_history_renders_verbatim PASSED [  6%]
+    tests/test_show_history_renamed_citations.py::test_display_replacement_is_neutralized PASSED [ 13%]
+    tests/test_show_history_renamed_citations.py::test_non_renamed_moves_lookalikes_and_ambiguous_basenames_stay_verbatim PASSED [ 20%]
+    tests/test_show_history_renamed_citations.py::test_renamed_artifact_own_history_still_renders PASSED [ 26%]
+    tests/test_show_history_renamed_citations.py::test_render_history_human_of_show_history_displays_current_filenames PASSED [ 33%]
+    tests/test_show_history_renamed_citations.py::test_map_skips_disposition_moves_and_ambiguous_basenames PASSED [ 40%]
+    tests/test_show_history_renamed_citations.py::test_old_basename_still_current_for_another_artifact_is_not_mapped PASSED [ 46%]
+    tests/test_show_history_renamed_citations.py::test_map_on_unmigrated_legacy_repo_is_empty_and_creates_no_cache PASSED [ 53%]
+    tests/test_show_history_renamed_citations.py::test_show_history_data_carries_no_rename_map PASSED [ 60%]
+    tests/test_show_history_renamed_citations.py::test_agent_output_is_unchanged_by_rename_display PASSED [ 66%]
+    tests/test_show_history_renamed_citations.py::test_json_outputs_keep_raw_message_and_schema[argv1] PASSED [ 73%]
+    tests/test_show_history_renamed_citations.py::test_stored_history_keeps_raw_legacy_filenames PASSED [ 80%]
+    tests/test_show_history_renamed_citations.py::test_cli_history_displays_current_filenames_for_renamed_citations PASSED [ 86%]
+    tests/test_show_history_renamed_citations.py::test_json_outputs_keep_raw_message_and_schema[argv0] PASSED [ 93%]
+    tests/test_show_history_renamed_citations.py::test_map_on_empty_repo_is_empty_and_creates_no_cache PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 15 passed in 0.70s ==============================
+
+     .aw/system/cutover/metastore-code.cutover.patch | 144 ++++++++++++++++++++++++
+     1 file changed, 144 insertions(+)
+    +diff --git a/tests/test_show_history_renamed_citations.py b/tests/test_show_history_renamed_citations.py
+
+    git worktree list: only primary checkout [main] (690dea171) and lane [aw/lane/696d5y] (690dea171) remain; .aw/state/696d5y/scratch removed.
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste `git status --short` confirming only `- Scope-Paths:` changed, `python3 -m pytest tests/test_show_history_renamed_citations.py tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py` output (all collected tests passing, 0 failed), and bare `python3 -m pytest` (or `aw suite`) summary output (0 failed).
   - Observed evidence:
-  - Result: pending
+    ```text
+    # git status --short (before plan evidence update):
+     M .aw/system/cutover/metastore-code.cutover.patch
+
+    # Targeted live + cutover patch guard tests:
+    python3 -m pytest tests/test_show_history_renamed_citations.py tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py
+    .....................                                                    [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    21 passed in 2.45s
+
+    # Full core suite (aw suite):
+    3032 passed, 1 skipped, 11 warnings in 71.84s (0:01:11)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
