@@ -6,7 +6,7 @@
 - Scope: First, update the 5 deleted `tests/test_*.py` citations in the 4 approved specs (`6m4kow`, `w15vzb`, `r07vma`, `llbr2b`) to verified surviving test files (`tests/test_spec_review_attestation.py` for `6m4kow`, `tests/test_runner_profiles.py` or honest retired-suite prose for `w15vzb`, and `tests/test_orchestrator_probe_payload.py`, `tests/test_orchestrator_probe_scope.py`, `tests/test_orchestrator_probe_quotes.py` for `r07vma`) or honest retired-test prose (`llbr2b`) without changing normative obligations, and record a dated history note on each spec via `aw specs note`. Second, fix `agent_workflows/check_engine.py::check_spec_test_citations_for_text` to scan both `hist_section.before_heading` and `hist_section.block.body` from `artifact_meta.split_history_section(text)` (exempting only the `## Workflow history` section rather than discarding everything after it). Third, add a behavioral regression test in `tests/test_check_engine_test_citation.py` exercising `check_spec_test_citations_for_text` directly on spec text with a top-of-file `## Workflow history` followed by `## Requirements` so it runs identically on schema-1 `main` and switched schema-2 trees. Fourth, verify pre-commit-cache `ruff 0.4.4`, `mypy`, and targeted tests, commit the 6 `main` files, reconcile `.aw/system/cutover/metastore-code.cutover.patch` in scratch, and run final validation.
 - Scope-Paths: .aw/records/plans/pending/20261202-metastore-352-heujjc-resolve-5-dangling-test-citations-in-4-approved-specs-and-fi.ipd.md, .aw/records/specs/approved/20260904-6m4kow-01-6m4kow-cross-type-review.spec.md, .aw/records/specs/approved/20260912-w15vzb-01-w15vzb-per-action-model-selection.spec.md, .aw/records/specs/approved/20260919-r07vma-01-r07vma-orchestrator-conformance-parser-and-repair-loop.spec.md, .aw/records/specs/approved/20260920-llbr2b-01-llbr2b-lifecycle-automation-policy.spec.md, agent_workflows/check_engine.py, tests/test_check_engine_test_citation.py, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:k40g6i
-- Status: approved
+- Status: executed
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - Short-Description: Resolve 5 dangling test-file citations in specs 6m4kow, w15vzb, r07vma, and llbr2b and strip only Workflow history in check_spec_test_citations_for_text
@@ -20,12 +20,12 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: heujjc
-- Approval: 2026-12-03, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-12-03 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: heujjc verified (set metastore, attempt 1).
 - 2026-12-03 approved (aw set): status set to approved
 - 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003 FIXED
